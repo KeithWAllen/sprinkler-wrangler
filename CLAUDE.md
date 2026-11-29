@@ -42,6 +42,24 @@ Read this first. It tells you how the app works and the rules the owners have se
 - Sized items use families (`fam(...)`) with keys like `zv_replace_1` (sizes 05, 075, 1, 125, 15, 2). A brand price is stored as `key@Brand`; when a brand price is blank, the standard price is used.
 - A Google Sheet copy of the price list ("Sprinkler Wrangler Price Sheet (fill in flat rates)") is in Keith's Google Drive. A controller Excel sheet is out for Bradley to review. When either comes back filled in, load the flat rates into the app.
 
+## Giving Bradley (or Keith) instructions
+They follow your steps on a phone or laptop, often in the field. Make every instruction easy to follow:
+- **One step at a time.** Give one action, then wait for "done" or a screenshot before the next. Never a wall of steps.
+- **Say exactly where to tap**, using the words on the screen, e.g. "Tap **SQL Editor** in the left menu, then **New query**." Say which website and which account first.
+- **Say what they should see when it worked**, and what to do if they see something else (send a screenshot).
+- **Do the work yourself whenever you can.** App changes go through GitHub, so they need nothing from Bradley except checking the result. Only send him to a website for what you can't do from here.
+- **Never ask for passwords, app passwords or secret keys in the chat.** Tell them where to paste a secret themselves.
+- After any app change: tell them it's live in about a minute, to pull down to refresh, and exactly where in the app to look.
+
+Where things are (how-to for the websites):
+- **Supabase** (supabase.com, project "Sprinkler Wrangler" in Keith's "Linked Up" organization). Bradley signs in with his own account once Keith invites him (Organization → Team → Invite).
+  - Run a database change: left menu **SQL Editor** → **New query** → paste the whole file from `supabase/` → **Run**. Success shows "Success. No rows returned" or a result table.
+  - Email/payment functions: left menu **Edge Functions** → pick the function → **Code** tab to paste new code → **Deploy**. Secrets: **Edge Functions** → **Secrets** (or Project Settings → Edge Functions).
+  - Look at data: left menu **Table Editor**. Don't edit or delete customer rows by hand; ask Claude.
+- **Vercel** (vercel.com): nothing to do for normal changes; it deploys every push to `main` by itself. Only open it if the app won't load: project **sprinkler-wrangler** → **Deployments** shows the latest build and any error. The project is in Keith's account (the free plan can't add members), so this step is Keith's.
+- **GitHub** (github.com/KeithWAllen/sprinkler-wrangler): use a phone **web browser**, not the GitHub app, for Settings. Backups and history live here; you can undo any change from here.
+- **Stripe** (dashboard.stripe.com, Bradley's account): payments. Still in test mode.
+
 ## Working style
 - Make the change, check it, push it, then tell the user in one or two plain sentences what changed and to refresh.
 - Ask before anything that deletes customer data, changes payments, or can't be undone.
