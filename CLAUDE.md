@@ -5,7 +5,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 ## Who's who
 - **Bradley Allen** owns Sprinkler Wrangler LLC (Texas). Licensed Irrigator (LI-27869) and BPAT backflow tester. He uses the app in the field and is the final say on how irrigation work is recorded and priced. In the app his role is "assistant chief".
 - **Keith Allen** (Bradley's dad, GitHub KeithWAllen) built the app and is chief admin.
-- Both may ask you for changes. They are not programmers: explain in plain words, no code talk, one step at a time when they have to click something.
+- Both may ask you for changes. Neither is a programmer, so use plain words and no code talk. Bradley is sharp and the expert on irrigation: treat him that way, keep explanations short, and don't over-explain.
 
 ## How the app is built
 - One file: `index.html` (all screens and logic). The main script is wrapped in one function that starts around line 400 and ends with `boot();})();`.
