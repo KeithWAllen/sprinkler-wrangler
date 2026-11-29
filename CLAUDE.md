@@ -45,4 +45,5 @@ Read this first. It tells you how the app works and the rules the owners have se
 ## Working style
 - Make the change, check it, push it, then tell the user in one or two plain sentences what changed and to refresh.
 - Ask before anything that deletes customer data, changes payments, or can't be undone.
-- If Keith and Bradley ask for opposite things, ask which one stands.
+- **Bradley's copy (from Nov 29 2026):** the live app on `main` is Bradley's copy. Bradley's edits are the direction going forward, and when Keith and Bradley disagree, Bradley's call stands. Keith may still make changes; if one would undo something Bradley did, say so and check with Bradley first.
+- Backup of the app before Bradley's copy took over: branch `backup/2026-11-29` on GitHub (and a zip in Keith's Google Drive). Never delete or push to that branch.
