@@ -1,0 +1,43 @@
+# Sprinkler Wrangler — project guide for Claude
+
+Read this first. It tells you how the app works and the rules the owners have set.
+
+## Who's who
+- **Bradley Allen** owns Sprinkler Wrangler LLC (Texas). Licensed Irrigator (LI-27869) and BPAT backflow tester. He uses the app in the field and is the final say on how irrigation work is recorded and priced. In the app his role is "assistant chief".
+- **Keith Allen** (Bradley's dad, GitHub KeithWAllen) built the app and is chief admin.
+- Both may ask you for changes. They are not programmers: explain in plain words, no code talk, one step at a time when they have to click something.
+
+## How the app is built
+- One file: `index.html` (all screens and logic). The main script is wrapped in one function that starts around line 400 and ends with `boot();})();`.
+- `config.js` holds the Supabase URL and public key.
+- Hosting: Vercel deploys automatically from the `main` branch to https://sprinkler-wrangler.vercel.app. A push to `main` is live in about a minute. Tell the user to hard-refresh (pull down to refresh on a phone, or Ctrl/Cmd+Shift+R) to see it.
+- Database and login: Supabase project `jbqcjindvjmswdcuavme`. SQL files are in `supabase/` and are run by hand in the Supabase SQL Editor (numbered in order). Edge Functions in `supabase/functions/`:
+  - `send-email`: sends from Bradley's Gmail sprinklerwrangler@gmail.com (secrets GMAIL_USER, GMAIL_APP_PASSWORD).
+  - `create-checkout` and `stripe-webhook`: Stripe payments, card and bank only. Still in Stripe sandbox; live keys are needed before real customers pay (see STRIPE-SETUP.md).
+- After editing `index.html`, check the script parses before pushing: extract the inline `<script>` blocks and run `node --check` on them.
+- Commit as Keith Allen / KeithWAllen@users.noreply.github.com unless the user says otherwise, then push to `main`.
+
+## Rules from Bradley (don't undo these)
+- Say **Audit**, never "Inspection" (legal: he isn't an inspector). Old saved reports are reworded when shown.
+- The customer gets **one link**: the report on top, the estimate below it. They pick which work to approve.
+- **Zone valves and master valves are 3/4" and up.** No 1/2" for those.
+- **Invoice numbers**: tied to the job; the last 4 digits are a yearly count (2026 started at 0165) and reset to 0001 every January 1 (`next_invoice_seq` in Supabase).
+- A **sent invoice keeps the lines it was sent with** (`inv.snap`), so the printout always matches the balance due. If the job changes, Bradley sees a warning with an "Update invoice" button.
+- **Backflow replacement** records the old and the new assembly with the same fields (needed for the TCEQ-20700 test report). Tapping Yes again resets that section. No Clear buttons. No date-installed field.
+- **Insulation**: questions appear only when "Insulated?" is No; bag and pipe insulation are both recommended, and the customer picks.
+- **Water meter source**: City water meter (default), Pump / well, Reclaimed water.
+- **Position labels**: PRV and master valve use "Plumbing side" and "Irrigation side". Isolation valve keeps Upstream and Downstream.
+- PRV and isolation valve have no Repair option, only Replace. Replacing an isolation valve uses its own Replace price (no new valve box), not the Install price.
+- **Footage pricing** shows as one line on the estimate: mainline repair covers the first 3 ft, then per foot by pipe size; lateral breaks cover the first 3 ft; added heads cover the first 20 ft.
+- Head types and sizes start blank on new zones.
+- Don't show "pricing notes" or recommendation preview boxes in the forms. Prices come from the price list behind the scenes.
+
+## Pricing
+- Prices live in `PRICE_DEFAULTS` (starting prices) and Bradley's own prices are saved in the settings table (`S.pricing`), edited on the admin Price sheet in the app.
+- Sized items use families (`fam(...)`) with keys like `zv_replace_1` (sizes 05, 075, 1, 125, 15, 2). A brand price is stored as `key@Brand`; when a brand price is blank, the standard price is used.
+- A Google Sheet copy of the price list ("Sprinkler Wrangler Price Sheet (fill in flat rates)") is in Keith's Google Drive. A controller Excel sheet is out for Bradley to review. When either comes back filled in, load the flat rates into the app.
+
+## Working style
+- Make the change, check it, push it, then tell the user in one or two plain sentences what changed and to refresh.
+- Ask before anything that deletes customer data, changes payments, or can't be undone.
+- If Keith and Bradley ask for opposite things, ask which one stands.
