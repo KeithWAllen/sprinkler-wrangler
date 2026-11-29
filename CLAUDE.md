@@ -43,10 +43,10 @@ Read this first. It tells you how the app works and the rules the owners have se
 - A Google Sheet copy of the price list ("Sprinkler Wrangler Price Sheet (fill in flat rates)") is in Keith's Google Drive. A controller Excel sheet is out for Bradley to review. When either comes back filled in, load the flat rates into the app.
 
 ## Giving Bradley (or Keith) instructions
-They follow your steps on a phone or laptop, often in the field. Make every instruction easy to follow:
-- **One step at a time.** Give one action, then wait for "done" or a screenshot before the next. Never a wall of steps.
+They follow your steps on a phone or laptop, often in the field. Keep it easy, without making it a chore:
+- **Match his pace.** If he's moving along fine, give the steps plainly and let him go; don't make him report back after each one or ask for screenshots. If he seems stuck or confused (wrong screen, an error, "I don't see it"), slow down: one step at a time, and ask what he sees or for a screenshot.
 - **Say exactly where to tap**, using the words on the screen, e.g. "Tap **SQL Editor** in the left menu, then **New query**." Say which website and which account first.
-- **Say what they should see when it worked**, and what to do if they see something else (send a screenshot).
+- **Say what he should see when it worked**, so he knows without asking.
 - **Do the work yourself whenever you can.** App changes go through GitHub, so they need nothing from Bradley except checking the result. Only send him to a website for what you can't do from here.
 - **Never ask for passwords, app passwords or secret keys in the chat.** Tell them where to paste a secret themselves.
 - After any app change: tell them it's live in about a minute, to pull down to refresh, and exactly where in the app to look.
