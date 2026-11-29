@@ -497,10 +497,10 @@ const PRICE_DEFAULTS=(()=>{
   fam("iso_repair","Mainline","Repair isolation valve","each",75,1,"iso_repair");
   fam("iso_replace","Mainline","Replace isolation valve","each",165,1,"iso_replace");
   fam("iso_install","Mainline","Install isolation valve","each",185,1,"iso_install");
-  fam("mv_repair","Mainline","Repair master valve","each",95,1,"mv_repair",V34);
-  fam("mv_replace","Mainline","Replace master valve","each",245,1,"mv_replace",V34);
-  fam("mv_relocate","Mainline","Relocate master valve downstream of the backflow preventer (code)","each",225,1,"mv_relocate",V34);
-  fam("mv_install","Mainline","Install master valve","each",295,1,"mv_install",V34);
+  fam("mv_repair","Valves","Repair master valve","each",95,1,"mv_repair",V34);
+  fam("mv_replace","Valves","Replace master valve","each",245,1,"mv_replace",V34);
+  fam("mv_relocate","Valves","Relocate master valve downstream of the backflow preventer (code)","each",225,1,"mv_relocate",V34);
+  fam("mv_install","Valves","Install master valve","each",295,1,"mv_install",V34);
   add("ctl_replace","Controller","Replace controller (installed)","each",275,1);
   add("transformer","Controller","Replace controller transformer","each",65,1);
   add("ctl_program","Controller","Reprogram controller schedule","each",45,0);
@@ -592,7 +592,10 @@ function commPct(){const v=S.pricing._commercial;return v==null||v===""?25:num(v
 /* Brand + size pricing (Bradley): a price typed for a brand and size (key "<item>_<size>@<Brand>") wins;
    left blank, that brand uses the item's standard price for the size. */
 function famBrandCat(f){return /^bf_(repair|replace)_/.test(f)?"backflow":/^prv_/.test(f)?"prv":/^(mv|zv)_/.test(f)?"valve":""}
-function brandBase(k,brand){if(brand){const o=S.pricing[k+"@"+brand];if(o!=null&&o!=="")return num(o)}return basePrice(k)}
+/* Price for a part by brand, and for valves by brand and product line ("Brand|Line").
+   Most specific price that is set wins: product line, then brand, then the standard price. */
+function brandBase(k,brand){if(brand){const parts=String(brand).split("|");const cands=parts.length>1?[brand,parts[0]]:[brand];
+  for(const c of cands){const o=S.pricing[k+"@"+c];if(o!=null&&o!=="")return num(o)}}return basePrice(k)}
 function price(k,j,brand){j=j||job();const b=brandBase(k,brand);return j&&j.info&&j.info.propType==="commercial"?Math.round(b*(1+commPct()/100)*100)/100:b}
 function job(){return S.jobs[S.cur]}
 function toast(m){const t=document.getElementById("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2400)}
@@ -838,6 +841,7 @@ function buildEstimate(j){
   /* sized part: with no size entered the line shows just the part name (priced as 1") until the tech picks one */
   const addS=(sec,f,size,qty,note,base,brand)=>{const r=sizedKey(f,size);const F=SIZED_FAMS[f];add(sec,r.k,qty,note,`${base||F.base}${r.given?", "+sizeLabel(r.code):""}`,brand||"")};
   const bn=o=>o?brandName(o.brand,o.brandOther):"";
+  const bnl=o=>{const b=bn(o);const l=o&&realLine(o.line);return b&&l?b+"|"+l:b};
   const addBf=(sec,a,bf)=>{const f=bfFam(a,bf.type);const t=bfTypeShown(bf.type);const known=BF_TYPES.some(x=>x[1]===t.toUpperCase());
     /* Repair: the recommendation names the unit from the backflow fields, e.g. "Repair Watts 800M4 PVB backflow preventer, 1"". */
     if(a==="repair"){const desc=[brandName(bf.brand,bf.brandOther),realLine(bf.line)||bf.model].filter(Boolean).join(" ");const showT=t&&!desc.toUpperCase().includes(t.toUpperCase());
@@ -856,10 +860,10 @@ function buildEstimate(j){
     [["prv","prv"],["iso","iso"],["mv","mv"]].forEach(([k,p])=>{const c=m[k]||{};
       if(c.present==="no"){if(compInstall(k,c))addS(sec,p+"_install",c.newSize,1);return}
       if(c.present!=="yes")return;
-      if(k==="mv"&&c.pos==="upstream")addS(sec,"mv_relocate",c.size,1,"","",bn(c));
+      if(k==="mv"&&c.pos==="upstream")addS(sec,"mv_relocate",c.size,1,"","",bnl(c));
       if(k==="prv"&&c.pos==="upstream")return;
-      if(c.action==="repair")addS(sec,p+"_repair",c.size,1,"","",bn(c));
-      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else addS(sec,p+"_replace",c.size,1,"","",bn(c))}});
+      if(c.action==="repair")addS(sec,p+"_repair",c.size,1,"","",k==="mv"?bnl(c):bn(c));
+      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else addS(sec,p+"_replace",c.size,1,"","",k==="mv"?bnl(c):bn(c))}});
     (m.custom||[]).forEach(x=>addC(sec,x.desc,x.qty||1,x.price));
   });
   (j.controllers||[]).forEach(c=>{
@@ -883,8 +887,8 @@ function buildEstimate(j){
     for(const t of Object.keys(OTHER_ACTS))if(z.types.includes(t))for(const [k] of OTHER_ACTS[t])add(sec,k,z.acts[k]);
     const v=z.valve||{};
     if(v.locate==="yes")add(sec,"valve_locate",1);
-    if(v.action==="replace")addS(sec,v.kind==="scrubber"?"zv_scrub":"zv_replace",v.size,1,"","",bn(v));
-    if(v.action==="rebuild")addS(sec,"zv_rebuild",v.size,1,"","",bn(v));if(v.action==="sol")add(sec,"valve_sol",1);
+    if(v.action==="replace")addS(sec,v.kind==="scrubber"?"zv_scrub":"zv_replace",v.size,1,"","",bnl(v));
+    if(v.action==="rebuild")addS(sec,"zv_rebuild",v.size,1,"","",bnl(v));if(v.action==="sol")add(sec,"valve_sol",1);
     (z.laterals||[]).forEach(b=>{const ft=num(b.ft);addX(sec,"lat_repair","lat_ft",ft-3,`Lateral line break repair${b.size?", "+b.size+" pipe":""}${ft?`, ${ft} ft`:""}`);if(b.tree==="yes")add(sec,"lat_tree",1)});
     (z.adds||[]).forEach(h=>{const k=PRICE_DEFAULTS[`addh_${h.type}_${h.size}`]?`addh_${h.type}_${h.size}`:"add_head";const ft=num(h.ft);addX(sec,k,"add_ft",ft-20,`Add ${h.size}" ${h.type==="mp"?"MP rotator":h.type} head${ft?`, ${ft} ft of pipe`:""}`)});
     (z.custom||[]).forEach(c=>addC(sec,c.desc,c.qty,c.price));
@@ -1152,18 +1156,33 @@ function priceRow(k,d,lbl){const eff=basePrice(k);const changed=eff!==d.p;
   return `<div class="act"><div class="al">${esc(lbl||d.l)}<div class="ap">${lbl?"":`per ${esc(d.u)} · `}${changed?`sample ${money(d.p)} · `:""}commercial ${money(eff*(1+commPct()/100))}</div></div>
     <label class="f" style="width:110px"><input type="number" inputmode="decimal" step="0.01" id="p-${k}" data-price="${k}" ${isAdmin()?"":"disabled"} value="${esc(S.pricing[k]!=null&&S.pricing[k]!==""?S.pricing[k]:eff)}" aria-label="${esc(d.l)} price"></label></div>`}
 /* Repair was removed for the PRV and isolation valve, so their old repair prices are hidden from the price sheet. */
-const PRICE_HIDDEN_FAMS=new Set(["iso_repair","prv_repair"]);
+/* Scrubber valves: the zone valve type choice was removed (Bradley, Nov 29 2026); older jobs keep the saved scrubber price. */
+const PRICE_HIDDEN_FAMS=new Set(["iso_repair","prv_repair","zv_scrub"]);
 /* Old single prices now set per size/type; still used as the fallback until each one is set. */
 const PRICE_HIDDEN_KEYS=new Set(["main_repair","add_head"]);
+/* Price inputs for one brand (or one product line of a brand) across a part's sizes.
+   tag = "Brand" or "Brand|Line"; a blank box falls back to the next level up (line -> brand -> standard). */
+function priceSizeInputs(F,ks,tag,what){return ks.map((k2,i)=>{const v=S.pricing[k2+"@"+tag];const fb=brandBase(k2,tag.includes("|")?tag.split("|")[0]:"");
+  const fbTxt=tag.includes("|")&&fb!==basePrice(k2)?"brand":"standard";
+  return `<div class="act"><div class="al">${esc(sizeLabel(F.codes[i]))}<div class="ap">${v!=null&&v!==""?"commercial "+money(num(v)*(1+commPct()/100)):fbTxt+" "+money(fb)}</div></div>
+    <label class="f" style="width:110px"><input type="number" inputmode="decimal" step="0.01" data-price="${esc(k2+"@"+tag)}" ${isAdmin()?"":"disabled"} value="${v!=null&&v!==""?esc(v):""}" placeholder="${esc(String(fb))}" aria-label="${esc(what+" "+F.base+" "+sizeLabel(F.codes[i]))} price"></label></div>`}).join("")}
+function priceBrandBlock(fam,F,ks,br){const cat=famBrandCat(fam);
+  const cnt=tag=>ks.filter(k2=>{const v=S.pricing[k2+"@"+tag];return v!=null&&v!==""}).length;
+  const lines=cat==="valve"?((PRODUCT_LINES.valve||{})[br]||[]).map(x=>x[0]):[];
+  const lineSet=lines.filter(l=>cnt(br+"|"+l)).length;const set=cnt(br);
+  const sub=[set?set+" of "+ks.length+" sizes priced":"uses the standard price"].concat(lineSet?[lineSet+" product line"+(lineSet===1?"":"s")+" priced"]:[]).join(" · ");
+  const lineBlocks=lines.map(l=>{const tag=br+"|"+l;const n=cnt(tag);const id=fam+"@"+tag;
+    return `<details class="pfam pbrand" data-pfam="${esc(id)}" ${(S.famOpen||{})[id]?"open":""}><summary><span class="al">${esc(l)}<span class="ap">${n?n+" of "+ks.length+" sizes priced":"uses the "+esc(br)+" price"}</span></span></summary>
+      <div class="pfsizes">${priceSizeInputs(F,ks,tag,br+" "+l)}</div></details>`}).join("");
+  return `<details class="pfam pbrand" data-pfam="${esc(fam+"@"+br)}" ${(S.famOpen||{})[fam+"@"+br]?"open":""}><summary><span class="al">${esc(br)}<span class="ap">${sub}</span></span></summary>
+    <div class="pfsizes">${lines.length?`<div class="small muted" style="padding:6px 0 0"><b>${esc(br)} price</b> (any ${esc(br)} product line without its own price)</div>`:""}${priceSizeInputs(F,ks,br,br)}
+    ${lines.length?`<div class="small muted" style="padding:8px 0 0"><b>Product lines</b></div>${lineBlocks}`:""}</div></details>`}
 function priceRows(list){const out=[];const seen=new Set();
   list.forEach(([k,d])=>{if(PRICE_HIDDEN_KEYS.has(k))return;if(!d.fam){out.push(priceRow(k,d));return}if(seen.has(d.fam)||PRICE_HIDDEN_FAMS.has(d.fam))return;seen.add(d.fam);
     const F=SIZED_FAMS[d.fam];const ks=F.codes.map(c=>`${d.fam}_${c}`);const ps=ks.map(basePrice);const lo=Math.min(...ps),hi=Math.max(...ps);
     out.push(`<details class="pfam" data-pfam="${d.fam}" ${(S.famOpen||{})[d.fam]?"open":""}><summary><span class="al">${esc(F.base)}<span class="ap">per ${esc(F.u)} · ${F.codes.length} sizes · ${lo===hi?money(lo):money(lo)+"–"+money(hi)}</span></span></summary>
-      <div class="pfsizes"><div class="small muted" style="padding:6px 0 0"><b>Standard price</b> (any brand without its own price)</div>${ks.map((k2,i)=>priceRow(k2,PRICE_DEFAULTS[k2],sizeLabel(F.codes[i]))).join("")}
-      ${(BRANDS[famBrandCat(d.fam)]||[]).map(br=>{const set=ks.filter(k2=>{const v=S.pricing[k2+"@"+br];return v!=null&&v!==""}).length;
-        return `<details class="pfam pbrand" data-pfam="${esc(d.fam+"@"+br)}" ${(S.famOpen||{})[d.fam+"@"+br]?"open":""}><summary><span class="al">${esc(br)}<span class="ap">${set?set+" of "+ks.length+" sizes priced":"uses the standard price"}</span></span></summary>
-        <div class="pfsizes">${ks.map((k2,i)=>{const v=S.pricing[k2+"@"+br];return `<div class="act"><div class="al">${esc(sizeLabel(F.codes[i]))}<div class="ap">${v!=null&&v!==""?"commercial "+money(num(v)*(1+commPct()/100)):"standard "+money(basePrice(k2))}</div></div>
-          <label class="f" style="width:110px"><input type="number" inputmode="decimal" step="0.01" data-price="${esc(k2+"@"+br)}" ${isAdmin()?"":"disabled"} value="${v!=null&&v!==""?esc(v):""}" placeholder="${esc(String(basePrice(k2)))}" aria-label="${esc(br+" "+F.base+" "+sizeLabel(F.codes[i]))} price"></label></div>`}).join("")}</div></details>`}).join("")}</div></details>`)});
+      <div class="pfsizes"><div class="small muted" style="padding:6px 0 0"><b>Standard price</b> (any brand${famBrandCat(d.fam)==="valve"?" or product line":""} without its own price)</div>${ks.map((k2,i)=>priceRow(k2,PRICE_DEFAULTS[k2],sizeLabel(F.codes[i]))).join("")}
+      ${(BRANDS[famBrandCat(d.fam)]||[]).map(br=>priceBrandBlock(d.fam,F,ks,br)).join("")}</div></details>`)});
   return out.join("")}
 function pricesView(){
   if(!canSettings())return `<div class="card"><p class="muted">Admin settings are only available to admins.</p></div>`;
@@ -3912,7 +3931,12 @@ app.addEventListener("keydown",ev=>{const t=ev.target;if(ev.key==="Enter"&&t.dat
 app.addEventListener("input",ev=>{
   const t=ev.target;
   if(t.dataset.price!=null&&t.dataset.biz){if(!isAdmin())return;const cur=bizSrc();S.biz={};BIZ_FIELDS.forEach(([k])=>{if(cur[k])S.biz[k]=cur[k]});S.biz[t.dataset.price]=t.value;saveBiz();return}
-  if(t.dataset.price!=null){S.pricing[t.dataset.price]=t.value;savePricing();return}
+  if(t.dataset.price!=null){S.pricing[t.dataset.price]=t.value;savePricing();
+    /* a standard or brand price changed: refresh the "falls back to" hints of the boxes below it right away */
+    {const base=t.dataset.price.split("@")[0];document.querySelectorAll(`input[data-price^="${CSS.escape(base)}@"]`).forEach(x=>{const tag=x.dataset.price.split("@")[1]||"";
+      x.placeholder=String(tag.includes("|")?brandBase(base,tag.split("|")[0]):basePrice(base));const ap=x.closest(".act")&&x.closest(".act").querySelector(".ap");
+      if(ap&&x.value==="")ap.textContent=(tag.includes("|")&&brandBase(base,tag.split("|")[0])!==basePrice(base)?"brand ":"standard ")+money(num(x.placeholder))})}
+    return}
   if(t.dataset.docket){S.docketDate=t.value;rr();return}
   if(t.dataset.acctyear){S.acctYear=t.value;rr();return}
   if(t.dataset.q){const k=t.dataset.q;S.q=Object.assign({},S.q,{[k]:t.value});S.lim=Object.assign({},S.lim,{[k==="cust"?"cust":k]:50});clearTimeout(S.qT);S.qT=setTimeout(()=>{const pos=t.selectionStart;rr();const e=document.getElementById("q-"+k);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}},150);return}
