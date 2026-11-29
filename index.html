@@ -800,6 +800,11 @@ function normalizeJob(j){if(!j||typeof j!=="object")return j;
 function ctlName(j,id){const c=j.controllers.find(c=>c.id===id);return c?c.name:"No controller"}
 /* No PRV / isolation / master valve found: isolation and master default to "Install one"; a PRV is only added when the tech picks it. */
 function compInstall(k,c){return k==="prv"?c.noneAction==="install":c.noneAction!=="none"}
+/* Bradley: flow at the meter with the system off + a master valve present = the master valve has failed (it isn't closing).
+   Replace is selected automatically; the tech can still change it. If the flow answer is undone, the automatic choice is undone too. */
+function mvAutoFail(m){const mv=m&&m.mv;if(!mv)return;const fail=hasLeak(m)&&mv.present==="yes";
+  if(fail){if(mv.action!=="replace"&&!mv.actionManual){mv.prevAction=mv.action||"";mv.action="replace";mv.actionAuto=true}}
+  else if(mv.actionAuto){mv.action=mv.prevAction||"";mv.actionAuto=false;delete mv.prevAction}}
 function hasLeak(m){return (m.meters||[]).some(x=>x.flow==="yes"&&x.side==="irrigation")}
 /* Ohm bands (Bradley): under 24 short · 24–60 normal · 61–90 high → valve rebuild · over 90 floating common · OL/infinite open.
    Team can correct the cut-offs; stored with the price sheet settings. */
@@ -1616,6 +1621,7 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
   ${c.present==="yes"?`${hasPos?seg("Position",base+".pos",(isIso?[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]]:isMv?[["upstream","Upstream of backflow preventer"],["downstream","Downstream of backflow preventer"]]:[["upstream","Plumbing side"],["downstream","Irrigation side"]])):""}
   ${isMv&&up?`<div class="note bad small"><b>Code violation:</b> the master valve must be downstream of the backflow preventer. A relocation line is added to the estimate as Urgent.</div>`:""}
   ${isPrv&&up?`<div class="note warn small"><b>Plumbing side of the backflow:</b> work here needs a licensed plumber.</div>`:""}
+  ${isMv&&c.present==="yes"&&hasLeak(getP(job(),base.replace(/\.mv$/,""))||{})?`<div class="note bad small"><b>Master valve failed:</b> water is flowing at the meter with the system off, so the master valve isn't closing.${c.action==="replace"?" Replacement is selected.":""}</div>`:""}
   ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):""}${isMv&&realLine(c.line)?"":fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
   ${isPrv&&up?seg("Recommend",base+".action",[["none","No work"],["plumber","Refer to a plumber"]]):seg("Recommend",base+".action",(isPrv||isIso)?[["none","No work"],["replace","Replace"]].concat(c.action==="repair"?[["repair","Repair (older job)"]]:[]):[["none","No work"],["repair","Repair"],["replace","Replace"]])}
   ${isPrv&&!up&&c.action==="replace"?(()=>{const nb=base+".newAsm";const ml=getP(job(),base.replace(/\.prv$/,""))||{};
@@ -1999,6 +2005,7 @@ function findings(j,tech){
     if(bf.present!=="no"&&bf.insulated==="no")it.push("Backflow preventer is not insulated (freeze risk)");
     if(bfTestDue(m))it.push(`<span class="flag">Backflow test due:</span> ${bf.testRec==="unknown"?"no test tag or record was found":"last tested "+esc(new Date(bf.lastTest+"T12:00").toLocaleDateString("en-US"))+", more than 12 months ago"}.`);
     [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
+      if(c.present==="yes"&&k==="mv"&&hasLeak(m))it.push(`<span class="flag">Master valve failed:</span> water flows at the meter with the system off, so the master valve isn't closing.`);
       if(c.present==="yes"&&k==="mv"&&c.pos==="upstream")it.push(`<span class="flag">Code violation:</span> the master valve is upstream of the backflow preventer. It must be downstream of it.`);
       if(c.present==="yes"&&k==="prv"&&c.pos==="upstream"&&c.action==="plumber")it.push("Recommended: have a licensed plumber service the pressure reducing valve (it is on the house side of the backflow).")});
     if(m.notes)it.push(esc(m.notes));
@@ -4072,6 +4079,8 @@ app.addEventListener("click",ev=>{
     {const mm=/^mainline\.(\d+)\.bf\.insulated$/.exec(d.set);if(mm){const bf=j.mainline[+mm[1]].bf;
       if(bf.insulated==="no"){if(bf.insulate!=="yes"&&bf.insulate!=="no"){bf.insulate="yes";bf.insulateAuto=true}if(bf.insPipe!=="yes"&&bf.insPipe!=="no"){bf.insPipe="yes";bf.insPipeAuto=true}}
       else{if(bf.insulateAuto){bf.insulate="";bf.insulateAuto=false}if(bf.insPipeAuto){bf.insPipe="";bf.insPipeAuto=false}}}}
+    {const mm=/^mainline\.(\d+)\.(meters\.\d+\.(flow|side)|mv\.present)$/.exec(d.set);if(mm)mvAutoFail(j.mainline[+mm[1]])}
+    if(/^mainline\.\d+\.mv\.action$/.test(d.set)){const mv=getP(j,d.set.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
     if(/^mainline\.\d+\.bf\.insulate$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
     if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
     if(d.set==="inv.kind"&&d.v==="invoice"&&j.inv.no&&!j.inv.issued){j.inv.issued=today();j.inv.terms=j.inv.terms||defTerms();j.inv.payments=j.inv.payments||[];invLog(j,`Invoice ${j.inv.no} created (${money(invLive(j))})`)}
