@@ -15,7 +15,9 @@ Read this first. It tells you how the app works and the rules the owners have se
   - `send-email`: sends from Bradley's Gmail sprinklerwrangler@gmail.com (secrets GMAIL_USER, GMAIL_APP_PASSWORD).
   - `create-checkout` and `stripe-webhook`: Stripe payments, card and bank only. Still in Stripe sandbox; live keys are needed before real customers pay (see STRIPE-SETUP.md).
 - After editing `index.html`, check the script parses before pushing: extract the inline `<script>` blocks and run `node --check` on them.
-- Commit as Keith Allen / KeithWAllen@users.noreply.github.com unless the user says otherwise, then push to `main`.
+- The code stays in Keith's GitHub (KeithWAllen/sprinkler-wrangler); Bradley is a collaborator and manages it from there. Hosting (Vercel) and the database (Supabase) stay in Keith's accounts.
+- Commit as whoever is asking: Keith Allen / KeithWAllen@users.noreply.github.com, or Bradley under his own GitHub name. Then push to `main`.
+- Keith and Bradley may both be working: always pull the latest code before changing anything.
 
 ## Rules from Bradley (don't undo these)
 - Say **Audit**, never "Inspection" (legal: he isn't an inspector). Old saved reports are reworded when shown.
