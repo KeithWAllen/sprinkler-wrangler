@@ -26,7 +26,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 - **Backflow replacement** records the old and the new assembly with the same fields (needed for the TCEQ-20700 test report). Tapping Yes again resets that section. No Clear buttons. No date-installed field.
 - **Insulation**: questions appear only when "Insulated?" is No; bag and pipe insulation are both recommended, and the customer picks.
 - **Water meter source**: City water meter (default), Pump / well, Reclaimed water.
-- **Position labels**: PRV and master valve use "Plumbing side" and "Irrigation side". Isolation valve keeps Upstream and Downstream.
+- **Position labels**: PRV uses "Plumbing side" and "Irrigation side". Master valve uses "Upstream of backflow preventer" and "Downstream of backflow preventer" (Bradley, Nov 29 2026). Isolation valve keeps "Upstream of backflow" and "Downstream of backflow".
 - PRV and isolation valve have no Repair option, only Replace. Replacing an isolation valve uses its own Replace price (no new valve box), not the Install price.
 - **Footage pricing** shows as one line on the estimate: mainline repair covers the first 3 ft, then per foot by pipe size; lateral breaks cover the first 3 ft; added heads cover the first 20 ft.
 - Head types and sizes start blank on new zones.

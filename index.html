@@ -499,7 +499,7 @@ const PRICE_DEFAULTS=(()=>{
   fam("iso_install","Mainline","Install isolation valve","each",185,1,"iso_install");
   fam("mv_repair","Mainline","Repair master valve","each",95,1,"mv_repair",V34);
   fam("mv_replace","Mainline","Replace master valve","each",245,1,"mv_replace",V34);
-  fam("mv_relocate","Mainline","Relocate master valve to the irrigation side of the backflow (code)","each",225,1,"mv_relocate",V34);
+  fam("mv_relocate","Mainline","Relocate master valve downstream of the backflow preventer (code)","each",225,1,"mv_relocate",V34);
   fam("mv_install","Mainline","Install master valve","each",295,1,"mv_install",V34);
   add("ctl_replace","Controller","Replace controller (installed)","each",275,1);
   add("transformer","Controller","Replace controller transformer","each",65,1);
@@ -753,27 +753,31 @@ async function boot(){
   if(!d){startLocal();return}
   db=d;S.mode="db";
   db.collection("jobs").onSnapshot(snap=>{
-    let changedCur=false;
+    let changed=false;const first=!S.loaded;
     for(const ch of snap.docChanges()){
       const id=ch.doc.id;
-      if(ch.type==="removed"){delete S.jobs[id];if(id===S.cur)changedCur=true;continue}
+      if(ch.type==="removed"){delete S.jobs[id];changed=true;continue}
       if(saving[id]||dirty[id])continue;
       const data=ch.doc.data();
       const prev=S.jobs[id];
       if(prev&&prev.updatedAt>=data.updatedAt&&ch.type!=="added")continue;
-      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));
-      if(id===S.cur&&prev)changedCur=true;
+      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));changed=true;
     }
     S.loaded=true;
-    const ae=document.activeElement;
-    if(changedCur&&ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
-    render();
+    snapRender(changed||first);
   },err=>{toast("Lost connection to saved jobs");});
   db.doc("settings/pricing").onSnapshot(s=>{S.pricingReady=true;const first=!S.pricingLoaded;S.pricingLoaded=true;
     if(s.exists&&(!pTimer||first)){const srv=(s.data()||{}).prices||{};S.pricing=first?Object.assign({},srv,S.pricing):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.pricingLoaded=true;bizMigrate()});
   db.doc("settings/business").onSnapshot(s=>{const first=!S.bizLoaded;S.bizLoaded=true;if(s.exists&&(!bTimer||first)){const srv=(s.data()||{}).biz||{};S.biz=first?Object.assign({},srv,S.biz||{}):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.bizLoaded=true});
   setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},6000);
 }
+/* Saved-job updates from the server: redraw only when something actually changed, and never while
+   someone is typing (a redraw would throw them out of the box). If they are typing, redraw once they leave it. */
+function snapRender(changed){if(!changed)return;if(typing()){deferRender();return}if(typeof ME!=="undefined"&&ME.open)return;render.keep=true;render()}
+function typing(){const ae=document.activeElement;return !!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))}
+function deferRender(){if(deferRender.on)return;deferRender.on=true;
+  const h=()=>setTimeout(()=>{if(typing())return;document.removeEventListener("focusout",h,true);deferRender.on=false;if(typeof ME!=="undefined"&&ME.open)return;render.keep=true;render()},0);
+  document.addEventListener("focusout",h,true)}
 function renderKeepFocus(){const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA/.test(ae.tagName))return;render()}
 
 /* ---------------- estimate ---------------- */
@@ -1609,8 +1613,8 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
   return `<div class="combo ${isMv&&up?"bad":""}"><h4>${label}</h4>${seg("Present?",base+".present",YN)}
   ${c.present==="no"?`${seg("Recommend",base+".noneAction",[["install",`Install one (recommended)`],["none","Not needed"]])}<p class="small muted" style="margin:0">${isIso?"An isolation valve lets the irrigation be shut off without shutting off the house water.":isPrv?"A pressure reducing valve keeps water pressure in a safe range, which stops misting, blowouts and broken heads and fittings.":"A master valve stops water to the system when no zone is running, which limits leak damage."}</p>
   ${compInstall(k,c)?`<div class="grid3">${sizeSel("Size to install",base+".newSize",k==="mv")}</div>`:""}`:""}
-  ${c.present==="yes"?`${hasPos?seg("Position",base+".pos",(isIso?[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]]:[["upstream","Plumbing side"],["downstream","Irrigation side"]])):""}
-  ${isMv&&up?`<div class="note bad small"><b>Code violation:</b> the master valve must be on the irrigation side of the backflow preventer. A relocation line is added to the estimate as Urgent.</div>`:""}
+  ${c.present==="yes"?`${hasPos?seg("Position",base+".pos",(isIso?[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]]:isMv?[["upstream","Upstream of backflow preventer"],["downstream","Downstream of backflow preventer"]]:[["upstream","Plumbing side"],["downstream","Irrigation side"]])):""}
+  ${isMv&&up?`<div class="note bad small"><b>Code violation:</b> the master valve must be downstream of the backflow preventer. A relocation line is added to the estimate as Urgent.</div>`:""}
   ${isPrv&&up?`<div class="note warn small"><b>Plumbing side of the backflow:</b> work here needs a licensed plumber.</div>`:""}
   ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):""}${isMv&&realLine(c.line)?"":fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
   ${isPrv&&up?seg("Recommend",base+".action",[["none","No work"],["plumber","Refer to a plumber"]]):seg("Recommend",base+".action",(isPrv||isIso)?[["none","No work"],["replace","Replace"]].concat(c.action==="repair"?[["repair","Repair (older job)"]]:[]):[["none","No work"],["repair","Repair"],["replace","Replace"]])}
@@ -1994,8 +1998,8 @@ function findings(j,tech){
     if(bf.present==="no")it.push(`<span class="flag">No backflow preventer found.</span> Texas (TCEQ) requires backflow prevention on irrigation connected to drinking water.${bf.noneAction==="note"?" Technician noted protection may be installed elsewhere.":` Under ${BF_RULE}, an approved backflow preventer must be installed before any repair that opens the mainline (mainline leaks, zone valves, master valve or pressure regulator). Repairs to heads, nozzles, lateral lines and the controller can still be done.`}`);else if(bf.size||bf.type||bf.condition||bf.brand){let s=`Backflow preventer${bf.size?" "+esc(bf.size):""}${bf.type?" "+esc(bf.type):""}${brandName(bf.brand,bf.brandOther)?" · "+esc(brandName(bf.brand,bf.brandOther)):""}${bf.model?" "+esc(bf.model):""}${bf.serial?" (serial "+esc(bf.serial)+")":""}${bf.condition?", condition "+esc(bf.condition.toLowerCase()):""}`;if(bf.insulated==="yes")s+=", insulated";it.push(s)}
     if(bf.present!=="no"&&bf.insulated==="no")it.push("Backflow preventer is not insulated (freeze risk)");
     if(bfTestDue(m))it.push(`<span class="flag">Backflow test due:</span> ${bf.testRec==="unknown"?"no test tag or record was found":"last tested "+esc(new Date(bf.lastTest+"T12:00").toLocaleDateString("en-US"))+", more than 12 months ago"}.`);
-    [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow)`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
-      if(c.present==="yes"&&k==="mv"&&c.pos==="upstream")it.push(`<span class="flag">Code violation:</span> the master valve is on the plumbing side of the backflow preventer. It must be on the irrigation side.`);
+    [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
+      if(c.present==="yes"&&k==="mv"&&c.pos==="upstream")it.push(`<span class="flag">Code violation:</span> the master valve is upstream of the backflow preventer. It must be downstream of it.`);
       if(c.present==="yes"&&k==="prv"&&c.pos==="upstream"&&c.action==="plumber")it.push("Recommended: have a licensed plumber service the pressure reducing valve (it is on the house side of the backflow).")});
     if(m.notes)it.push(esc(m.notes));
     if(it.length)out.push([m.name||"Mainline",it]);
@@ -3535,21 +3539,17 @@ function startDb(d){
   db=d;S.mode="db";S.loaded=false;
   db.collection("jobs").onSnapshot(snap=>{
     if(S.training)return;
-    let changedCur=false;
+    let changed=false;const first=!S.loaded;
     for(const ch of snap.docChanges()){
       const id=ch.doc.id;
-      if(ch.type==="removed"){delete S.jobs[id];if(id===S.cur)changedCur=true;continue}
+      if(ch.type==="removed"){delete S.jobs[id];changed=true;continue}
       if(saving[id]||dirty[id])continue;
       const data=ch.doc.data();const prev=S.jobs[id];
       if(prev&&prev.updatedAt>=data.updatedAt&&ch.type!=="added")continue;
-      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));
-      if(id===S.cur&&prev)changedCur=true;
+      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));changed=true;
     }
     if(!S.loaded){S.loaded=true;ensureCustNos();migrateLegacyCusts();setTimeout(()=>{importStripePayments();importShareResponses()},1500)}
-    const ae=document.activeElement;
-    if(changedCur&&ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
-    if(ME.open)return;
-    render();
+    snapRender(changed||first);
   },()=>toast("Lost connection to saved jobs. Check your signal."));
   db.doc("settings/pricing").onSnapshot(s=>{S.pricingReady=true;const first=!S.pricingLoaded;S.pricingLoaded=true;
     if(s.exists&&(!pTimer||first)){const srv=(s.data()||{}).prices||{};S.pricing=first?Object.assign({},srv,S.pricing):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.pricingLoaded=true;bizMigrate()});
