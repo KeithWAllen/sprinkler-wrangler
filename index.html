@@ -809,6 +809,22 @@ function ctlName(j,id){const c=j.controllers.find(c=>c.id===id);return c?c.name:
 function compInstall(k,c){return k==="prv"?c.noneAction==="install":c.noneAction!=="none"}
 /* Bradley: flow at the meter with the system off + a master valve present = the master valve has failed (it isn't closing).
    Replace is selected automatically; the tech can still change it. If the flow answer is undone, the automatic choice is undone too. */
+/* RPZ required (Bradley, Nov 30 2026): pump / well and reclaimed water always; a looped mainline fed by different kinds of water source too.
+   Anything else on those lines is a code violation and a health hazard. */
+function mlSrc(m){return ((m&&m.meters||[])[0]||{}).src||"city"}
+function mlMixed(j){return j.mlLooped==="yes"&&new Set((j.mainline||[]).map(mlSrc)).size>1}
+function rpzWhy(j,m){const s=mlSrc(m);return s==="well"?"pump / well water":s==="reclaimed"?"reclaimed water":mlMixed(j)?"the mainline is looped with different water sources":""}
+/* The backflow type that will be on the line: the new one when replacing, the planned one when installing, else the existing one. */
+function bfTypeNow(m){const bf=m.bf||{};return bf.present==="no"?(bf.noneAction==="note"?"":bf.newType||""):bf.action==="replace"?((bf.newAsm||{}).type||bf.type||""):bf.type||""}
+function rpzBad(j,m){const t=(m.bf||{}).present==="yes"?(m.bf.type||""):"";return !!(rpzWhy(j,m)&&t&&t!=="RPZ")}
+function rpzAuto(j){(j.mainline||[]).forEach(m=>{const bf=m.bf;if(!bf)return;const why=rpzWhy(j,m);
+  if(bf.present==="no"&&why&&!bf.newType){bf.newType="RPZ";bf.newTypeAuto=true}else if(!why&&bf.newTypeAuto){bf.newType="";bf.newTypeAuto=false}
+  if(rpzBad(j,m)){if(bf.action!=="replace"&&!bf.actionManual){bf.prevAction=bf.action||"none";bf.action="replace";bf.actionAuto=true}
+    if(bf.action==="replace"){bf.newAsm=bf.newAsm||{};if(!bf.newAsm.type){bf.newAsm.type="RPZ";bf.newAsm.typeAuto=true}}}
+  else{if(bf.actionAuto){bf.action=bf.prevAction||"none";bf.actionAuto=false;delete bf.prevAction}if(bf.newAsm&&bf.newAsm.typeAuto){bf.newAsm.type="";bf.newAsm.typeAuto=false}}})}
+function rpzNote(j,m,t){const why=rpzWhy(j,m);if(!why)return "";
+  return t&&t!=="RPZ"?`<div class="note bad small"><b>Must be an RPZ:</b> ${esc(why)}. A ${esc(t)} here is a code violation and a health hazard.</div>`
+    :`<p class="small muted" style="margin:0">RPZ required: ${esc(why)}.</p>`}
 function mvAutoFail(m){const mv=m&&m.mv;if(!mv)return;const fail=hasLeak(m)&&mv.present==="yes";
   if(fail){if(mv.action!=="replace"&&!mv.actionManual){mv.prevAction=mv.action||"";mv.action="replace";mv.actionAuto=true}}
   else if(mv.actionAuto){mv.action=mv.prevAction||"";mv.actionAuto=false;delete mv.prevAction}}
@@ -1690,12 +1706,17 @@ function mainlineTab(){const j=job();
   const srcShort=m=>{const w=(m.meters||[])[0]||{};return {well:"Pump / well",reclaimed:"Reclaimed"}[w.src]||""};
   const picker=`<div class="card"><div class="cardhead"><h2>Mainlines</h2><button class="btn sm" data-addmain="1">+ Add water source</button></div>
     <div class="chips">${j.mainline.map((m,mi)=>`<button class="chip" data-mlpick="${mi}" aria-pressed="${mi===cur}">${hasLeak(m)?"⚠ ":""}${esc(m.name||"Mainline "+(mi+1))}${srcShort(m)?` <span class="small">· ${srcShort(m)}</span>`:""}</button>`).join("")}</div>
-    <p class="small muted" style="margin:0">Each water source (meter or pump / well) gets its own mainline and its own backflow preventer.</p></div>`;
+    <p class="small muted" style="margin:0">Each water source (meter or pump / well) gets its own mainline and its own backflow preventer.</p>
+    ${seg("Mainline looped?","mlLooped",YN)}
+    ${j.mlLooped==="yes"&&j.mainline.length>1?`<div class="note small"><b>Looped mainline:</b> to shut the water off, shut off <b>all</b> water sources (${j.mainline.map(m=>esc(m.name)).join(", ")}).</div>`:""}
+    ${mlMixed(j)?`<div class="note bad small"><b>Looped with different water sources:</b> every backflow preventer on this mainline must be an RPZ.</div>`:""}</div>`;
   return picker+j.mainline.map((m,mi)=>{if(mi!==cur)return "";const b=`mainline.${mi}`;const leak=hasLeak(m);
   return `<div class="card"><div class="cardhead"><h2>${esc(m.name)}</h2>${leak?'<span class="pill bad">Leak</span>':""}</div>
   ${fld("Name",b+".name")}
   <div class="combo"><h4>Water source</h4>${m.meters.map((w,wi)=>{const wb=`${b}.meters.${wi}`;return `<div style="display:grid;gap:8px;padding-block:6px;border-bottom:1px dashed var(--line)">
     ${sel("Water source",wb+".src",WATER_SRC)}
+    ${wi===0?seg("Water on?",b+".waterOn",YN):""}
+    ${wi===0&&m.waterOn==="no"?`<p class="note small" style="margin:0">Water is off. Turn it on to check ${w.src==="well"?"the system":"the meter"} and run the zones.</p>`:""}
     ${w.src==="well"?`<p class="small muted" style="margin:0">No meter on a pump / well.</p>`:`<div class="grid2">${fld("Meter number",wb+".num","text",'class="mono"')}${fld("Meter reading",wb+".reading","text",'inputmode="decimal"')}</div>`}
     ${w.src==="reclaimed"?`<p class="note small" style="margin:0">Reclaimed water: keep it separate from drinking water. Check for purple pipe, valve boxes and signs.</p>`:""}
     ${w.src==="well"?"":seg("Flow visible with system off?",wb+".flow",YN,{yes:"bad"})}
@@ -1713,8 +1734,9 @@ function mainlineTab(){const j=job();
       <div style="margin-top:4px"><b>You can still do:</b> heads, nozzles, lateral lines, the controller and wiring.</div>
       ${blocked.length?`<div style="margin-top:4px"><b>On hold on this job until the backflow is installed:</b> ${blocked.map(l=>esc(l.label)+" ("+esc(l.sec)+")").join("; ")}.</div>`:""}
       <div style="margin-top:4px">The backflow install is marked Urgent on the report, and the rule is printed for the customer.</div></div>`})()}
-    ${seg("Recommend",b+".bf.noneAction",[["install","Install one"],["note","Note only (protection is elsewhere)"]])}`:m.bf.present!=="yes"?`<p class="small muted" style="margin:0">Answer first. The backflow details appear once you pick Yes.</p>`:`
+    ${seg("Recommend",b+".bf.noneAction",[["install","Install one"],["note","Note only (protection is elsewhere)"]])}${m.bf.noneAction!=="note"?rpzNote(j,m,m.bf.newType):""}`:m.bf.present!=="yes"?`<p class="small muted" style="margin:0">Answer first. The backflow details appear once you pick Yes.</p>`:`
     <div class="grid3">${sizeSel("Size",b+".bf.size")}${sel("Type",b+".bf.type",["","PVB","RPZ","DCVA","SVB","Atmospheric"])}${brandSel("Brand",b+".bf.brand","backflow")}${lineSel("Product line",b+".bf.line","backflow",brandName(m.bf.brand,m.bf.brandOther))}${realLine(m.bf.line)?"":fld("Model",b+".bf.model")}${fld(m.bf.action==="replace"?"Serial number":"Serial number (optional)",b+".bf.serial")}${sel("Condition",b+".bf.condition",["","Good","Fair","Poor","Failed"])}</div>
+    ${rpzNote(j,m,m.bf.type)}${rpzBad(j,m)&&m.bf.action==="replace"&&m.bf.actionAuto?`<p class="small" style="margin:0">Replace with an RPZ is selected.</p>`:""}
     ${seg("Backflow test record",b+".bf.testRec",[["tag","Tag or record found"],["unknown","Unknown / no tag"]])}
     ${m.bf.testRec==="tag"?`<div class="grid3">${fld("Last backflow test date",b+".bf.lastTest","date",'data-rr="1"')}</div>`:""}
     ${bfTestDue(m)?`<div class="note bad small"><b>Backflow test due.</b> ${m.bf.testRec==="unknown"?"No test record or tag found.":"The last test was more than 12 months ago."} Cities and water providers commonly require a yearly test. A test is added to the estimate as Urgent.</div>`:""}
@@ -2066,13 +2088,16 @@ function estimateTab(){const j=job();const e=buildEstimate(j);
 /* ---- report ---- */
 function findings(j,tech){
   const out=[];
-  (j.mainline||[]).forEach(m=>{const it=[];
+  (j.mainline||[]).forEach((m,mi)=>{const it=[];
+    if(mi===0&&j.mlLooped==="yes")it.push(j.mainline.length>1?`Mainline is looped across ${j.mainline.length} water sources: shut off all of them to turn the water off.`:"Mainline is looped.");
     (m.meters||[]).forEach(w=>{if(!w.num&&!w.reading&&!w.flow&&!(w.src&&w.src!=="city"))return;let s=`${srcName(w)}${w.num?" #"+w.num:""}${w.reading?", reading "+w.reading:""}`;
       if(w.flow==="yes")s+=w.side==="irrigation"?`: <span class="flag">water flowing with the system off — leak on the irrigation side</span>`:w.side==="plumbing"?": flow on the house plumbing side (not part of irrigation)":": flow detected";else if(w.flow==="no")s+=": no flow with the system off";it.push(s)});
+    if(m.waterOn==="no")it.push("Water was off at the time of the audit.");
     if(hasLeak(m)){if(m.leak.visible==="yes")it.push(`Leak found${m.leak.location?" at "+esc(m.leak.location):""}${m.leak.atZoneValve==="yes"?" (at a zone valve, see zone repairs)":""}.`);else it.push("Leak not visible at the surface; locating is included in the repair.")}
     const bf=m.bf;if(bf.present==="no"&&j.bfHold&&j.bfHold.declined)it.push(`<span class="flag">Customer declined backflow installation</span> on ${esc(new Date(j.bfHold.declined.at).toLocaleDateString("en-US"))} after being informed that ${BF_RULE} requires it before repairs that open the mainline. Those repairs were not performed.`);
     if(bf.present==="no")it.push(`<span class="flag">No backflow preventer found.</span> Texas (TCEQ) requires backflow prevention on irrigation connected to drinking water.${bf.noneAction==="note"?" Technician noted protection may be installed elsewhere.":` Under ${BF_RULE}, an approved backflow preventer must be installed before any repair that opens the mainline (mainline leaks, zone valves, master valve or pressure regulator). Repairs to heads, nozzles, lateral lines and the controller can still be done.`}`);else if(bf.size||bf.type||bf.condition||bf.brand){let s=`Backflow preventer${bf.size?" "+esc(bf.size):""}${bf.type?" "+esc(bf.type):""}${brandName(bf.brand,bf.brandOther)?" · "+esc(brandName(bf.brand,bf.brandOther)):""}${bf.model?" "+esc(bf.model):""}${bf.serial?" (serial "+esc(bf.serial)+")":""}${bf.condition?", condition "+esc(bf.condition.toLowerCase()):""}`;if(bf.insulated==="yes")s+=", insulated";it.push(s)}
     if(bf.present!=="no"&&bf.insulated==="no")it.push("Backflow preventer is not insulated (freeze risk)");
+    if(rpzBad(j,m))it.push(`<span class="flag">Code violation and health hazard:</span> ${esc(rpzWhy(j,m))} requires a reduced pressure (RPZ) backflow preventer; a ${esc(bf.type)} is installed.`);
     if(bfTestDue(m))it.push(`<span class="flag">Backflow test due:</span> ${bf.testRec==="unknown"?"no test tag or record was found":"last tested "+esc(new Date(bf.lastTest+"T12:00").toLocaleDateString("en-US"))+", more than 12 months ago"}.`);
     [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
       if(c.present==="yes"&&k==="mv"&&hasLeak(m))it.push(`<span class="flag">Master valve failed:</span> water flows at the meter with the system off, so the master valve isn't closing.`);
@@ -3072,7 +3097,7 @@ function newAsmMissing(o){o=o||{};const m=[];if(!o.type)m.push("type");if(!o.siz
 function newBfFields(b,m){const nb=b+".bf.newAsm";const o=m.bf.newAsm||{};const mi=+b.split(".")[1];
   return `<div class="combo"><h4>New backflow preventer</h4>
     <p class="small muted" style="margin:0">The assembly being installed. Needed for your BPAT test report.</p>
-    <div class="grid3">${sizeSel("Size",nb+".size")}${sel("Type",nb+".type",["","PVB","RPZ","DCVA","SVB","Atmospheric"])}${brandSel("Brand",nb+".brand","backflow")}${lineSel("Product line",nb+".line","backflow",brandName(o.brand,o.brandOther))}${realLine(o.line)?"":fld("Model",nb+".model")}${fld("Serial number",nb+".serial")}</div></div>`}
+    <div class="grid3">${sizeSel("Size",nb+".size")}${sel("Type",nb+".type",["","PVB","RPZ","DCVA","SVB","Atmospheric"])}${brandSel("Brand",nb+".brand","backflow")}${lineSel("Product line",nb+".line","backflow",brandName(o.brand,o.brandOther))}${realLine(o.line)?"":fld("Model",nb+".model")}${fld("Serial number",nb+".serial")}</div>${rpzNote(job(),m,o.type)}</div>`}
 function newAsmBlock(j,i){const {mi,m}=bfOfItem(j,i);if(!m)return "";const nb=`mainline.${mi}.bf.newAsm`;const o=m.bf.newAsm||{};const rep=/^bf_replace_/.test(keyOf(i.k));const miss=newAsmMissing(o);
   const oldTxt=asmText(m.bf);const oldNoSer=rep&&!String(m.bf.serial||"").trim();
   return `<div class="combo"><h4>${rep?"Backflow replacement record":"New backflow record"}</h4>
@@ -3550,6 +3575,7 @@ function troubleList(j){
     (m.meters||[]).forEach((w,wi)=>{if(w.flow==="yes"&&w.src!=="well")add(`${b}.meters.${wi}.flow`,`${srcName(w)}${w.num?" #"+w.num:""} showing flow with the system off`,sec)});
     if(hasLeak(m)&&m.leak.visible==="yes")add(`${b}.leak.visible`,"Visible mainline leak",sec);
     if(BADCOND.includes(m.bf.condition))add(`${b}.bf.condition`,`Backflow preventer in ${m.bf.condition.toLowerCase()} condition`,sec);
+    if(rpzBad(j,m))add(`${b}.bf.type`,`${m.bf.type} backflow preventer where an RPZ is required (${rpzWhy(j,m)})`,sec);
     [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes"&&BADCOND.includes(c.condition))add(`${b}.${k}.condition`,`${l} in ${c.condition.toLowerCase()} condition`,sec)});
   });
   (j.controllers||[]).forEach((c,ci)=>{const b=`controllers.${ci}`,sec=c.name||"Controller";
@@ -4124,6 +4150,7 @@ app.addEventListener("change",ev=>{
   if(t.tagName==="SELECT"){setP(job(),p,t.value);
     {const mm=/^(controllers\.\d+)\.(line|brandPick)$/.exec(p);if(mm){const c=getP(job(),mm[1]);c.variant="";applyCtlSpec(c,ctlBrand(c));applyCtype(c)}}
     /* Pump / well has no meter (Bradley): clear the meter number, reading and flow. */
+    if(/^mainline\.\d+\.(meters\.\d+\.src|bf\.type|bf\.newAsm\.type)$/.test(p)){if(/newAsm\.type$/.test(p))getP(job(),p.replace(/\.type$/,"")).typeAuto=false;setTimeout(()=>{rpzAuto(job());scheduleSave(S.cur);rr()},0)}
     {const mm=/^mainline\.\d+\.meters\.\d+\.src$/.exec(p);if(mm&&t.value==="well"){const w=getP(job(),p.replace(/\.src$/,""));Object.assign(w,{num:"",reading:"",flow:"",side:""})}}
     {const mm=/^(controllers\.\d+)\.modules\.(\d+)\.model$/.exec(p);if(mm){const c=getP(job(),mm[1]);const x=(CTL_MODULES[ctlBrand(c)]||[]).find(y=>y[0]===t.value);if(x)c.modules[+mm[2]].size=String(x[1])}}
     scheduleSave(S.cur);rr();return}
@@ -4258,6 +4285,8 @@ app.addEventListener("click",ev=>{
       if(bf.insulated==="no"){if(bf.insulate!=="yes"&&bf.insulate!=="no"){bf.insulate="yes";bf.insulateAuto=true}if(bf.insPipe!=="yes"&&bf.insPipe!=="no"){bf.insPipe="yes";bf.insPipeAuto=true}}
       else{if(bf.insulateAuto){bf.insulate="";bf.insulateAuto=false}if(bf.insPipeAuto){bf.insPipe="";bf.insPipeAuto=false}}}}
     {const mm=/^mainline\.(\d+)\.(meters\.\d+\.(flow|side)|mv\.present)$/.exec(d.set);if(mm)mvAutoFail(j.mainline[+mm[1]])}
+    if(/^mainline\.\d+\.bf\.action$/.test(d.set)){const bf=getP(j,d.set.replace(/\.action$/,""));if(bf){bf.actionAuto=false;bf.actionManual=true;delete bf.prevAction}}
+    if(/^mlLooped$|^mainline\.\d+\.bf\.(present|action|noneAction)$/.test(d.set))rpzAuto(j);
     if(/^mainline\.\d+\.mv\.action$/.test(d.set)){const mv=getP(j,d.set.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
     if(/^mainline\.\d+\.bf\.insulate$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
     if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
@@ -4365,7 +4394,7 @@ app.addEventListener("click",ev=>{
   if(d.bfno){S.bfConfirm=null;render();return}
   if(d.bffound){j.mainline.forEach(m=>{if(m.bf.present==="no")m.bf.present="yes"});j.bfHold.cleared=Date.now();j.bfHold.found=true;scheduleSave(S.cur);S.tab="mainline";render();window.scrollTo(0,0);toast("Backflow marked present. Fill in its details.");return}
   if(d.bfelse){j.mainline.forEach(m=>{if(m.bf.present==="no")m.bf.noneAction="note"});j.bfHold.cleared=Date.now();scheduleSave(S.cur);S.tab="mainline";render();window.scrollTo(0,0);toast("Noted: protection is elsewhere. Audit resumed.");return}
-  if(d.bftype){const m=j.mainline[+d.bfm];m.bf.newType=d.bftype;scheduleSave(S.cur);rr();return}
+  if(d.bftype){const m=j.mainline[+d.bfm];m.bf.newType=d.bftype;m.bf.newTypeAuto=false;scheduleSave(S.cur);rr();return}
   if(d.bfpermit){const m=j.mainline[+d.bfm];m.bf.permit=d.bfpermit;scheduleSave(S.cur);rr();return}
   if(d.bfstep){const [k,v]=d.bfstep.split("|");j.bfHold.steps=Object.assign({},j.bfHold.steps||{},{[k]:v==="1"?Date.now():null});scheduleSave(S.cur);rr();return}
   if(d.bfresume){j.mainline.forEach(m=>{if(m.bf.present==="no"){m.bf.present="yes";m.bf.type=m.bf.newType||m.bf.type||"";m.bf.installedNew=today()}});
