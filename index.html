@@ -863,7 +863,7 @@ function buildEstimate(j){
       if(k==="mv"&&c.pos==="upstream")addS(sec,"mv_relocate",c.size,1,"","",bnl(c));
       if(k==="prv"&&c.pos==="upstream")return;
       if(c.action==="repair")addS(sec,p+"_repair",c.size,1,"","",k==="mv"?bnl(c):bn(c));
-      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else addS(sec,p+"_replace",c.size,1,"","",k==="mv"?bnl(c):bn(c))}});
+      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else if(k==="iso"){const n=c.newAsm||{};const t=n.type&&n.type!=="Other"?n.type.toLowerCase():"";addS(sec,"iso_replace",n.size||c.size,1,"",`Replace isolation valve${t?" with "+t:""}`)}else addS(sec,p+"_replace",c.size,1,"","",k==="mv"?bnl(c):bn(c))}});
     (m.custom||[]).forEach(x=>addC(sec,x.desc,x.qty||1,x.price));
   });
   (j.controllers||[]).forEach(c=>{
@@ -1643,6 +1643,7 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
   ${isMv&&c.present==="yes"&&hasLeak(getP(job(),base.replace(/\.mv$/,""))||{})?`<div class="note bad small"><b>Master valve failed:</b> water is flowing at the meter with the system off, so the master valve isn't closing.${c.action==="replace"?" Replacement is selected.":""}</div>`:""}
   ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
   ${isPrv&&up?seg("Recommend",base+".action",[["none","No work"],["plumber","Refer to a plumber"]]):seg("Recommend",base+".action",(isPrv||isIso)?[["none","No work"],["replace","Replace"]].concat(c.action==="repair"?[["repair","Repair (older job)"]]:[]):[["none","No work"],["repair","Repair"],["replace","Replace"]])}
+  ${isIso&&c.action==="replace"?`<div class="combo"><h4>New isolation valve</h4><div class="grid3">${sizeSel("Size",base+".newAsm.size")}${sel("Type",base+".newAsm.type",["","Ball valve","Gate valve","Other"])}</div></div>`:""}
   ${isPrv&&!up&&c.action==="replace"?(()=>{const nb=base+".newAsm";const ml=getP(job(),base.replace(/\.prv$/,""))||{};
     return `<div class="combo"><h4>New PRV</h4><div class="grid3">${sizeSel("Size",nb+".size")}${brandSel("Brand",nb+".brand","prv")}${fld("Model",nb+".model")}</div>
 </div>`})():""}

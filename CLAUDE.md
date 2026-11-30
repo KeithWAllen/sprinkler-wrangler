@@ -31,7 +31,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 - **Water meter source**: City water meter (default), Pump / well, Reclaimed water.
 - **Position labels**: PRV uses "Plumbing side" and "Irrigation side". Master valve uses "Upstream of backflow preventer" and "Downstream of backflow preventer" (Bradley, Nov 29 2026). Isolation valve keeps "Upstream of backflow" and "Downstream of backflow".
 - **Master valve failure**: flow visible at the meter with the system off (irrigation side) + a master valve present = the master valve has failed. Replace is selected automatically with a "Master valve failed" note (Bradley, Nov 29 2026). The tech can change it; a manual choice is never overridden.
-- PRV and isolation valve have no Repair option, only Replace. Replacing an isolation valve uses its own Replace price (no new valve box), not the Install price.
+- PRV and isolation valve have no Repair option, only Replace. Replacing an isolation valve uses its own Replace price (no new valve box), not the Install price. Replace asks for the **new isolation valve** size and type (Ball / Gate / Other); the price follows the new size, or the existing size until one is picked.
 - **Footage pricing** shows as one line on the estimate: mainline repair covers the first 3 ft, then per foot by pipe size; lateral breaks cover the first 3 ft; added heads cover the first 20 ft.
 - Head types and sizes start blank on new zones.
 - Don't show "pricing notes" or recommendation preview boxes in the forms. Prices come from the price list behind the scenes.
