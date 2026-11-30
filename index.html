@@ -3719,15 +3719,20 @@ function revertTrouble(j,path){
 }
 S.ph={};
 function phKeyLocal(id){return KP()+"ph."+id}
-async function loadPhoto(id){
-  if(S.ph[id]!==undefined)return S.ph[id];S.ph[id]=null;
-  if(S.mode==="local")S.ph[id]=(await IDB.get(phKeyLocal(id)))||null;
-  else if(S.mode==="db"){try{const d=await db.doc("photos/"+id).get();S.ph[id]=d.exists?d.data().img:null}catch(e){S.ph[id]=undefined}}
-  return S.ph[id];
+/* One load per photo: a screen refresh while a photo is still loading waits for that same load
+   instead of showing "not available" (Bradley's report photos, Nov 30 2026). Failed loads are retried next time. */
+const PH_LOADING={};
+function loadPhoto(id){
+  if(S.ph[id])return Promise.resolve(S.ph[id]);if(PH_LOADING[id])return PH_LOADING[id];
+  PH_LOADING[id]=(async()=>{let u=null;
+    try{if(S.mode==="local")u=(await IDB.get(phKeyLocal(id)))||null;
+      else if(S.mode==="db"){const d=await db.doc("photos/"+id).get();u=d.exists?d.data().img:null}}catch(e){u=null}
+    if(u)S.ph[id]=u;delete PH_LOADING[id];return u})();
+  return PH_LOADING[id];
 }
 function hydratePhotos(root){
   (root||document).querySelectorAll("img[data-ph]").forEach(img=>{const id=img.dataset.ph;if(img.getAttribute("src"))return;
-    const set=u=>{if(u)img.src=u;else img.alt="Photo not available on this device"};
+    const set=u=>{if(u)img.src=u;else if(img.isConnected)img.alt="Photo not available on this device"};
     if(S.ph[id])set(S.ph[id]);else loadPhoto(id).then(set)});
   if(S.phBig){const ov=document.getElementById("phbig");if(!ov){const d=document.createElement("div");d.id="phbig";d.className="phbig";d.innerHTML=`<img data-ph="${S.phBig}" alt="Issue photo"><button class="btn" data-phclose="1">Close</button>`;d.addEventListener("click",()=>{S.phBig=null;d.remove()});document.body.appendChild(d);hydratePhotos(d)}}
 }
