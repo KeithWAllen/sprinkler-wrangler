@@ -43,6 +43,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 ## Pricing
 - Prices live in `PRICE_DEFAULTS` (starting prices) and Bradley's own prices are saved in the settings table (`S.pricing`), edited on the admin Price sheet in the app.
 - **Valve prices (zone valves and master valve)** follow the audit choices: Standard price per size → Brand price → Product line price. The most specific price that is set wins; a blank box uses the level above (stored as `key@Brand` and `key@Brand|Product line`). Master valve prices sit in the Valves section next to zone valves. The scrubber valve price is hidden (no valve type choice); older jobs keep it.
+- **Controller modules and faceplates** (Bradley, Nov 30 2026): "Replace controller module" has a standard price, a price per brand and per module (`module@Brand`, `module@Brand|Model`); each failed module is its own estimate line named by model. "Replace controller faceplate" (`ctl_faceplate`) is priced the same way per brand and product line, and is a + Add recommendation on modular and 2-wire controllers.
 - Sized items use families (`fam(...)`) with keys like `zv_replace_1` (sizes 05, 075, 1, 125, 15, 2). A brand price is stored as `key@Brand`; when a brand price is blank, the standard price is used.
 - A Google Sheet copy of the price list ("Sprinkler Wrangler Price Sheet (fill in flat rates)") is in Keith's Google Drive. A controller Excel sheet is out for Bradley to review. When either comes back filled in, load the flat rates into the app.
 
