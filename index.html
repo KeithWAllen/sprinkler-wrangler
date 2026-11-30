@@ -891,7 +891,9 @@ function buildEstimate(j){
     for(const t of Object.keys(OTHER_ACTS))if(z.types.includes(t))for(const [k] of OTHER_ACTS[t])add(sec,k,z.acts[k]);
     const v=z.valve||{};
     if(v.locate==="yes")add(sec,"valve_locate",1);
-    if(v.action==="replace")addS(sec,v.kind==="scrubber"?"zv_scrub":"zv_replace",v.size,1,"","",bnl(v));
+    if(v.action==="replace"){const n=v.newAsm||{};const d=[bn(n),realLine(n.line)].filter(Boolean).join(" ");
+      if(v.kind==="scrubber"&&!n.size&&!d)addS(sec,"zv_scrub",v.size,1,"","",bnl(v));
+      else addS(sec,"zv_replace",n.size||v.size,1,"",`Replace zone valve${d?" with "+d:""}`,bnl(n)||bnl(v))}
     if(v.action==="rebuild")addS(sec,"zv_rebuild",v.size,1,"","",bnl(v));if(v.action==="sol")add(sec,"valve_sol",1);
     {const zc=zoneCtl(j,z);const t=z.tie||{};if(z.vno&&zc&&(zc.multiV||{})[z.num]&&t.fix){const ft=num(t.ft);
       if(t.fix==="wire_run")addX(sec,"wire_run","wire_ft",ft,`Run new zone wire${ft?`, ${ft} ft`:""}`);
@@ -1988,6 +1990,7 @@ function zonesTab(){const j=job();
   ${combos}
   <div class="combo"><h4>Zone valve</h4><div class="grid3">${sizeSel("Size",b+".valve.size",true)}${brandSel("Brand",b+".valve.brand","valve")}${lineSel("Product line",b+".valve.line","valve",brandName((z.valve||{}).brand,(z.valve||{}).brandOther))}${sel("Condition",b+".valve.condition",["","Good","Fair","Poor","Failed","Unknown"])}</div>
     ${seg("Recommend",b+".valve.action",[["none","No work"],["sol","Solenoid"],["rebuild","Rebuild"],["replace",v.kind==="scrubber"?"Replace (scrubber)":"Replace valve"]])}
+    ${v.action==="replace"?(()=>{const n=v.newAsm||{};return `<div class="combo"><h4>New zone valve</h4><div class="grid3">${sizeSel("Size",b+".valve.newAsm.size",true)}${brandSel("Brand",b+".valve.newAsm.brand","valve")}${lineSel("Product line",b+".valve.newAsm.line","valve",brandName(n.brand,n.brandOther))}</div></div>`})():""}
     ${seg("Valve buried? Add with the repair",b+".valve.locate",[["yes","Locate valve"]])}
     ${v.condition==="Unknown"&&v.locate!=="yes"?`<p class="note small">Valve not found. Tap Locate valve so finding it is on the estimate.</p>`:""}</div>
   <div class="combo"><h4>Lateral line breaks</h4>${(z.laterals||[]).map((l,li)=>`<div class="grid3" style="align-items:end">${sel("Pipe size",`${b}.laterals.${li}.size`,["1/2\"","3/4\"","1\"","1.25\"","1.5\"","2\""])}${fld("Linear ft to repair",`${b}.laterals.${li}.ft`,"number")}${sel("Tree present?",`${b}.laterals.${li}.tree`,[["no","No"],["yes","Yes"]])}<div>${delBtn("lat:"+zo+":"+li,"Remove")}</div></div>${photoStrip(`${b}.laterals.${li}.brk`)}`).join("")}
