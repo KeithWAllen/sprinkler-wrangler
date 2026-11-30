@@ -824,7 +824,9 @@ function ohmState(v){if(v===""||v==null)return "";const t=String(v).trim();if(/^
 const OHM_FIX={short:[["wire_trouble","Wire repair"]],high:[["defer","Defer to Zones page (bad solenoid)"],["wire_trouble","Wire repair (nicked wire / ground fault)"]],float:[["wire_nut","Re-wire solenoid / common"]],open:[["wire_nut","Re-wire solenoid"],["wire_run","Run new wire"],["zone_splitter","Zone splitter module"]]};
 const OHM_ZONE_NOTE={short:"Short circuit at the controller",high:"High resistance at the controller: corroding solenoid or a low-quality valve. Pick the valve fix below.",float:"Floating common at the controller",open:"Open circuit at the controller"};
 function zoneBand(c,z){const b=(c.ohmBand||{})[z];return b||ohmState((c.ohms||{})[z])}
-function zoneFix(c,z){const st=zoneBand(c,z);const f=OHM_FIX[st];if(!f)return null;const pick=(c.ohmFix||{})[z];return f.some(x=>x[0]===pick)?pick:f[0][0]}
+/* Bradley: a short from several valves tied to one zone is fixed on that zone's page (run new wire or a splitter module),
+   so the controller's generic short-circuit repair is not added as well. */
+function zoneFix(c,z){const st=zoneBand(c,z);const f=OHM_FIX[st];if(!f)return null;if(st==="short"&&(c.multiV||{})[z])return null;const pick=(c.ohmFix||{})[z];return f.some(x=>x[0]===pick)?pick:f[0][0]}
 function ctlFlags(c){
   const f={ohm:[],decoders:[],sols:[],breaks:[],legOc:[],failedMods:0,unread:0};
   if(c.wiring==="conventional"){for(let z=1;z<=num(c.zones);z++){const st=zoneBand(c,z);if(!st)f.unread++;else if(st!=="ok")f.ohm.push({z,st,v:(c.ohms||{})[z]||"",fix:zoneFix(c,z)})}}
@@ -891,6 +893,9 @@ function buildEstimate(j){
     if(v.locate==="yes")add(sec,"valve_locate",1);
     if(v.action==="replace")addS(sec,v.kind==="scrubber"?"zv_scrub":"zv_replace",v.size,1,"","",bnl(v));
     if(v.action==="rebuild")addS(sec,"zv_rebuild",v.size,1,"","",bnl(v));if(v.action==="sol")add(sec,"valve_sol",1);
+    {const zc=zoneCtl(j,z);const t=z.tie||{};if(z.vno&&zc&&(zc.multiV||{})[z.num]&&t.fix){const ft=num(t.ft);
+      if(t.fix==="wire_run")addX(sec,"wire_run","wire_ft",ft,`Run new zone wire${ft?`, ${ft} ft`:""}`);
+      if(t.fix==="zone_splitter")addX(sec,"zone_splitter","wire_ft",ft,`Install zone splitter module${ft?` + ${ft} ft of wire`:""}`)}}
     (z.laterals||[]).forEach(b=>{const ft=num(b.ft);addX(sec,"lat_repair","lat_ft",ft-3,`Lateral line break repair${b.size?", "+b.size+" pipe":""}${ft?`, ${ft} ft`:""}`);if(b.tree==="yes")add(sec,"lat_tree",1)});
     (z.adds||[]).forEach(h=>{const k=PRICE_DEFAULTS[`addh_${h.type}_${h.size}`]?`addh_${h.type}_${h.size}`:"add_head";const ft=num(h.ft);addX(sec,k,"add_ft",ft-20,`Add ${h.size}" ${h.type==="mp"?"MP rotator":h.type} head${ft?`, ${ft} ft of pipe`:""}`)});
     (z.custom||[]).forEach(c=>addC(sec,c.desc,c.qty,c.price));
@@ -1933,8 +1938,8 @@ function ohmBlock(c,b,zn){const cut=ohmCuts();const f=ctlFlags(c);
   return `<div class="combo"><h4>Zone wire readings</h4><p class="small muted" style="margin:0">Pick each zone's range on your meter. ${f.unread?`<b>${f.unread} zone${f.unread===1?"":"s"} still to read.</b>`:"All zones read."}</p>
   <div class="ohmrows">${Array.from({length:zn},(_,i)=>{const z=i+1;const st=zoneBand(c,z);const fx=OHM_FIX[st];
     return `<div class="ohmrow ${st||"none"}"><div class="row"><b class="ozn">Zone ${z}</b><div class="chips">${bands.map(([v,l,r])=>`<button type="button" class="chip ohmchip ${v}" data-ohmband="${c.id}|${z}|${v}" aria-pressed="${st===v}">${l}<span class="small"> ${r}</span></button>`).join("")}</div></div>
-      ${st==="short"?`<div class="row ohmfix"><button type="button" class="chip" data-multiv="${c.id}|${z}" aria-pressed="${!!(c.multiV||{})[z]}">Multiple valves tied to zone</button>${(c.multiV||{})[z]?`<span class="small muted">Zone ${z} shows twice on the Zones page, one for each valve.</span>`:""}</div>`:""}
-      ${fx?`<div class="row ohmfix"><span class="small">${esc(OHM_LONG[st].replace(/^./,m=>m.toUpperCase()))}. Fix:</span><div class="chips">${fx.map(([k,l])=>`<button type="button" class="chip" data-ohmfix="${c.id}|${z}|${k}" aria-pressed="${zoneFix(c,z)===k}">${l}</button>`).join("")}</div></div>`:""}
+      ${st==="short"?`<div class="row ohmfix"><button type="button" class="chip" data-multiv="${c.id}|${z}" aria-pressed="${!!(c.multiV||{})[z]}">Multiple valves tied to zone</button>${(c.multiV||{})[z]?`<span class="small muted">Zone ${z} shows twice on the Zones page, one for each valve. Pick the repair (run new wire or splitter module) on Zone ${z} · valve 2.</span>`:""}</div>`:""}
+      ${fx&&!(st==="short"&&(c.multiV||{})[z])?`<div class="row ohmfix"><span class="small">${esc(OHM_LONG[st].replace(/^./,m=>m.toUpperCase()))}. Fix:</span><div class="chips">${fx.map(([k,l])=>`<button type="button" class="chip" data-ohmfix="${c.id}|${z}|${k}" aria-pressed="${zoneFix(c,z)===k}">${l}</button>`).join("")}</div></div>`:""}
       ${fx&&["wire_run","zone_splitter"].includes(zoneFix(c,z))?`<p class="small muted" style="margin:0">Enter the ${zoneFix(c,z)==="wire_run"?"feet of wire":"number of splitter modules"} on Zone ${z}'s page.</p>`:""}
       ${st?`<div class="row"><label class="f" style="max-width:170px"><span>Exact reading (optional)</span><input type="text" inputmode="decimal" id="f-${b}.ohms.${z}" data-f="${b}.ohms.${z}" value="${esc((c.ohms||{})[z])}" placeholder="Ω"></label></div>`:""}</div>`}).join("")}</div></div>`;
 }
@@ -1963,6 +1968,10 @@ function zonesTab(){const j=job();
   const v=z.valve||{};
   return list+`<div class="card"><div class="cardhead"><h2>Zone ${esc(z.num)}${z.vno?` · valve ${esc(z.vno)}`:""}</h2><span class="muted small">${esc(ctlName(j,z.ctl))}${z.mapValve?" · on map":""}</span></div>
   ${zoneCheck(j,z,zo)}
+  ${(()=>{const zc=zoneCtl(j,z);if(!zc||!z.vno||!(zc.multiV||{})[z.num])return "";const t=z.tie||{};const tb=`${b}.tie`;
+    return `<div class="zcheck ${t.fix?"":"need"}"><div class="eyebrow">Valves tied together</div><p class="small" style="margin:0">Valve ${esc(z.vno)} shares Zone ${esc(z.num)}'s wire at the controller. Pick the repair to give it its own zone.</p>
+      ${seg("Repair",tb+".fix",[["wire_run","Run new wire"],["zone_splitter","Zone splitter module"]])}
+      ${t.fix?`<div class="grid3">${fld(t.fix==="wire_run"?"Feet of wire":"Additional feet of wire",tb+".ft","number")}</div>`:""}</div>`})()}
   ${(()=>{const zc=zoneCtl(j,z);if(!zc||zc.wiring!=="conventional"||z.vno)return "";const fx=zoneFix(zc,+z.num);const ci=j.controllers.indexOf(zc);const qb=`controllers.${ci}.ohmQty.z${z.num}`;
     if(fx==="wire_run")return `<div class="combo"><h4>Wire repair (from the Controllers tab)</h4><p class="small muted" style="margin:0">Run new wire was picked for this zone.</p><div class="grid3">${fld("Feet of wire needed",qb+".ft","number")}</div></div>`;
     if(fx==="zone_splitter")return `<div class="combo"><h4>Wire repair (from the Controllers tab)</h4><p class="small muted" style="margin:0">A zone splitter module was picked for this zone.</p><div class="grid3">${fld("Splitter modules",qb+".n","number",'placeholder="1"')}</div></div>`;
