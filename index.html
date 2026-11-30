@@ -1720,7 +1720,7 @@ function controllersTab(){const j=job();
   ${c.ctype==="fixed"?`<div class="grid3">${sel("Station count",b+".stations",stationOpts(ctlSpec(ctlBrand(c),c.line,c.variant)))}</div>`:""}
   ${c.ctype==="2wire"?`<div class="grid2">${sel("2-wire interface module",b+".twModule",twOpts(ctlBrand(c)))}</div>`:""}
   ${c.modular==="yes"?(()=>{const sp=ctlSpec(ctlBrand(c),c.line,c.variant);return `<div class="combo"><h4>Modules</h4>${modSummary(sp,c.modules,ctlBrand(c))}${(c.modules||[]).map((mo,mi)=>`<div class="row"><span class="mono small">#${mi+1}</span>${(CTL_MODULES[ctlBrand(c)]||[]).length?`<div style="flex:1;min-width:140px">${sel("Module",`${b}.modules.${mi}.model`,modOpts(ctlBrand(c),mo.model,sp&&sp.mods))}</div>`:""}<div style="flex:1;min-width:90px">${fld("Stations",`${b}.modules.${mi}.size`,"text",'placeholder="4"')}</div><div style="flex:1;min-width:120px">${sel("Status",`${b}.modules.${mi}.status`,["OK","Failed","Missing","Unknown"])}</div>${delBtn("mod:"+ci+":"+mi,"✕")}</div>`).join("")}
-    ${sp&&sp.slots&&(c.modules||[]).length>=sp.slots?"":`<div><button class="btn ghost sm" data-add="${b}.modules" data-tpl="module">+ Add module</button></div>`}</div>`})():""}
+    ${sp&&sp.slots&&slotsUsed(sp,c.modules)>=sp.slots?"":`<div><button class="btn ghost sm" data-add="${b}.modules" data-tpl="module">+ Add module</button></div>`}</div>`})():""}
   ${rainBlock(c,b)}
   ${c.wiring==="conventional"?ohmBlock(c,b,zn):`<div class="combo"><h4>2-wire path</h4>${seg("Overcurrent on the path?",b+".overcurrent",YN,{yes:"bad"})}
     ${c.overcurrent==="yes"?fld("Zones affected",b+".ocZones","number"):""}
@@ -3307,8 +3307,8 @@ const TW_MODULES={"Hunter":["PC-DM (Pro-C / HPC)","EZ-DM (ICC2 / HCC)","DUAL48M 
 const CTL_SPECS={
   "Rain Bird|ESP-Me3":{t:"modular",base:4,slots:3,mods:["ESPSM3","ESPSM6"],max:22},"Rain Bird|ESP-LXME2 / LXME":{t:"modular"},"Rain Bird|ESP-LXIVM":{t:"2wire"},
   "Rain Bird|ESP-TM2":{t:"fixed",st:[4,6,8,12]},"Rain Bird|ESP-RZX":{t:"fixed",st:[4,6,8]},"Rain Bird|ST8 / ST8-WiFi":{t:"fixed",st:[4,8]},"Rain Bird|SST":{t:"fixed",st:[4,6,9,12]},
-  "Hunter|ICC2":{t:"modular"},"Hunter|ACC2":{vars:[["ACC2 (modular)","modular"],["ACC2 decoder (2-wire)","2wire"]]},"Hunter|HPC / HCC (Hydrawise)":{t:"modular"},
-  "Hunter|Pro-C":{vars:[["Pro-C (modular)","modular"],["Pro-C fixed (discontinued PCC)","fixed",[6,12]]]},
+  "Hunter|ICC2":{t:"modular"},"Hunter|ACC2":{vars:[["ACC2 (modular)","modular"],["ACC2 decoder (2-wire)","2wire"]]},"Hunter|HPC / HCC (Hydrawise)":{vars:[["HPC (Pro-C based, P2C-400 / PC-400)","modular",null,{base:4,slots:3,mods:["PCM-300","PCM-900","PCM-1600"],slotSize:{"PCM-900":2,"PCM-1600":2},max:23,modNote:"PCM-900 and PCM-1600 use the upper two slots; PCM-1600 needs a P2C-400 or Feb 2020+ PC-400"}],["HPC hybrid 2-wire (decoder, up to 32)","2wire"],["HCC (ICC2 based)","modular"]]},
+  "Hunter|Pro-C":{vars:[["Pro-C (modular)","modular",null,{base:4,slots:3,mods:["PCM-300","PCM-900","PCM-1600"],slotSize:{"PCM-900":2,"PCM-1600":2},max:23,modNote:"PCM-900 and PCM-1600 use the upper two slots; PCM-1600 needs a P2C-400 or Feb 2020+ PC-400"}],["Pro-C hybrid 2-wire (decoder, up to 32)","2wire"],["Pro-C fixed (discontinued PCC)","fixed",[6,12]]]},
   "Hunter|X2":{t:"fixed",st:[4,6,8,14]},"Hunter|X-Core":{t:"fixed",st:[2,4,6,8]},"Hunter|XC Hybrid":{t:"fixed",st:[6,12]},"Hunter|Eco-Logic":{t:"fixed",st:[4,6]},"Hunter|NODE (battery)":{t:"fixed",st:[1,2,4,6]},
   "Toro|Evolution":{t:"modular"},"Toro|TMC-212":{t:"fixed",st:[4,6,9,12]},"Toro|Tempus":{vars:[["Tempus DC (battery)","fixed",[1,2,4,6]],["Tempus (AC)","fixed",[4,6,8]],["Tempus Pro / Outdoor (modular)","modular"]]},
   "Irritrol|Total Control":{t:"modular"},"Irritrol|Rain Dial":{t:"fixed",st:[6,9,12]},"Irritrol|KwikDial":{t:"fixed",st:[4,6,9]},
@@ -3316,15 +3316,16 @@ const CTL_SPECS={
   "Orbit|B-hyve":{t:"fixed",st:[4,6,8,12]},"Orbit|Easy-Set / Pro-C (Orbit)":{t:"fixed"},
   "Rachio|Rachio 3":{t:"fixed",st:[8,16]},"Rachio|Rachio Pro":{t:"fixed",st:[8,16]}};
 const CTL_TYPE_NAME={fixed:"fixed",modular:"modular","2wire":"2-wire"};
-function ctlSpec(brand,line,variant){const s=CTL_SPECS[brand+"|"+line];if(!s)return null;if(!s.vars)return s;const v=s.vars.find(x=>x[0]===variant);return v?{t:v[1],st:v[2],vars:s.vars}:{vars:s.vars}}
+function ctlSpec(brand,line,variant){const s=CTL_SPECS[brand+"|"+line];if(!s)return null;if(!s.vars)return s;const v=s.vars.find(x=>x[0]===variant);return v?Object.assign({t:v[1],st:v[2],vars:s.vars},v[3]||{}):{vars:s.vars}}
 /* Set the type from the product line (and version). o is the setup draft or a saved controller. */
 function applyCtlSpec(o,brand){const s=ctlSpec(brand,o.line,o.variant);
   if(s&&s.t){o.ctype=s.t;o.ctypeAuto=true;if(s.t==="modular"&&!s.base&&!(o.modules||[]).length)o.modules=[{size:"",status:"OK"}]}
   else if(o.ctypeAuto){o.ctype="";o.ctypeAuto=false}
   if(s&&s.st&&o.stations&&o.stations!=="unsure"&&!s.st.includes(+o.stations))o.stations=""}
 function modStations(mo,brand){const x=(CTL_MODULES[brand]||[]).find(y=>y[0]===mo.model);return num(mo.size)||(x?x[1]:0)}
-function modSummary(sp,mods,brand){if(!sp||!sp.base)return "";const tot=sp.base+(mods||[]).reduce((a,mo)=>a+(mo.status==="Empty slot"||mo.status==="Missing"?0:modStations(mo,brand)),0);
-  return `<p class="small" style="margin:0"><b>${tot} stations</b>: ${sp.base}-station base${(mods||[]).length?" + modules":" only"} · ${(mods||[]).length} of ${sp.slots} slots used${sp.max?" · up to "+sp.max:""}</p>`}
+function slotsUsed(sp,mods){return (mods||[]).reduce((a,mo)=>a+((sp&&sp.slotSize||{})[mo.model]||1),0)}
+function modSummary(sp,mods,brand){if(!sp||!sp.base)return "";const used=slotsUsed(sp,mods);const tot=sp.base+(mods||[]).reduce((a,mo)=>a+(mo.status==="Empty slot"||mo.status==="Missing"?0:modStations(mo,brand)),0);
+  return `<p class="small" style="margin:0"><b>${tot} stations</b>: ${sp.base}-station base${(mods||[]).length?" + modules":" only"} · ${used} of ${sp.slots} slots used${sp.max?" · up to "+sp.max:""}</p>${used>sp.slots?`<p class="small" style="margin:0;color:var(--bad)">More modules than slots: check the modules.</p>`:""}${sp.modNote?`<p class="small muted" style="margin:0">${esc(sp.modNote)}.</p>`:""}`}
 function stationOpts(s){return [["","Choose…"]].concat(((s&&s.st)||FIXED_STATIONS).map(n=>[String(n),n+(n===1?" station":" stations")])).concat([["unsure","Not sure"]])}
 function ctlTypeNote(s,brand,line){if(!s||!s.t)return "";const sz=s.st?` · comes in ${s.st.slice(0,-1).join(", ")}${s.st.length>1?" and ":""}${s.st[s.st.length-1]} stations`:"";
   const md=s.base?` · ${s.base}-station base with ${s.slots} slots for ${s.mods.join(" / ")} modules${s.max?` (${s.base}–${s.max} stations)`:""}`:"";
@@ -3353,7 +3354,7 @@ function ctlSetupForm(title,isFirst){const d=S.ctlDraft;const n=Math.max(1,Math.
     ${d.ctype==="2wire"?csSel("2-wire interface module *","twModule",twOpts(d.brand)):""}
     ${d.ctype==="modular"?(()=>{const sp=ctlSpec(d.brand,d.line,d.variant);return `<div class="combo"><h4>Modules</h4><p class="small muted" style="margin:0">Add each station module installed in the controller.</p>${modSummary(sp,d.modules,d.brand)}
       ${d.modules.map((mo,mi)=>`<div class="row" style="flex-wrap:nowrap"><span class="small" style="width:70px">Module ${mi+1}</span>${(CTL_MODULES[d.brand]||[]).length?`<label class="f" style="flex:1"><span>Module</span><select data-csmodm="${mi}">${modOpts(d.brand,mo.model,sp&&sp.mods).map(([v,l])=>`<option value="${esc(v)}" ${(mo.model||"")===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:`<label class="f" style="flex:1"><span>Stations</span><select data-csmods="${mi}">${["","1","2","3","4","6","8","12","22"].map(v=>`<option value="${v}" ${String(mo.size)===v?"selected":""}>${v||"Choose…"}</option>`).join("")}</select></label>`}<label class="f" style="flex:1"><span>Status</span><select data-csmodst="${mi}">${["OK","Failed","Empty slot"].map(v=>`<option ${mo.status===v?"selected":""}>${v}</option>`).join("")}</select></label><button type="button" class="btn quiet sm" data-csmodrm="${mi}" aria-label="Remove module">✕</button></div>`).join("")}
-      ${sp&&sp.slots&&d.modules.length>=sp.slots?"":`<div><button type="button" class="btn ghost sm" data-csmodadd="1">+ Add module</button></div>`}</div>`})():""}
+      ${sp&&sp.slots&&slotsUsed(sp,d.modules)>=sp.slots?"":`<div><button type="button" class="btn ghost sm" data-csmodadd="1">+ Add module</button></div>`}</div>`})():""}
     <div class="q"><span class="ql">Number of zones *</span><div class="row"><div class="step"><button type="button" data-cszn="-1" aria-label="Fewer zones">−</button><input id="cs-zones" data-cs="zones" type="number" inputmode="numeric" value="${n}" aria-label="Number of zones"><button type="button" data-cszn="1" aria-label="More zones">+</button></div></div></div>
     <div class="row"><button class="btn" data-csbuild="1" ${ready?"":"disabled"} style="min-height:48px">Build ${n} zone${n===1?"":"s"}</button>${isFirst?"":`<button class="btn quiet" data-cscancel="1">Cancel</button>`}</div>
     ${ready?"":`<p class="small muted" style="margin:0">${!d.brand?"Pick the brand":!d.ctype?((ctlSpec(d.brand,d.line,"")||{}).vars?"Pick the version":"Pick the controller type"):d.ctype==="fixed"?"Pick the station count":"Pick the 2-wire interface module"} to continue.</p>`}</div>`}
