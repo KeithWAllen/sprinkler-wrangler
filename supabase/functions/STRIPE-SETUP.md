@@ -1,5 +1,9 @@
 # Turning on online payments (Stripe)
 
+> **New (Nov 30 2026): Connect with Stripe.** Companies now connect their own Stripe account from
+> **Admin settings → Invoices & payments → Connect with Stripe**, like Zoho Invoice. The one-time setup for
+> that is in **"Stripe Connect setup"** at the bottom. The older steps below still explain the pieces.
+
 Customers get a **Pay now** button on unpaid invoices in their account. They pay by card or bank transfer (ACH) through your existing Stripe account, and the payment lands on the invoice by itself.
 
 You keep every secret key yourself. They go into Supabase and Stripe, never into the app or a chat.
@@ -57,3 +61,48 @@ Repeat steps 3 and 4 with your **live** Stripe keys, a new restricted key and a 
 - **Bank (ACH) payments** take a few business days to clear. The invoice updates when Stripe confirms them.
 - **Fees** are Stripe's standard rates. For year-end, Stripe's processing fees and its 1099-K are under **Stripe → Reports**.
 - **Refunds and disputes** are handled in the Stripe dashboard. Record a matching adjustment on the invoice.
+
+
+---
+
+## Stripe Connect setup (one time)
+
+The app gets its **own** Stripe account (the "platform", like Zoho). Each company's Stripe account connects to it
+with the **Connect with Stripe** button; customer payments go straight to the company's account.
+A Stripe account can't connect to itself, so the platform must be a separate account from the business one.
+Do all of this in **sandbox / test mode** first.
+
+### A. Stripe (Bradley can do this)
+1. **Make the platform account.** In Stripe, open the account menu (top left) → **New account** →
+   name it **Sprinkler Wrangler App**. Work inside this new account for steps 2–4, in sandbox.
+2. **Turn on Connect.** Left menu **Connect** → **Get started**. Then **Settings → Connect → Onboarding options → OAuth**:
+   - turn on **OAuth for Standard accounts**
+   - add the redirect URI `https://jbqcjindvjmswdcuavme.supabase.co/functions/v1/stripe-connect`
+   - copy the **Test client ID** (starts with `ca_`).
+3. **Platform secret key.** **Developers → API keys** → copy the **Secret key** (`sk_test_…`). Don't paste it in any chat.
+4. **"Paid" notices from connected accounts.** **Developers → Webhooks → Add endpoint**
+   - URL `https://jbqcjindvjmswdcuavme.supabase.co/functions/v1/stripe-webhook`
+   - **Listen to: Events on Connected accounts**
+   - events `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+     `checkout.session.async_payment_failed`, `account.application.deauthorized`
+   - save, then copy its **Signing secret** (`whsec_…`).
+
+### B. Supabase (Keith, or Bradley once invited to the project)
+1. **SQL Editor → New query** → paste all of `supabase/19-stripe-connect.sql` → **Run**.
+   You should see "Stripe Connect update complete".
+2. **Edge Functions → Deploy a new function → Via editor**: name `stripe-connect`, paste
+   `supabase/functions/stripe-connect/index.ts`, turn **Verify JWT OFF**, **Deploy**.
+3. Open **create-checkout** and **stripe-webhook** → **Code** → paste the new versions from GitHub → **Deploy** each.
+4. **Edge Functions → Secrets** (paste the values yourself, never in a chat):
+   - `STRIPE_SECRET_KEY` = the platform's `sk_test_…` (replaces the old key)
+   - `STRIPE_CLIENT_ID` = the `ca_…` client ID
+   - `STRIPE_CONNECT_WEBHOOK_SECRET` = the `whsec_…` from step A4
+
+### C. In the app (Bradley)
+**Admin settings → Invoices & payments → Stripe → Connect with Stripe** → sign in to the **business**
+Stripe account → approve. You land back in the app with "Stripe connected". Then make a test payment
+(card `4242 4242 4242 4242`); the invoice turns **Paid** within a minute or two.
+
+### Going live later
+Repeat A2–A4 in the platform's **live** mode (live client ID, `sk_live_…`, live webhook secret), replace the three
+secrets in Supabase, then in the app tap **Disconnect Stripe** and **Connect with Stripe** again with the live account.

@@ -2,7 +2,10 @@
 // Verifies Stripe's signature, then records the payment once (database function record_stripe_payment).
 // Card payments arrive as checkout.session.completed; bank (ACH) payments as
 // checkout.session.async_payment_succeeded a few days later.
-// Secrets: STRIPE_WEBHOOK_SECRET. Deploy with "Verify JWT" turned OFF (Stripe has no Supabase login).
+// Stripe Connect: payments on companies' connected accounts arrive through a "Connected accounts" endpoint
+// with its own signing secret (STRIPE_CONNECT_WEBHOOK_SECRET). Both endpoints can point at this function.
+// account.application.deauthorized (a company disconnected the app in Stripe) removes the connection.
+// Secrets: STRIPE_WEBHOOK_SECRET and/or STRIPE_CONNECT_WEBHOOK_SECRET. Deploy with "Verify JWT" turned OFF.
 
 const enc = new TextEncoder();
 
@@ -20,10 +23,23 @@ async function verify(body: string, header: string, secret: string): Promise<boo
 
 Deno.serve(async (req) => {
   const body = await req.text();
-  const ok = await verify(body, req.headers.get("stripe-signature") ?? "", Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "");
+  const sig = req.headers.get("stripe-signature") ?? "";
+  let ok = false;
+  for (const k of ["STRIPE_WEBHOOK_SECRET", "STRIPE_CONNECT_WEBHOOK_SECRET"]) {
+    const sec = Deno.env.get(k);
+    if (sec && await verify(body, sig, sec)) { ok = true; break; }
+  }
   if (!ok) return new Response("bad signature", { status: 400 });
 
   const ev = JSON.parse(body);
+  const url0 = Deno.env.get("SUPABASE_URL")!;
+  const svc0 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  if (ev.type === "account.application.deauthorized" && ev.account) {
+    await fetch(`${url0}/rest/v1/stripe_connect?account_id=eq.${encodeURIComponent(ev.account)}`, {
+      method: "DELETE", headers: { apikey: svc0, Authorization: `Bearer ${svc0}` },
+    });
+    return new Response("ok");
+  }
   const s = ev?.data?.object ?? {};
   const paid = (ev.type === "checkout.session.completed" && s.payment_status === "paid") ||
     ev.type === "checkout.session.async_payment_succeeded";

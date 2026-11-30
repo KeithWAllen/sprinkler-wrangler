@@ -3,7 +3,11 @@
 // The amount always comes from the database, never from the browser.
 // - Portal: the invoice is read AS THE SIGNED-IN CUSTOMER, so the database's own rules decide.
 // - Link:   the invoice is found only through the link's long random token (share_invoice()).
-// Secrets (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY, SITE_URL (optional)
+// Stripe Connect: the payment is created ON the company's connected Stripe account (Admin settings →
+// Connect with Stripe), so the money goes straight to that company. STRIPE_SECRET_KEY is the app's
+// platform key. If the company hasn't connected, the customer is told to use the invoice's contact details
+// (set STRIPE_ALLOW_DIRECT=true to instead charge the platform account directly, the old setup).
+// Secrets (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY, SITE_URL (optional), STRIPE_ALLOW_DIRECT (optional)
 
 const SITE = Deno.env.get("SITE_URL") ?? "https://sprinkler-wrangler.vercel.app";
 const cors = {
@@ -43,6 +47,14 @@ Deno.serve(async (req) => {
     if (inv.kind !== "invoice" || !inv.pay_online || !["sent", "partial", "pastdue"].includes(inv.status)) {
       return json({ error: "This invoice can't be paid online. Please use the contact details on the invoice." }, 400);
     }
+    // Which company's Stripe account gets the money
+    const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const sh = { apikey: svcKey, Authorization: `Bearer ${svcKey}` };
+    const co = (await (await fetch(`${url}/rest/v1/invoices?job_id=eq.${encodeURIComponent(inv.job_id)}&select=company_id`, { headers: sh })).json())?.[0]?.company_id;
+    const acct = co ? (await (await fetch(`${url}/rest/v1/stripe_connect?company_id=eq.${co}&select=account_id`, { headers: sh })).json())?.[0]?.account_id : null;
+    if (!acct && Deno.env.get("STRIPE_ALLOW_DIRECT") !== "true") {
+      return json({ error: "Online payment isn't set up for this company yet. Please use the contact details on the invoice." }, 400);
+    }
     const cents = Math.round(Number(inv.balance ?? inv.total) * 100);
     if (!(cents >= 50)) return json({ error: "Nothing is due on this invoice." }, 400);
 
@@ -75,6 +87,7 @@ Deno.serve(async (req) => {
         headers: {
           Authorization: `Bearer ${Deno.env.get("STRIPE_SECRET_KEY")}`,
           "Content-Type": "application/x-www-form-urlencoded",
+          ...(acct ? { "Stripe-Account": acct } : {}),
         },
         body: g,
       });

@@ -574,7 +574,8 @@ const S={jobs:{},custs:{},pricing:{},cur:null,tab:"mainline",home:"jobs",mode:"l
 /* A customer link (#s=<token>) opens the public estimate/invoice page with no sign-in. */
 const SHARE=(()=>{try{const h=new URLSearchParams(location.hash.slice(1));const t=h.get("s");return t&&/^[A-Za-z0-9_-]{24,}$/.test(t)?{token:t,paid:h.get("paid")==="1"}:null}catch(e){return null}})();
 /* Refresh keeps you on the same screen: the current job + tab (or home list) live in the page address (#job=…&tab=…). */
-(function(){try{const h=new URLSearchParams(location.hash.slice(1));if(h.get("job")){S.cur=h.get("job");S.tab=h.get("tab")||"mainline";if(h.get("zone"))S.zoneOpen=h.get("zone")}else if(h.get("home"))S.home=S.restoredHome=h.get("home")}catch(e){}})();
+(function(){try{const h=new URLSearchParams(location.hash.slice(1));if(h.get("job")){S.cur=h.get("job");S.tab=h.get("tab")||"mainline";if(h.get("zone"))S.zoneOpen=h.get("zone")}else if(h.get("home"))S.home=S.restoredHome=h.get("home");
+  {const m={connected:"Stripe connected. Customer payments now go to your Stripe account",cancelled:"Stripe connection cancelled",expired:"That Stripe connection took too long. Tap Connect with Stripe again",error:"Stripe couldn't connect. Try again, or check the Stripe account"}[h.get("stripe")];if(m)setTimeout(()=>toast(m),1500)}}catch(e){}})();
 function saveView(){if(S.mode!=="db"&&S.mode!=="local")return;try{const h=S.cur?`#job=${encodeURIComponent(S.cur)}&tab=${encodeURIComponent(S.tab||"mainline")}${S.zoneOpen&&S.tab==="zones"?"&zone="+encodeURIComponent(S.zoneOpen):""}`:`#home=${encodeURIComponent(S.home||"jobs")}`;if(location.hash!==h)history.replaceState(null,"",location.pathname+location.search+h)}catch(e){}}
 let db=null,downloads=null;
 const saving={},dirty={},timers={};
@@ -1062,6 +1063,21 @@ async function dataBackup(){toast("Preparing backup…");const out={app:"Sprinkl
   const n=Object.entries(out.tables).map(([k,v])=>`${v.length} ${k}`).join(", ");
   dlFile(`Sprinkler-Wrangler-data-backup-${today()}.json`,JSON.stringify(out,null,1),"application/json");
   S.pricing._lastBackup=String(Date.now());savePricing();toast("Backup saved: "+n+(Object.keys(out.errors).length?" (some tables skipped)":""))}
+/* Connect with Stripe (Bradley, Nov 30 2026): like Zoho Invoice. The admin taps Connect, signs in to Stripe and approves;
+   customer payments then go straight to the company's own Stripe account. Status comes from the stripe-connect function. */
+function loadStripeSt(force){if(!sb||S.mode!=="db"||S.training)return;if(S.stripeSt!==undefined&&!force)return;S.stripeSt=null;
+  Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"status"}})).then(r=>{S.stripeSt=r&&r.data&&!r.error?r.data:{err:true};renderKeepFocus()}).catch(()=>{S.stripeSt={err:true};renderKeepFocus()})}
+function stripeConnectBox(adm){if(!sb||S.mode!=="db"||S.training)return `<div class="combo"><h4>Stripe</h4><p class="small muted" style="margin:0">Connect Stripe from the signed-in app (not available in training or on this device-only copy).</p></div>`;
+  loadStripeSt();const st=S.stripeSt;
+  const body=st===null||st===undefined?`<p class="small muted" style="margin:0">Checking the Stripe connection…</p>`
+    :st.err?`<p class="small" style="margin:0">Stripe Connect isn't set up on the app yet. Keith needs to load the <b>stripe-connect</b> function and database update <b>19-stripe-connect.sql</b> in Supabase.</p>`
+    :!st.ready?`<p class="small" style="margin:0">Stripe Connect isn't switched on for the app yet (the platform's Stripe keys aren't in Supabase).</p>`
+    :st.connected?`<div class="note ok small" style="margin:0"><b>Connected${st.account_name?": "+esc(st.account_name):""}</b> <span class="muted">(${esc(st.account)})</span> · ${st.livemode?"Live":"Sandbox"}${st.connected_at?` · since ${esc(fmtD(String(st.connected_at).slice(0,10)))}`:""}</div>
+      <p class="small muted" style="margin:0">Customer payments go straight to this Stripe account.${st.livemode?"":" Sandbox: test payments only, nothing real is charged."}</p>
+      ${adm?`<div class="row">${delBtn("stripedisc","Disconnect Stripe")}</div>`:""}`
+    :`<p class="small" style="margin:0">Not connected. ${st.platform_mode==="live"?"":"<b>Sandbox</b>: you'll connect a test account. "}Sign in to your Stripe account and approve, the same way Zoho Invoice connects.</p>
+      ${adm?`<div class="row"><button class="btn" data-stconnect="1">Connect with Stripe</button></div>`:`<p class="small muted" style="margin:0">Ask an admin to connect Stripe.</p>`}`;
+  return `<div class="combo"><h4>Stripe</h4>${body}</div>`}
 function invSettingsCard(){const adm=isAdmin();const on=!!(S.pricing||{})._payOnline;
   if(sb&&S.mode==="db"&&!S.training&&S.invSeqPeek===undefined){S.invSeqPeek=null;Promise.resolve(sb.rpc("peek_invoice_seq")).then(r=>{S.invSeqPeek=r&&!r.error?r.data:"?";renderKeepFocus()}).catch(()=>{S.invSeqPeek="?"})}
   const pk=S.invSeqPeek;
@@ -1070,7 +1086,8 @@ function invSettingsCard(){const adm=isAdmin();const on=!!(S.pricing||{})._payOn
     <p class="small muted" style="margin:0">Invoices end in a running count for the year, e.g. INV-110926-1096-<b>${pk?String(pk).padStart(4,"0"):"0165"}</b>. It starts again at 0001 every January 1.</p>`}</div>
   <label class="f"><span>Default payment terms</span><select data-price="_invTerms" ${adm?"":"disabled"}>${INV_TERMS.map(x=>`<option value="${x[0]}" ${defTerms()===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
   <div class="q"><span class="ql">Online payments through Stripe</span><div class="chips"><button class="chip" data-payonline="1" aria-pressed="${on}" ${adm?"":"disabled"}>On</button><button class="chip" data-payonline="0" aria-pressed="${!on}" ${adm?"":"disabled"}>Off</button></div></div>
-  <p class="small muted" style="margin:0">When on, customers see a <b>Pay now</b> button on unpaid invoices in their account and can pay by card or bank transfer (ACH) through your Stripe account. Payments land on the invoice automatically. Turn this on only after the Stripe setup steps are finished.</p>
+  <p class="small muted" style="margin:0">When on, customers see a <b>Pay now</b> button on unpaid invoices in their account and can pay by card or bank transfer (ACH) through your Stripe account. Payments land on the invoice automatically. Turn this on only after Stripe is connected below.</p>
+  ${stripeConnectBox(adm)}
   <div class="q"><span class="ql">Send emails from the app</span><div class="chips"><button class="chip" data-emailsend="1" aria-pressed="${!!(S.pricing||{})._emailSend}" ${adm?"":"disabled"}>On</button><button class="chip" data-emailsend="0" aria-pressed="${!(S.pricing||{})._emailSend}" ${adm?"":"disabled"}>Off</button></div></div>
   <label class="f"><span>Sending address</span><input type="email" data-price="_emailFrom" value="${esc((S.pricing||{})._emailFrom||"")}" placeholder="sprinklerwrangler@gmail.com" ${adm?"":"disabled"}></label>
   <p class="small muted" style="margin:0">When on, <b>Send now</b> emails estimates, invoices and reminders straight from this Gmail, with a button the customer taps to open them. It shows in that Gmail's Sent folder and replies come back there. Turn this on only after the Gmail setup steps are finished (supabase/functions/EMAIL-SETUP.md).</p></div>`}
@@ -4336,6 +4353,7 @@ app.addEventListener("click",ev=>{
   if(d.emailsend!=null){if(!isAdmin())return;S.pricing._emailSend=d.emailsend==="1";savePricing();rr();return}
   if(d.invseq){if(!isAdmin())return;const v=parseInt((document.getElementById("inv-seq")||{}).value,10);if(!(v>=1&&v<=9999)){toast("Pick a number from 1 to 9999");return}
     Promise.resolve(sb.rpc("set_next_invoice_seq",{p_next:v})).then(r=>{if(r&&r.error){toast(r.error.message.replace(/^.*?:\s*/,""));return}S.invSeqPeek=v;rr();toast("Next invoice will end in "+String(v).padStart(4,"0"))});return}
+  if(d.stconnect){if(!isAdmin())return;const b=t;b.disabled=true;Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"start"}})).then(r=>{if(r&&r.data&&r.data.url){location.href=r.data.url;return}b.disabled=false;toast((r&&r.data&&r.data.error)||"Couldn't start the Stripe connection")}).catch(()=>{b.disabled=false;toast("Couldn't start the Stripe connection")});return}
   if(d.payonline!=null){if(!isAdmin())return;S.pricing._payOnline=d.payonline==="1";savePricing();rr();return}
   if(d.open){ev.preventDefault();markSeen(d.open);(S.responses||[]).filter(r=>r.job_id===d.open).forEach(r=>markSeen("resp:"+r.id));S.bellOpen=false;S.cur=d.open;S.mlOpen=0;S.tab=d.opentab||"mainline";S.showDetails=false;S.mapSel=null;S.drawLine=null;S.zoneOpen=null;render();window.scrollTo(0,0);return}
   if(d.new&&sb&&isOffice()){S.cur=null;S.home="customers";S.custPick=true;S.custEdit=null;S.custOpen=null;if(!S.team)loadTeam();render();window.scrollTo(0,0);return}
@@ -4617,6 +4635,7 @@ function doRemove(key){
   const j=job();const [k,a,b]=key.split(":");
   if(k==="impdiscard"){discardLocal();return}
   if(k==="prop"){const c=S.custs[a];if(!c)return;if(Object.values(S.jobs).some(x=>x.custId===a&&x.propId===b)){toast("This property has jobs, so it can't be removed");return}c.props=(c.props||[]).filter(x=>x.id!==b);saveCust(c);S.propEdit=null;S.custOpen="c:"+c.id;render();toast("Property removed");return}
+  if(k==="stripedisc"){Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"disconnect"}})).then(r=>{toast(r&&r.data&&r.data.ok?"Stripe disconnected":"Couldn't disconnect Stripe");loadStripeSt(true)});return}
   if(k==="pay"&&j&&j.inv){const x=j.inv.payments[+a];if(x&&x.source!=="stripe"){j.inv.payments.splice(+a,1);invLog(j,`Payment removed: ${money(num(x.amount))} ${x.method||""}`);scheduleSave(S.cur);rr()}return}
   if(k==="invvoid"&&j&&j.inv){invEnd(j);j.inv.status="void";invLog(j,"Voided");scheduleSave(S.cur);rr();return}
   if(k==="invclose"&&j&&j.inv&&isAdmin()){invLog(j,`Closed without payment (${money(invBalance(j))} not collected)`);invEnd(j);j.inv.status="closed";scheduleSave(S.cur);rr();return}
