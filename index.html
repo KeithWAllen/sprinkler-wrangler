@@ -3091,7 +3091,15 @@ function estTableTL(j,e,editable){
 /* ---------------- Completion: what was (audit) vs what is (after the work) ----------------
    Each issued audit revision keeps a snapshot of its Red/Yellow items. After the work, the tech marks each
    item Done / Declined / Not done; the completion report shows before vs after, and the invoice bills only Done work. */
-const COMP_ST=[["done","Done"],["declined","Declined by customer"],["notdone","Not done yet"]];
+/* Completed work statuses (Bradley, Nov 30 2026): Started, Not finished, Done. Items the customer declined are left off the list. */
+const COMP_ST=[["started","Started"],["notdone","Not finished"],["done","Done"]];
+function compDeclined(i){return i.cust==="decline"||i.status==="declined"}
+/* Once the tech marks any item Started or Done, the customer can no longer change their answer in the portal. */
+function workLocked(j){return !!(j.completion&&(j.completion.items||[]).some(i=>!compDeclined(i)&&(i.status==="started"||i.status==="done")))}
+/* An item can't be changed by the customer once it, or any item locked with it, is Started or Done (Bradley, Nov 30 2026). */
+function itemFrozen(j,k){const its=(j.completion||{}).items||[];const g=estLocks(j,its.map(i=>i.k)).find(g=>g.includes(k))||[k];return its.some(i=>g.includes(i.k)&&(i.status==="started"||i.status==="done"))}
+async function syncPortalLock(j){if(!sb||!j)return;const lk=workLocked(j);S.portalLock=S.portalLock||{};if(S.portalLock[j.id]===lk)return;S.portalLock[j.id]=lk;
+  try{const {data}=await sb.from("reports").select("id,options").eq("job_id",j.id);for(const r of data||[]){if(!r.options||!!r.options.locked===lk)continue;await sb.from("reports").update({options:Object.assign({},r.options,{locked:lk})}).eq("id",r.id)}}catch(e){console.warn("portal lock",e)}}
 function auditSnapshot(j){const e=buildEstimate(j);return {at:Date.now(),lines:e.lines.filter(l=>lineColor(j,l)).map(l=>({k:lineKey(l),label:l.label,sec:l.sec,c:lineColor(j,l),total:l.total,qty:l.qty,unit:l.unit}))}}
 function latestAudit(j){return [...(j.revs||[])].reverse().find(r=>r.audit)||null}
 function syncCompletion(j){const rv=latestAudit(j);
@@ -3131,7 +3139,7 @@ function bfRecordSection(j){const rows=[];(j.mainline||[]).forEach(m=>{const o=m
   return rows.length?`<section><h2>Backflow assembly record</h2><div class="tbl"><table><thead><tr><th>Line</th><th>Reason</th><th>Removed</th><th>Installed</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></section>`:""}
 function completionHtml(j){const c=j.completion;const rv=(j.revs||[]).find(r=>r.n===c.rev)||{};const n=compCounts(c.items);const biz=bizInfo();
   const d=t=>t?new Date(t).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
-  const nowCell=i=>i.status==="done"?`${tlDot("g")} <b>Fixed</b>`:i.status==="declined"?`${tlDot(i.c)} Declined by customer`:`${tlDot(i.c)} Not done yet`;
+  const nowCell=i=>i.status==="done"?`${tlDot("g")} <b>Fixed</b>`:i.status==="declined"?`${tlDot(i.c)} Declined by customer`:i.status==="started"?`${tlDot(i.c)} Started`:`${tlDot(i.c)} Not finished`;
   const ord={r:0,y:1};const items=c.items.slice().sort((a,b)=>ord[a.c]-ord[b.c]);
   const figs=[];items.forEach(i=>(i.pic_ph||[]).forEach(id=>figs.push(`<figure class="rph"><img data-ph="${id}" alt="${esc(i.label)}"><figcaption>After: ${esc(i.label)}</figcaption></figure>`)));
   return `${docHead("Completion Report",`${j.info.propType==="commercial"?"Commercial":"Residential"}${biz.name?" · "+esc(biz.name):""}`,[
@@ -3203,8 +3211,9 @@ function custViewHtml(j){const c=j.completion;if(!c)return "";const b=bizInfo();
     const blurb=k==="r"?"Should be taken care of soon to prevent damage, water loss or a code problem.":"Improvements we suggest. Optional, and can be scheduled later.";
     return `<div class="cvgrp cvg-${k}"><div class="cvgh"><div style="flex:1;min-width:0"><div class="cvgt">${k==="r"?"⚠ ":""}${title}</div><div class="cvgb">${blurb}</div></div><div class="cvgs"><div class="num">${money(tot)}</div><button class="cvallbtn" data-cvall="${k}|accept">Accept all</button></div></div>${its.map(([i,ix])=>`<div class="cvrow ${i.cust}"><div class="cvl"><b>${esc(i.label)}</b><div class="small muted">${esc(i.sec)}</div></div><div class="cvp num">${money(num(i.total))}</div>
       ${bfMissing(j)&&bfMajorKey(keyOf(i.k))?`<div class="cvheld">⛔ Requires the backflow preventer to be installed first (state rule).</div>`:""}
+      ${itemFrozen(j,i.k)?`<div class="small" style="grid-column:1/-1"><b>Work has started${estLocks(j,c.items.map(x=>x.k)).some(g=>g.includes(i.k))?" on this locked group":""}.</b> It can't be changed now.</div>`:""}
       ${(()=>{const g=estLocks(j,c.items.map(x=>x.k)).find(g=>g.includes(i.k));return g?`<div class="small" style="grid-column:1/-1">🔗 Goes with ${g.filter(k=>k!==i.k).map(k=>esc((c.items.find(x=>x.k===k)||{}).label||"")).join(", ")}. Accepted or declined together.</div>`:""})()}
-      <div class="cvbtns"><button type="button" class="cvb acc" data-cvpick="${ix}|accept" aria-pressed="${i.cust==="accept"}">✓ Accept</button><button type="button" class="cvb dec" data-cvpick="${ix}|decline" aria-pressed="${i.cust==="decline"}">✕ Decline</button></div>${k==="r"&&i.cust==="decline"?`<div class="cvwarn">⚠ Declining this leaves a problem that can cause damage, water waste or a code issue.</div>`:""}</div>`).join("")}</div>`};
+      <div class="cvbtns"><button type="button" class="cvb acc" data-cvpick="${ix}|accept" ${itemFrozen(j,i.k)?"disabled":""} aria-pressed="${i.cust==="accept"}">✓ Accept</button><button type="button" class="cvb dec" data-cvpick="${ix}|decline" ${itemFrozen(j,i.k)?"disabled":""} aria-pressed="${i.cust==="decline"}">✕ Decline</button></div>${k==="r"&&i.cust==="decline"?`<div class="cvwarn">⚠ Declining this leaves a problem that can cause damage, water waste or a code issue.</div>`:""}</div>`).join("")}</div>`};
   const left=c.items.filter(i=>!i.cust).length;
   return `<div class="cvwrap" role="dialog" aria-modal="true" aria-label="Customer view"><div class="cvinner">
     <div class="row cvtop"><div style="flex:1"><div class="eyebrow">${esc(b.name||"")}</div><h2 style="margin:0">Your estimate</h2><div class="small muted">${esc(j.info.customer||"")} · ${esc([j.info.address,j.info.city].filter(Boolean).join(", "))}</div></div><button class="btn quiet sm" data-cvexit="1">Technician: exit</button></div>
@@ -3233,24 +3242,25 @@ function completionTab(){const j=job();if(bfHold(j))return bfHoldPage(j);const s
   if(s.changed)scheduleSave(S.cur);
   if(j.outcome!=="approved")return walkCard(j)+outcomeCard(j);
   const c=j.completion;const n=compCounts(c.items);const answered=c.items.filter(i=>i.status).length;const issued=c.issuedAt&&c.fp===compPrint(j);
-  const ord={r:0,y:1};const rows=c.items.map((i,ix)=>[i,ix]).sort((a,b)=>ord[a[0].c]-ord[b[0].c]);
+  const ord={r:0,y:1};const rows=c.items.map((i,ix)=>[i,ix]).filter(([i])=>!compDeclined(i)).sort((a,b)=>ord[a[0].c]-ord[b[0].c]);
+  const shown=rows.map(r=>r[0]);const nS=compCounts(shown);const ansS=shown.filter(i=>i.status).length;
   return walkCard(j)+outcomeCard(j)+`<div class="card"><div class="cardhead"><h2>Completed work</h2><span class="muted small">${c.rev!=null?"Audit Rev "+revNo(c.rev):(j.estDoc?"Estimate "+esc(j.estDoc.no):"From the estimate")}</span></div>
-    <p class="small muted" style="margin:0">Mark each item once the work is finished. The invoice bills only items marked Done.${c.confirm?" Items the customer declined are already marked.":""}</p>
-    <div class="row">${tlDot("r")} ${n.r} urgent · ${tlDot("y")} ${n.y} recommended <span class="spacer"></span><b>${answered} of ${c.items.length} marked</b></div></div>
-  ${c.items.length?rows.map(([i,ix])=>`<div class="card compi"><div class="row" style="align-items:flex-start">${tlDot(i.c)}<div style="flex:1;min-width:0"><b>${esc(i.label)}</b><div class="small muted">${esc(i.sec)}</div></div></div>
+    <p class="small muted" style="margin:0">Only the work the customer approved. Mark each item Started, Not finished or Done; the invoice bills only items marked Done.${workLocked(j)?" Work has started, so the customer can no longer change their answer in the portal.":""}</p>
+    <div class="row">${tlDot("r")} ${nS.r} urgent · ${tlDot("y")} ${nS.y} recommended <span class="spacer"></span><b>${ansS} of ${shown.length} marked</b></div></div>
+  ${rows.length?rows.map(([i,ix])=>`<div class="card compi"><div class="row" style="align-items:flex-start">${tlDot(i.c)}<div style="flex:1;min-width:0"><b>${esc(i.label)}</b><div class="small muted">${esc(i.sec)}</div></div></div>
       ${BF_ASM_KEYS(keyOf(i.k))&&i.status!=="declined"?newAsmBlock(j,i):""}
       ${bfBlocked(j,keyOf(i.k))&&i.status!=="declined"?`<div class="note bad small">⛔ On hold: ${BF_RULE} requires the backflow preventer to be installed before this work. Mark the backflow install Done first.</div>${seg("Status",`completion.items.${ix}.status`,COMP_ST.filter(x=>x[0]!=="done"),{declined:"bad"})}`:BF_ASM_KEYS(keyOf(i.k))&&i.status!=="done"&&newAsmMissing((bfOfItem(j,i).m||{bf:{}}).bf.newAsm).length?seg("Status",`completion.items.${ix}.status`,COMP_ST.filter(x=>x[0]!=="done"),{declined:"bad"}):seg("Status",`completion.items.${ix}.status`,COMP_ST,{declined:"bad"})}
       ${i.status?fld("Note (optional)",`completion.items.${ix}.note`):""}
       ${i.status==="done"?`<div class="q"><span class="ql">After photo (optional)</span>${photoStrip(`completion.items.${ix}.pic`).replace("Photo required","Add photo").replace('class="phadd req"','class="phadd"')}</div>`:""}</div>`).join("")
-    :`<div class="card"><p class="muted">The audit had no red or yellow items to complete.</p></div>`}
+    :`<div class="card"><p class="muted">${c.items.length?"The customer declined every item.":"The audit had no red or yellow items to complete."}</p></div>`}
   <div class="card">${issued?`<div class="note info">Completion report issued ${esc(fmtDT(c.issuedAt))}.</div>`:c.issuedAt?`<div class="note bad">Items changed after the completion report was issued. Issue it again.</div>`:""}
-    <div class="row"><button class="btn" data-compissue="1" ${answered===c.items.length?"":"disabled"}>${c.issuedAt?"Issue again":"Issue completion report"}</button>
+    <div class="row"><button class="btn" data-compissue="1" ${ansS===shown.length?"":"disabled"}>${c.issuedAt?"Issue again":"Issue completion report"}</button>
     ${issued&&CAN_PRINT?`<button class="btn ghost" data-compprint="1">Print</button>`:""}${issued?`<button class="btn ghost" data-compcopy="1">Copy as text</button>`:""}</div>
-    ${answered===c.items.length?"":`<p class="small muted" style="margin:0">Mark every item to issue the completion report.</p>`}</div>
+    ${ansS===shown.length?"":`<p class="small muted" style="margin:0">Mark every item to issue the completion report.</p>`}</div>
   ${c.items.length?`<article class="sheet">${completionHtml(j)}</article>`:""}`}
 function completionText(j){const c=j.completion;const n=compCounts(c.items);const L=["COMPLETION REPORT",bizInfo().name||"",j.info.customer||"",[j.info.address,j.info.city].filter(Boolean).join(", "),"Audit Rev "+revNo(c.rev),"",
   `Before: ${n.r} urgent, ${n.y} recommended`,`Now: ${n.fixed} fixed, ${n.rLeft} urgent, ${n.yLeft} recommended`,""];
-  c.items.forEach(i=>L.push(`- ${i.label} (${i.sec}): was ${TL[i.c][0]}, now ${i.status==="done"?"FIXED":i.status==="declined"?"declined by customer":"not done yet"}${i.note?" · "+i.note:""}`));return L.join("\n")}
+  c.items.forEach(i=>L.push(`- ${i.label} (${i.sec}): was ${TL[i.c][0]}, now ${i.status==="done"?"FIXED":i.status==="declined"?"declined by customer":i.status==="started"?"started":"not finished"}${i.note?" · "+i.note:""}`));return L.join("\n")}
 /* Invoice (work done) bills only completed audit items, plus service and anything added after the audit */
 /* A sent invoice keeps the lines it was sent with (saved in inv.snap), so its printout, link and accounting rows
    always match its locked total. The live job total is only used for the "job changed" warning and Update. */
@@ -4074,7 +4084,8 @@ async function loadPortal(){
 const CHOICE_L={fix:"Option 1: Urgent repairs",all:"Option 2: All work",decline:"Not right now"};
 function portalOptions(g,r){const o=r.options;const resp=(S.portal.resp||[]).find(x=>x.job_id===g.job);const fmt=d=>new Date(d).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
   if(!o)return `<p class="small muted" style="margin:6px 0 0">Open the report to see the estimate. Your technician will issue an updated report with options you can approve here.</p>`;
-  if(resp&&!S.portal.changing)return `<div class="presp ${resp.choice==="decline"?"":"ok"}"><b>${resp.choice==="decline"?"You chose: Not right now":"You approved "+esc(CHOICE_L[resp.choice])}</b> on ${esc(fmt(resp.created_at))}.<div class="small">${resp.choice==="decline"?"No problem. The report stays here if you change your mind.":"Thank you! We'll contact you to schedule the work."}</div><button class="linkbtn" data-pchange="1">Change my answer</button></div>`;
+  if(o.locked&&!resp)return `<div class="presp ok"><b>Work has started on this job.</b><div class="small">To change anything, please call us.</div></div>`;
+  if(resp&&(!S.portal.changing||o.locked))return `<div class="presp ${resp.choice==="decline"?"":"ok"}"><b>${resp.choice==="decline"?"You chose: Not right now":"You approved "+esc(CHOICE_L[resp.choice])}</b> on ${esc(fmt(resp.created_at))}.<div class="small">${resp.choice==="decline"?"No problem. The report stays here if you change your mind.":"Thank you! We'll contact you to schedule the work."}</div>${o.locked?`<div class="small"><b>Work has started.</b> To change anything, please call us.</div>`:`<button class="linkbtn" data-pchange="1">Change my answer</button>`}</div>`;
   const tile=(cls,title,sub,t,choice,btn)=>`<div class="totblk ${cls}"><div class="tbh"><span>${title}</span><span class="small muted">${sub}</span></div><div><span>Subtotal</span><span>${money(t.sub)}</span></div>${t.disc?`<div><span>Discount</span><span>−${money(t.disc)}</span></div>`:""}${o.rate?`<div><span>Tax (${o.rate}%)</span><span>${money(t.tax)}</span></div>`:""}<div class="grand"><span>Total</span><span>${money(t.total)}</span></div>${choice?`<button class="btn sm" style="margin-top:6px" data-presp="${choice}|${esc(r.id)}|${esc(g.job)}|${r.rev}">${btn}</button>`:""}</div>`;
   return `<div class="pchoose"><div class="eyebrow" style="margin-top:8px">Your options</div><div class="totals3">${tile("tb-r",`${tlDot("r")} ${o.rec?"Option 1: ":""}Urgent repairs`,"Stops damage and water loss. Includes the diagnostic fee.",o.fix,"fix",o.rec?"Approve Option 1":"Approve")}${o.rec?tile("tb-y",`${tlDot("y")} Recommended items`,"Included in Option 2.",o.rec,null)+tile("tb-all","Option 2: All work","Urgent + Recommended.",o.all,"all","Approve Option 2"):""}</div>
     ${o.credit?`<p class="small diagnote">The ${money(o.credit)} diagnostic fee is credited toward the work when you approve it. If you decide not to go ahead, only the diagnostic fee is due.</p>`:""}
@@ -4306,6 +4317,7 @@ app.addEventListener("click",ev=>{
     {const mm=/^mainline\.(\d+)\.(meters\.\d+\.(flow|side)|mv\.present)$/.exec(d.set);if(mm)mvAutoFail(j.mainline[+mm[1]])}
     if(/^mainline\.\d+\.bf\.action$/.test(d.set)){const bf=getP(j,d.set.replace(/\.action$/,""));if(bf){bf.actionAuto=false;bf.actionManual=true;delete bf.prevAction}}
     if(/^mlLooped$|^mainline\.\d+\.bf\.(present|action|noneAction)$/.test(d.set))rpzAuto(j);
+    if(/^completion\.items\.\d+\.status$/.test(d.set))syncPortalLock(j);
     if(/^mainline\.\d+\.mv\.action$/.test(d.set)){const mv=getP(j,d.set.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
     if(/^mainline\.\d+\.bf\.insulate$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
     if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
@@ -4402,10 +4414,10 @@ app.addEventListener("click",ev=>{
   if(d.lockgo&&S.lockPick){const sel=S.lockPick;if(sel.length<2)return;const all=j.est.locks||[];const join=all.filter(g=>g.some(k=>sel.includes(k)));
     const grp=[...new Set(join.flat().concat(sel))];j.est.locks=all.filter(g=>!join.includes(g)).concat([grp]);S.lockPick=null;scheduleSave(S.cur);rr();toast(`${grp.length} items locked together`);return}
   if(d.unlock!=null){const live=estLocks(j,estLineKeys(j))[+d.unlock];if(live)j.est.locks=(j.est.locks||[]).filter(g=>!g.some(k=>live.includes(k)));scheduleSave(S.cur);rr();toast("Unlocked");return}
-  if(d.cvpick){const [ix,v]=d.cvpick.split("|");const it=j.completion.items[+ix];it.cust=it.cust===v?"":v;
+  if(d.cvpick){const [ix,v]=d.cvpick.split("|");const it=j.completion.items[+ix];if(itemFrozen(j,it.k)){toast("Work has started on this item or one locked with it, so it can't be changed");return}it.cust=it.cust===v?"":v;
     {const g=estLocks(j,j.completion.items.map(i=>i.k)).find(g=>g.includes(it.k));if(g){j.completion.items.forEach(x=>{if(g.includes(x.k))x.cust=it.cust});if(it.cust)toast(`Locked group: ${g.length} items ${it.cust==="accept"?"accepted":"declined"} together`)}}scheduleSave(S.cur);render.keep=true;render();return}
-  if(d.cvall){const [k,v]=d.cvall.split("|");j.completion.items.forEach(i=>{if(i.c===k)i.cust=v});
-    estLocks(j,j.completion.items.map(i=>i.k)).forEach(g=>{if(j.completion.items.some(i=>i.c===k&&g.includes(i.k)))j.completion.items.forEach(i=>{if(g.includes(i.k))i.cust=v})});scheduleSave(S.cur);render.keep=true;render();return}
+  if(d.cvall){const [k,v]=d.cvall.split("|");j.completion.items.forEach(i=>{if(i.c===k&&!itemFrozen(j,i.k))i.cust=v});
+    estLocks(j,j.completion.items.map(i=>i.k)).forEach(g=>{if(j.completion.items.some(i=>i.c===k&&g.includes(i.k))&&!itemFrozen(j,g[0]))j.completion.items.forEach(i=>{if(g.includes(i.k))i.cust=v})});scheduleSave(S.cur);render.keep=true;render();return}
   if(d.cvclear){const cv=document.getElementById("cv-sig");if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);S.cvSig=null;return}
   if(d.cvconfirm){const c=j.completion;const left=c.items.filter(i=>!i.cust).length;if(left){toast(`Please decide ${left} more item${left===1?"":"s"}`);return}
     if(bfMissing(j)){const bfi=c.items.find(i=>keyOf(i.k)==="bf_install");const maj=c.items.filter(i=>i.cust==="accept"&&bfMajorKey(keyOf(i.k)));if(maj.length&&bfi&&bfi.cust!=="accept"){toast("Items marked ⛔ need the backflow preventer. Accept the backflow install, or decline those items.");return}}
