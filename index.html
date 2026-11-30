@@ -2118,7 +2118,10 @@ function findings(j,tech){
     f.breaks.forEach(x=>it.push(`<span class="flag">2-wire path break likely</span>: ${esc(x.where)}`));
     if(c.wiring==="2wire"&&(c.legs||[]).length)it.push(twoWireTree(c));
     if(f.failedMods)it.push(`${f.failedMods} failed module${f.failedMods>1?"s":""}`);
-    if(tech)(c.programs||[]).forEach(p=>{const tot=Object.values(p.runtimes||{}).reduce((s,v)=>s+num(v),0);if(p.starts||tot||p.days.length)it.push(`Program ${esc(p.name)}: starts ${esc(p.starts||"—")}, ${p.days.length?p.days.join(" "):"no days set"}, seasonal ${num(p.seasonal)}%, ${tot} min per cycle`)});
+    /* Controller programming is always on the report (Bradley, Nov 30 2026). */
+    (c.programs||[]).forEach(p=>{const rt=Object.entries(p.runtimes||{}).filter(([,v])=>num(v)>0).sort((a,b)=>+a[0]-+b[0]);const tot=rt.reduce((s,[,v])=>s+num(v),0);const days=p.days||[];
+      if(!(p.starts||tot||days.length))return;
+      it.push(`<b>Program ${esc(p.name)}</b>: starts ${esc(p.starts||"—")} · ${days.length?esc(days.join(" ")):"no days set"}${p.seasonal!=null&&p.seasonal!==""?` · seasonal adjust ${esc(String(p.seasonal))}%`:""}${rt.length?` · run times ${rt.map(([z,v])=>`Z${esc(z)} ${esc(String(v))} min`).join(", ")} (${tot} min per cycle)`:""}`)});
     if(c.notes)it.push(esc(c.notes));
     out.push([c.name||"Controller",it]);
   });
@@ -2146,9 +2149,7 @@ function techSection(j){if(!j.est.showTech)return "";const BL={short:"Short",ok:
   if(meters.length)parts.push(`<h3>Water meters (system off)</h3><div class="tbl"><table><thead><tr><th>Line</th><th>Source</th><th>Meter #</th><th>Reading</th><th>Flow</th></tr></thead><tbody>${meters.join("")}</tbody></table></div>`);
   (j.controllers||[]).forEach(c=>{const zn=Math.min(Math.max(num(c.zones),0),200);
     if(c.wiring==="conventional"&&zn){const rows=Array.from({length:zn},(_,i)=>{const z=i+1;const b=zoneBand(c,z);const v=(c.ohms||{})[z];return `<tr><td>Zone ${z}</td><td>${b?esc(BL[b]||b):"Not read"}</td><td>${v!=null&&v!==""?esc(String(v))+(/^\d/.test(String(v))?" Ω":""):"—"}</td></tr>`}).join("");
-      parts.push(`<h3>${esc(c.name||"Controller")}: zone wire readings</h3><div class="tbl"><table><thead><tr><th>Zone</th><th>Range</th><th>Exact reading</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
-    (c.programs||[]).forEach(pg=>{const rt=Object.entries(pg.runtimes||{}).filter(([,v])=>num(v)>0).sort((a,b)=>+a[0]-+b[0]);
-      parts.push(`<h3>${esc(c.name||"Controller")}: program ${esc(pg.name||"")}</h3><p class="small" style="margin:0">Start times: ${esc(pg.starts||"—")} · Days: ${esc((pg.days||[]).join(", ")||"—")} · Seasonal adjust: ${pg.seasonal!=null&&pg.seasonal!==""?esc(String(pg.seasonal))+"%":"—"}</p>${rt.length?`<p class="small" style="margin:2px 0 0">Runtimes: ${rt.map(([z,v])=>`Z${esc(z)} ${esc(String(v))} min`).join(" · ")}</p>`:""}`)})});
+      parts.push(`<h3>${esc(c.name||"Controller")}: zone wire readings</h3><div class="tbl"><table><thead><tr><th>Zone</th><th>Range</th><th>Exact reading</th></tr></thead><tbody>${rows}</tbody></table></div>`)}});
   return parts.length?`<section class="techsec"><h2>Technical readings</h2>${parts.join("")}</section>`:""}
 function docHead(title,sub,cells){return `<div class="dhead"><div class="dtitle">${title}</div>${sub?`<div class="dsub">${sub}</div>`:""}<div class="dgrid">${cells.map(([l,v])=>`<div class="dcell"><div class="dlab">${l}</div><div class="dval">${v}</div></div>`).join("")}</div></div>`}
 function reportHtmlReal(j,rev){
@@ -2544,7 +2545,7 @@ function reportTab(){const j=job();loadBg(j.id);
     ${revs.slice().reverse().map(r=>`<tr><td class="mono">${revNo(r.n)}</td><td class="small">${esc(fmtDT(r.at))}</td><td class="small">${esc(r.by||"—")}</td><td class="small">${esc(r.note||(r.n===0?"First issue":"—"))}</td><td class="r"><button class="btn quiet sm" data-viewrev="${r.n}">View</button></td></tr>`).join("")}</tbody></table></div></div>`:"";
   const viewing=S.revView&&S.revView.job===j.id?S.revView:null;
   return `<div class="card"><div class="row"><div class="spacer"><h2>Customer report</h2><p class="small muted">This is what the customer sees.</p></div>
-    <button class="chip techsw" data-tech="1" aria-pressed="${!!j.est.showTech}" title="Adds meter readings, every zone's wire reading and controller programs to the report">Technical readings: <b>${j.est.showTech?"On":"Off"}</b></button></div>
+    <button class="chip techsw" data-tech="1" aria-pressed="${!!j.est.showTech}" title="Adds meter readings and every zone's wire reading to the report">Technical readings: <b>${j.est.showTech?"On":"Off"}</b></button></div>
     ${status}${issueBox}
     ${cur?`<div class="row">${CAN_PRINT?`<button class="btn" data-print="report">Print Rev ${revNo(cur.n)}</button>`:""}<button class="btn ${CAN_PRINT?"ghost":""}" data-copy="1">Copy Rev ${revNo(cur.n)} as text</button>${downloads?`<button class="btn ghost" data-save="1">Save Rev ${revNo(cur.n)} file</button>`:""}
     <span class="spacer"></span></div>`:""}</div>

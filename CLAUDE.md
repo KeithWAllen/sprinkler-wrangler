@@ -37,6 +37,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 - **Footage pricing** shows as one line on the estimate: mainline repair covers the first 3 ft, then per foot by pipe size; lateral breaks cover the first 3 ft; added heads cover the first 20 ft.
 - **Ohm readings, Short**: fix choices are Wire repair (default) or Defer to Zones page (bad solenoid), like High. Deferring adds no wire repair; the zone page says a shorted solenoid is likely and points to the valve fix (Bradley, Nov 30 2026).
 - **Multiple valves tied to a zone** (Short reading on the controller): the controller does not add its own short-circuit repair. The extra valve's zone page (e.g. Zone 3 · valve 2) asks for the repair: **Run new wire** + feet of wire, or **Zone splitter module** + additional feet of wire. One line on the estimate; wire feet priced with `wire_ft` (Bradley, Nov 30 2026).
+- **Controller programming is always on the report** (under the controller: start times, days, seasonal adjust, run times per zone, minutes per cycle), not only with Technical readings on (Bradley, Nov 30 2026).
 - Head types and sizes start blank on new zones.
 - Don't show "pricing notes" or recommendation preview boxes in the forms. Prices come from the price list behind the scenes.
 
