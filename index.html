@@ -206,6 +206,8 @@ tr.sec td{background:var(--sunk);font-family:var(--display);font-weight:700;font
 .me-pal{display:flex;gap:6px;overflow-x:auto;align-items:center;padding-bottom:2px;scrollbar-width:thin}
 .me-sep{flex:none;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px 0 6px}
 .me-pal .tool{min-height:44px}
+.camfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+@media print{.camfab{display:none!important}}
 .phstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-2px}
 .phthumb{position:relative}
 .phimg{padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:72px;height:72px;background:var(--sunk);display:block}
@@ -1276,7 +1278,7 @@ function jobView(){
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${jobTitle(j)?esc(jobTitle(j))+" · ":""}${j.info.propType==="commercial"?"Commercial":"Residential"} · ${esc(jobPhase(j).label)}${(j.revs||[]).length?" · "+(currentRev(j)?"Rev "+revNo(currentRev(j).n):"Changed since Rev "+revNo(j.revs[j.revs.length-1].n)):""}</div><h1>${esc(j.info.customer||("Job · "+(j.info.date?new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"new")))}</h1></div>${jobMenu(j)}${acctChip()}</div></header>
   <nav class="tabs"><div class="inner">${(()=>{const dn={};jobSteps(j).forEach(s=>dn[s.k]=s.done);const hold=bfHold(j);return tabs.map(([k,l,c])=>{const st=k in dn?(dn[k]?"done":"need"):"";if(hold&&HOLD_TABS.has(k))return `<button class="tab tab-locked" data-locked="${k}" aria-disabled="true" title="On hold: no backflow preventer">🔒 ${l}</button>`;return `<button class="tab ${st?"tab-"+st:""}" data-tab="${k}" aria-current="${S.tab===k}">${st==="done"?'<span class="tabok" aria-label="complete">✓</span>':st==="need"?'<span class="tabdot" aria-label="needs details"></span>':""}${l}${c?`<span class="ct">${c}</span>`:""}</button>`}).join("")})()}</div></nav></div>
-  <div class="wrap"><main>${banner()}${stageBar(j)}${custBar(j)}${v}${guideBar(j)}</main></div>${need.length?photoModal(need[0],need.length):""}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
+  <div class="wrap"><main>${banner()}${stageBar(j)}${custBar(j)}${v}${guideBar(j)}</main></div>${camFab(j)}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
 }
 const REQ=[["info.customer","Customer name"],["info.address","Street address"],["info.city","City"]];
 function missingCustomer(j){const m=REQ.filter(([p])=>!String(getP(j,p)||"").trim()).map(r=>r[1]);if(!String(j.info.phone||"").trim()&&!String(j.info.email||"").trim())m.push("Phone or email");if(SHOW_JOB_TERMS&&!j.info.termsAgreed)m.push("Terms of Service agreement");return m}
@@ -1711,8 +1713,8 @@ function mainlineTab(){const j=job();
     ${j.mlLooped==="yes"&&j.mainline.length>1?`<div class="note small"><b>Looped mainline:</b> to shut the water off, shut off <b>all</b> water sources (${j.mainline.map(m=>esc(m.name)).join(", ")}).</div>`:""}
     ${mlMixed(j)?`<div class="note bad small"><b>Looped with different water sources:</b> every backflow preventer on this mainline must be an RPZ.</div>`:""}</div>`;
   return picker+j.mainline.map((m,mi)=>{if(mi!==cur)return "";const b=`mainline.${mi}`;const leak=hasLeak(m);
-  return `<div class="card"><div class="cardhead"><h2>${esc(m.name)}</h2>${leak?'<span class="pill bad">Leak</span>':""}</div>
-  ${fld("Name",b+".name")}
+  return `<div class="card" data-camctx="${b}" data-camlbl="${esc(m.name)}"><div class="cardhead"><h2>${esc(m.name)}</h2>${leak?'<span class="pill bad">Leak</span>':""}</div>
+  ${camStrip(b)}${fld("Name",b+".name")}
   <div class="combo"><h4>Water source</h4>${m.meters.map((w,wi)=>{const wb=`${b}.meters.${wi}`;return `<div style="display:grid;gap:8px;padding-block:6px;border-bottom:1px dashed var(--line)">
     ${sel("Water source",wb+".src",WATER_SRC)}
     ${wi===0?seg("Water on?",b+".waterOn",YN):""}
@@ -1760,7 +1762,7 @@ function controllersTab(){const j=job();
   if(!j.controllers.length){if(!S.ctlDraft)S.ctlDraft=newDraft();return ctlSetupForm("Controller setup",true)}
   return j.controllers.map((c,ci)=>{const b=`controllers.${ci}`;const f=ctlFlags(c);const zn=Math.min(Math.max(num(c.zones),0),200);
   const flags=[];if(c.power==="no")flags.push('<span class="pill bad">No power</span>');if(f.ohm.length)flags.push(`<span class="pill bad">${f.ohm.length} wiring fault${f.ohm.length>1?"s":""}</span>`);if(c.overcurrent==="yes")flags.push('<span class="pill bad">Overcurrent</span>');if(f.decoders.length)flags.push(`<span class="pill warn">${f.decoders.length} decoder${f.decoders.length>1?"s":""} down</span>`);
-  return `<div class="card"><div class="cardhead"><h2>${esc(c.name)}</h2>${flags.join("")}</div>
+  return `<div class="card" data-camctx="${b}" data-camlbl="${esc(c.name)}"><div class="cardhead"><h2>${esc(c.name)}</h2>${flags.join("")}</div>${camStrip(b)}
   <div class="grid2">${fld("Name",b+".name")}${fld("Location",b+".location","text",'placeholder="Garage wall"')}${sel("Brand",b+".brandPick",[["",c.brand?"(entered: "+c.brand+")":"Choose…"]].concat(CTL_BRANDS))}${c.brandPick==="Other"?fld("Brand name",b+".brandOther"):""}${lineSel("Product line",b+".line","controller",ctlBrand(c))}${realLine(c.line)?"":fld("Model",b+".model")}</div>
   <div class="grid3">${fld("Number of zones",b+".zones","number",'data-rr="1" min="1" max="200"')}</div>
   ${seg("Power to controller?",b+".power",YN,{no:"bad"})}
@@ -2025,7 +2027,7 @@ function zonesTab(){const j=job();
     combos+=`<div class="combo"><h4>${s}" ${HEAD_TYPES.find(h=>h[0]===t)[1]}</h4><div class="acts">${acts.map(a=>stepRow(ACT_L[a],`${b}.acts.${t}_${s}_${a}`,headPriceKey(t,s,a))).join("")}</div></div>`}
   for(const t of Object.keys(OTHER_ACTS))if(z.types.includes(t))combos+=`<div class="combo"><h4>${HEAD_TYPES.find(h=>h[0]===t)[1]}</h4><div class="acts">${OTHER_ACTS[t].map(([k,l])=>stepRow(l,`${b}.acts.${k}`,k,PRICE_DEFAULTS[k].u)).join("")}</div></div>`;
   const v=z.valve||{};
-  return list+`<div class="card"><div class="cardhead"><h2>Zone ${esc(z.num)}${z.vno?` · valve ${esc(z.vno)}`:""}</h2><span class="muted small">${esc(ctlName(j,z.ctl))}${z.mapValve?" · on map":""}</span></div>
+  return list+`<div class="card" data-camctx="${b}" data-camlbl="Zone ${esc(z.num)}${z.vno?" valve "+esc(z.vno):""}"><div class="cardhead"><h2>Zone ${esc(z.num)}${z.vno?` · valve ${esc(z.vno)}`:""}</h2><span class="muted small">${esc(ctlName(j,z.ctl))}${z.mapValve?" · on map":""}</span></div>${camStrip(b)}
   ${zoneCheck(j,z,zo)}
   ${(()=>{const zc=zoneCtl(j,z);if(!zc||!z.vno||!(zc.multiV||{})[z.num])return "";const t=z.tie||{};const tb=`${b}.tie`;
     return `<div class="zcheck ${t.fix?"":"need"}"><div class="eyebrow">Valves tied together</div><p class="small" style="margin:0">Valve ${esc(z.vno)} shares Zone ${esc(z.num)}'s wire at the controller. Pick the repair to give it its own zone.</p>
@@ -2135,7 +2137,7 @@ function findings(j,tech){
     if(z.notes)it.push(esc(z.notes));
     out.push([zoneSecName(j,z),it]);
   });
-  const tl=troubleList(j);
+  const tl=troubleList(j).concat(camList(j));
   return out.map(([h,it])=>[h,it,tl.filter(t=>t.sec===h)]);
 }
 function reportHtml(j,rev){
@@ -2177,6 +2179,7 @@ function reportHtmlReal(j,rev){
       <div><div class="eyebrow">Recommended solution</div>${sol.length?`<ul class="sol soltl">${sol.map(l=>`<li>${tlDot(lineColor(j,l))} ${esc(l.label)}${l.qty!==1||showU(l.unit)?` <span class="muted">× ${l.qty}${showU(l.unit)?" "+esc(l.unit):""}</span>`:""}</li>`).join("")}</ul>`:(sc==="r"||sc==="y")?'<p class="muted small">Nothing priced yet. See what we found.</p>':'<p class="muted small">No work needed.</p>'}</div></div>
       ${reportPhotos(j,ph||[])}</div>`}).join(""):'<p class="muted">Audit details will appear here.</p>'}
     ${other.length?`<div class="isec"><h3>Other recommended work</h3><ul class="sol">${other.map(l=>`<li>${esc(l.label)} <span class="muted">× ${l.qty}</span></li>`).join("")}</ul></div>`:""}</section>
+  ${(()=>{const o=camOther(j);const ph=reportPhotos(j,o);return ph?`<section><h2>Other photos</h2>${ph}</section>`:""})()}
   ${techSection(j)}
   ${(()=>{const e=buildEstimate(j);return e.lines.length?`<section class="repest"><h2>Estimate</h2><p class="small muted" style="margin-top:0">Prices for the work above. Urgent items are needed to stop damage or water loss; Recommended items can be scheduled later.</p>${estTableTL(j,e,false)}${j.est.terms?`<p class="small">${esc(j.est.terms)}</p>`:""}</section>`:""})()}
   ${equipmentSection(j)}
@@ -3620,7 +3623,22 @@ function troubleList(j){
 function phWrap(path,html){return S._tp&&S._tp.has(path)?html+photoStrip(path):html}
 function photoStrip(path){const ids=getP(job(),path+"_ph")||[];
   return `<div class="phstrip">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Issue photo"></button><button type="button" class="phx" data-phdel="${path}|${id}" aria-label="Remove photo">✕</button></div>`).join("")}
-  <label class="phadd ${ids.length?"":"req"}">📷 ${ids.length?"Add photo":"Photo required"}<input type="file" accept="image/*" capture="environment" data-photofor="${path}" hidden></label></div>`}
+  <label class="phadd">📷 Add photo<input type="file" accept="image/*" capture="environment" data-photofor="${path}" hidden></label></div>`}
+/* Floating camera (Bradley, Nov 30 2026): no photo prompts. The button opens the camera and ties the photo to the page the tech is on:
+   the open mainline or zone, the controller on screen, or the tab itself. Photos are saved under <target>.cam_ph and appear on the report with that section. */
+const CAM_TABS={mainline:"Mainline",controllers:"Controllers",zones:"Zones",map:"Map",estimate:"Estimate",report:"Report",completion:"Status",invoice:"Invoice",upsells:"Upgrades",score:"Score"};
+function camFab(j){if(!j||S.custView)return "";return `<label class="camfab" aria-label="Take a photo">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
+function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
+  return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
+/* The card in the middle of the screen wins; else the first card on screen; else the tab. */
+function camTarget(){const els=[...document.querySelectorAll("main [data-camctx]")];const mid=innerHeight/2;let best=null;
+  for(const el of els){const r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)continue;if(r.top<=mid&&r.bottom>=mid){best=el;break}if(!best)best=el}
+  return best?{path:best.dataset.camctx+".cam",lbl:best.dataset.camlbl}:{path:"cam."+S.tab,lbl:CAM_TABS[S.tab]||"this job"}}
+function camList(j){const L=[];const add=(b,label,sec)=>{if((getP(j,b+".cam_ph")||[]).length)L.push({path:b+".cam",label,sec})};
+  (j.mainline||[]).forEach((m,i)=>add(`mainline.${i}`,m.name||"Mainline",m.name||"Mainline"));
+  (j.controllers||[]).forEach((c,i)=>add(`controllers.${i}`,c.name||"Controller",c.name||"Controller"));
+  (j.zones||[]).forEach((z,i)=>add(`zones.${i}`,zoneSecName(j,z),zoneSecName(j,z)));return L}
+function camOther(j){return Object.keys(CAM_TABS).filter(t=>(getP(j,"cam."+t+"_ph")||[]).length).map(t=>({path:"cam."+t,label:CAM_TABS[t]+" photo"}))}
 function photoModal(t,n){
   return `<div class="phmodal" role="dialog" aria-modal="true" aria-label="Photo required"><div class="phcard">
     <div class="eyebrow">Photo required${n>1?` · ${n} issues need photos`:""}</div><h2>${esc(t.label)}</h2><p class="muted small" style="margin:0">${esc(t.sec)}</p>
@@ -3657,7 +3675,7 @@ function reportPhotos(j,ts){
   const figs=[];ts.forEach(t=>(getP(j,t.path+"_ph")||[]).forEach(id=>figs.push(`<figure class="rph"><img data-ph="${id}" alt="${esc(t.label)}"><figcaption>${esc(t.label)}</figcaption></figure>`)));
   return figs.length?`<div class="rphs">${figs.join("")}</div>`:"";
 }
-function addPhoto(path,file){
+function addPhoto(path,file,lbl){
   const j=job();if(!j)return;const jid=j.id;
   const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=async()=>{
     const max=1280;const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
@@ -3667,7 +3685,7 @@ function addPhoto(path,file){
     const id=uid("ph");S.ph[id]=url;
     if(S.mode==="local"){if(!(await IDB.set(phKeyLocal(id),url))){toast("This device is out of space for photos");return}}
     else if(S.mode==="db"){try{await db.doc("photos/"+id).set({img:url,job:jid,at:Date.now(),path})}catch(e){handleWriteErr(e);return}}
-    const jj=S.jobs[jid];if(!jj)return;const arr=(getP(jj,path+"_ph")||[]).slice();arr.push(id);setP(jj,path+"_ph",arr);scheduleSave(jid);rr();toast("Photo saved");
+    const jj=S.jobs[jid];if(!jj)return;const arr=(getP(jj,path+"_ph")||[]).slice();arr.push(id);setP(jj,path+"_ph",arr);scheduleSave(jid);rr();toast(lbl?"Photo saved to "+lbl:"Photo saved");
   };img.onerror=()=>toast("That file isn't a photo we can read");img.src=fr.result};fr.readAsDataURL(file);
 }
 
@@ -4175,6 +4193,7 @@ app.addEventListener("change",ev=>{
   if(t.dataset.prev){openPortalDoc("report",t.value);return}
   if(t.dataset.mename){const nm=t.value.trim();S.me.name=nm;sb.from("profiles").update({name:nm}).eq("id",S.me.id).then(({error})=>toast(error?"Couldn't save your name":"Name saved"));return}
   if(t.dataset.bgfile&&t.files&&t.files[0]){readBg(t.files[0]);return}
+  if(t.dataset.camfab&&t.files&&t.files[0]){const tg=camTarget();addPhoto(tg.path,t.files[0],tg.lbl);t.value="";return}
   if(t.dataset.photofor&&t.files&&t.files[0]){addPhoto(t.dataset.photofor,t.files[0]);t.value="";return}
   const p=t.dataset.f;if(!p||!job())return;
   if(t.tagName==="SELECT"){setP(job(),p,t.value);
@@ -4477,7 +4496,7 @@ app.addEventListener("click",ev=>{
   if(d.invcopy){const txt=invoiceText(j);try{navigator.clipboard.writeText(txt).then(()=>toast("Copied"),()=>fallbackCopy(txt))}catch(e){fallbackCopy(txt)}return}
   if(d.invsave){if(!downloads)return;const nm=((j.inv||{}).kind==="invoice"?"invoice-":"estimate-")+((j.inv||{}).no||"draft")+".html";
     downloads.save({filename:nm,data:standaloneReport(j,invoiceHtml(j))}).then(r=>{if(r.status==="saved")toast("Saved")}).catch(e=>{if(e&&e.code!=="declined")toast("Couldn't save the file here")});return}
-  if(d.issue){if(troubleList(j).some(t=>!(getP(j,t.path+"_ph")||[]).length)){toast("Add the required photos first");return}issueRev(j);return}
+  if(d.issue){issueRev(j);return}
   if(d.revert){revertTrouble(j,d.revert);return}
   if(d.phdel){const [pp,pid]=d.phdel.split("|");const arr=(getP(j,pp+"_ph")||[]).filter(x=>x!==pid);setP(j,pp+"_ph",arr);scheduleSave(S.cur);rr();return}
   if(d.phview){S.phBig=d.phview;rr();return}
