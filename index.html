@@ -821,7 +821,7 @@ function ohmState(v){if(v===""||v==null)return "";const t=String(v).trim();if(/^
 /* Bradley: controller readings only prompt WIRE fixes. Valve work (solenoid, rebuild) and finding/locating the valve
    are handled on the Zones page, so they are not offered here. High resistance colors the zone orange and points to the zone. */
 /* High (61–90): wire repair (nicked wire / ground fault) or defer to the Zones page (bad solenoid). Defer adds nothing here. */
-const OHM_FIX={short:[["wire_trouble","Wire repair"]],high:[["defer","Defer to Zones page (bad solenoid)"],["wire_trouble","Wire repair (nicked wire / ground fault)"]],float:[["wire_nut","Re-wire solenoid / common"]],open:[["wire_nut","Re-wire solenoid"],["wire_run","Run new wire"],["zone_splitter","Zone splitter module"]]};
+const OHM_FIX={short:[["wire_trouble","Wire repair"],["defer","Defer to Zones page (bad solenoid)"]],high:[["defer","Defer to Zones page (bad solenoid)"],["wire_trouble","Wire repair (nicked wire / ground fault)"]],float:[["wire_nut","Re-wire solenoid / common"]],open:[["wire_nut","Re-wire solenoid"],["wire_run","Run new wire"],["zone_splitter","Zone splitter module"]]};
 const OHM_ZONE_NOTE={short:"Short circuit at the controller",high:"High resistance at the controller: corroding solenoid or a low-quality valve. Pick the valve fix below.",float:"Floating common at the controller",open:"Open circuit at the controller"};
 function zoneBand(c,z){const b=(c.ohmBand||{})[z];return b||ohmState((c.ohms||{})[z])}
 /* Bradley: a short from several valves tied to one zone is fixed on that zone's page (run new wire or a splitter module),
@@ -3384,7 +3384,11 @@ function zoneCheck(j,z,zo){const b=`zones.${zo}`;const syms=z.symptoms||[];
   /* Conventional wiring with a Normal reading means the solenoid tested good, so don't offer a solenoid (Bradley). */
   const solOk=!!zc&&zc.wiring==="conventional"&&zoneBand(zc,+z.num)==="ok";
   const wireHigh=ob==="high"&&zc&&zoneFix(zc,+z.num)!=="defer";
-  return `${ob?`<div class="note ${ob==="high"?"warn":"bad"} small"><b>${esc(OHM_ZONE_NOTE[ob].split(":")[0])}.</b>${wireHigh?" Wire repair was picked on the Controllers tab.":ob==="high"?" Corroding solenoid or a low-quality valve. Find the valve and pick its fix below (Locate valve if it's buried).":" Wire repair is picked on the Controllers tab."}</div>`:""}<div class="zcheck ${z.works?"":"need"}"><div class="eyebrow">Zone check</div>
+  return `${ob?`<div class="note ${ob==="high"?"warn":"bad"} small"><b>${esc(OHM_ZONE_NOTE[ob].split(":")[0])}.</b>${(()=>{const fxz=zc?zoneFix(zc,+z.num):null;
+      if(ob==="high")return wireHigh?" Wire repair was picked on the Controllers tab.":" Corroding solenoid or a low-quality valve. Find the valve and pick its fix below (Locate valve if it's buried).";
+      if(ob==="short"&&zc&&(zc.multiV||{})[z.num])return " Several valves are tied to this zone; pick the repair on valve 2.";
+      if(ob==="short"&&fxz==="defer")return " Possibly a shorted solenoid. Find the valve and pick its fix below (Locate valve if it's buried).";
+      return " Wire repair is picked on the Controllers tab."})()}</div>`:""}<div class="zcheck ${z.works?"":"need"}"><div class="eyebrow">Zone check</div>
     ${seg(`Is Zone ${esc(z.num)} fully working?`,b+".works",[["yes","Yes, working"],["no","No"]],{no:"bad"})}
     ${z.works==="no"?`${multi("What's wrong? (pick all that apply)",b+".symptoms",SYMPTOMS)}
       ${syms.length?`<div class="hints">${syms.map(k=>{let h=SYMPTOM_HINT[k];if(!h)return "";if(k==="noon"&&solOk)h=["The ohm reading is normal, so the solenoid tested good. Check the valve for debris, a closed flow control or the bleed screw.",null];return `<div class="hint"><span>${esc(h[0])}</span>${h[1]?`<button class="btn ghost sm" data-zfix="${zo}|${h[1][0]}">${esc(h[1][1])}</button>`:""}</div>`}).join("")}</div>`:""}`
