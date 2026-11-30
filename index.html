@@ -3627,7 +3627,9 @@ function photoStrip(path){const ids=getP(job(),path+"_ph")||[];
 /* Floating camera (Bradley, Nov 30 2026): no photo prompts. The button opens the camera and ties the photo to the page the tech is on:
    the open mainline or zone, the controller on screen, or the tab itself. Photos are saved under <target>.cam_ph and appear on the report with that section. */
 const CAM_TABS={mainline:"Mainline",controllers:"Controllers",zones:"Zones",map:"Map",estimate:"Estimate",report:"Report",completion:"Status",invoice:"Invoice",upsells:"Upgrades",score:"Score"};
-function camFab(j){if(!j||S.custView)return "";return `<label class="camfab" aria-label="Take a photo">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
+/* Only on the audit pages: Mainline, Controllers, Zones (add the 2-wire page here when it is built). */
+const CAM_ON=["mainline","controllers","zones"];
+function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" aria-label="Take a photo">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
   return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
 /* The card in the middle of the screen wins; else the first card on screen; else the tab. */
