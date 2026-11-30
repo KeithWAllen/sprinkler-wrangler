@@ -3297,7 +3297,7 @@ const CTL_BRANDS=["Hunter","Rain Bird","Toro","Weathermatic","Irritrol","Orbit",
    2-wire asks for the 2-wire interface module. Type sets wiring and modular for the rest of the app. */
 const CTL_TYPES=[["fixed","Fixed"],["modular","Modular"],["2wire","2-wire"]];
 const FIXED_STATIONS=[4,6,8,9,12,14,16,24];
-const CTL_MODULES={"Hunter":[["PCM-300",3],["PCM-900",9],["PCM-1600",16],["ICM-400",4],["ICM-600",6],["ICM-800",8],["ICM-2200",22],["A2M-600",6]],"Rain Bird":[["ESPSM3",3],["ESPSM6",6],["ESPLXMSM8",8],["ESPLXMSM12",12]],"Toro":[["TSM-4",4],["TSM-8",8]],"Weathermatic":[["SLM4",4],["SLM12",12]]};
+const CTL_MODULES={"Hunter":[["PCM-300",3],["PCM-900",9],["PCM-1600",16],["ICM-400",4],["ICM-600",6],["ICM-800",8],["ICM-2200",22],["A2M-600",6]],"Rain Bird":[["ESPSM3",3],["ESPSM6",6],["ESPLXMSM8",8],["ESPLXMSM12",12]],"Toro":[["TSM-4",4],["TSM-8",8],["Tempus 4-station expansion module",4]],"Weathermatic":[["SLM4",4],["SLM12",12]]};
 const TW_MODULES={"Hunter":["PC-DM (Pro-C / HPC)","EZ-DM (ICC2 / HCC)","DUAL48M (I-Core)","A2C-D75 (ACC2)"],"Rain Bird":["Built in (ESP-2WIRE)","ESPLXD-SM75 (ESP-LXD)","LXIVM-2W (ESP-LXIVM)"],"Toro":["Built in (TDC)"],"Weathermatic":["SLM96TW (SL9600TW)"]};
 /* Bradley: the controller's product line decides its type, so the tech doesn't pick Fixed / Modular / 2-wire.
    t = fixed | modular | 2wire; st = station sizes a fixed model comes in. Lines sold in more than one form list
@@ -3309,7 +3309,7 @@ const CTL_SPECS={
   "Hunter|ICC2":{t:"modular"},"Hunter|ACC2":{vars:[["ACC2 (modular)","modular"],["ACC2 decoder (2-wire)","2wire"]]},"Hunter|HPC / HCC (Hydrawise)":{t:"modular"},
   "Hunter|Pro-C":{vars:[["Pro-C (modular)","modular"],["Pro-C fixed (discontinued PCC)","fixed",[6,12]]]},
   "Hunter|X2":{t:"fixed",st:[4,6,8,14]},"Hunter|X-Core":{t:"fixed",st:[2,4,6,8]},"Hunter|XC Hybrid":{t:"fixed",st:[6,12]},"Hunter|Eco-Logic":{t:"fixed",st:[4,6]},"Hunter|NODE (battery)":{t:"fixed",st:[1,2,4,6]},
-  "Toro|Evolution":{t:"modular"},"Toro|TMC-212":{t:"fixed",st:[4,6,9,12]},"Toro|Tempus":{t:"fixed"},
+  "Toro|Evolution":{t:"modular"},"Toro|TMC-212":{t:"fixed",st:[4,6,9,12]},"Toro|Tempus":{vars:[["Tempus DC (battery)","fixed",[1,2,4,6]],["Tempus (AC)","fixed",[4,6,8]],["Tempus Pro / Outdoor (modular)","modular"]]},
   "Irritrol|Total Control":{t:"modular"},"Irritrol|Rain Dial":{t:"fixed",st:[6,9,12]},"Irritrol|KwikDial":{t:"fixed",st:[4,6,9]},
   "Weathermatic|SmartLine":{t:"modular"},
   "Orbit|B-hyve":{t:"fixed",st:[4,6,8,12]},"Orbit|Easy-Set / Pro-C (Orbit)":{t:"fixed"},
@@ -3321,7 +3321,7 @@ function applyCtlSpec(o,brand){const s=ctlSpec(brand,o.line,o.variant);
   if(s&&s.t){o.ctype=s.t;o.ctypeAuto=true;if(s.t==="modular"&&!(o.modules||[]).length)o.modules=[{size:"",status:"OK"}]}
   else if(o.ctypeAuto){o.ctype="";o.ctypeAuto=false}
   if(s&&s.st&&o.stations&&o.stations!=="unsure"&&!s.st.includes(+o.stations))o.stations=""}
-function stationOpts(s){return [["","Choose…"]].concat(((s&&s.st)||FIXED_STATIONS).map(n=>[String(n),n+" stations"])).concat([["unsure","Not sure"]])}
+function stationOpts(s){return [["","Choose…"]].concat(((s&&s.st)||FIXED_STATIONS).map(n=>[String(n),n+(n===1?" station":" stations")])).concat([["unsure","Not sure"]])}
 function ctlTypeNote(s,brand,line){if(!s||!s.t)return "";const sz=s.st?` · comes in ${s.st.slice(0,-1).join(", ")}${s.st.length>1?" and ":""}${s.st[s.st.length-1]} stations`:"";
   return `<p class="small muted" style="margin:0"><b>${esc([brand,line].join(" "))}</b> is a ${CTL_TYPE_NAME[s.t]} controller${sz}.</p>`}
 function ctlType(c){return c.ctype||(c.wiring==="2wire"?"2wire":c.modular==="yes"?"modular":"fixed")}
