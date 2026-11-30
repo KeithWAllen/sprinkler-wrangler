@@ -1433,7 +1433,7 @@ async function satUse(){const s=S.sat;const j=job();if(!j||s.lat==null)return;s.
     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
     const c=document.createElement("canvas");c.width=2000;c.height=1400;c.getContext("2d").drawImage(img,0,0,2000,1400);URL.revokeObjectURL(url);
     let q=.8,data=c.toDataURL("image/jpeg",q);while(data.length>900000&&q>.4){q-=.1;data=c.toDataURL("image/jpeg",q)}
-    j.map.geo={lat:s.lat,lng:s.lng,zoom:s.zoom,at:Date.now()};
+    j.map.geo={lat:s.lat,lng:s.lng,zoom:s.zoom,at:Date.now()};placeTwPins(j);
     await saveBg(j.id,data);scheduleSave(S.cur);
     S.sat=null;const el=document.getElementById("satpick");if(el)el.remove();document.body.style.overflow="";rr();toast("Satellite view saved");
   }catch(e){s.busy=false;s.err="Couldn't download the satellite picture. Check your signal and try again.";satRender()}}
@@ -1921,7 +1921,7 @@ function teChrome(){const c=teCtl();if(!c)return;
       <div class="row" style="gap:6px;align-items:center"><span class="small muted">Leg ${li+1} runs:</span><div class="chips">${(L.from?[["L","Left"],["R","Right"]]:[["L","Left"],["","Down"],["R","Right"]]).map(([v,l])=>`<button type="button" class="chip" data-te="side" data-v="${v}" aria-pressed="${(L.side||(L.from?"R":""))===v}">${l}</button>`).join("")}</div></div>
       <div class="twst">${DST.map(([v,l,kk])=>`<button type="button" class="btn twsb tws-${kk} ${d.st===v?"on":""}" data-test="${v}" aria-pressed="${d.st===v}">${l}</button>`).join("")}</div>
       <div class="row" style="gap:6px"><button class="btn ghost sm" data-te="after">+ Next decoder</button><button class="btn ghost sm" data-te="box">+ Same valve box</button><button class="btn ghost sm" data-te="branchL">⑂ Branch left</button><button class="btn ghost sm" data-te="branch">Branch right ⑂</button><span style="flex:1"></span><button class="btn quiet sm" data-te="del">Remove</button></div>
-      <div class="row" style="gap:6px;align-items:center"><button class="btn ghost sm" data-te="swap">↻ Swap decoder (same spot)</button><span class="small muted">Numbers can be changed any time; the spot on the tree stays.</span></div>
+      <div class="row" style="gap:6px;align-items:center"><button class="btn ghost sm" data-te="pin">📍 Pin here</button>${d.gps?`<span class="small muted">Pinned ±${d.gps.acc} ft</span>`:""}<button class="btn ghost sm" data-te="swap">↻ Swap decoder (same spot)</button><span class="small muted">Numbers can be changed any time; the spot on the tree stays.</span></div>
       ${(d.hist||[]).length?`<div class="small muted">${d.hist.map(h=>`Replaced ${esc(h.date)}: was ${h.addr?"#"+esc(h.addr):"no address"}${h.zones?", zone "+esc(h.zones):""}${h.st?", "+esc((DST.find(q=>q[0]===h.st)||[0,""])[1].toLowerCase()):""}`).join("<br>")}</div>`:""}`}
   else body=`<div class="small muted">${TE.mode==="status"?"Tap a bubble to cycle its color: green good → orange shorted solenoid → red shorted decoder → grey no communication → not checked. Tap <b>+</b> to add the next decoder.":"Tap a bubble to open it: set its zone, put it in the same valve box, or branch off it. Tap <b>+</b> to add the next decoder."} Drag to move around, pinch to zoom.</div>${twLegend()}`;
   document.getElementById("te-bottom").innerHTML=`<div class="te-sheet">${modeRow}${body}</div>`}
@@ -1929,7 +1929,25 @@ function teSave(){scheduleSave(S.cur);teDraw()}
 /* keep the bubble being worked on (or the leg's + bubble) on screen */
 function teEnsure(sel){const svg=document.getElementById("te-svg");const el=svg&&svg.querySelector(sel);if(!el)return;const b=el.getBBox();const v=TE.vb;const m=30;
   if(b.y+b.height+m>v.y+v.h)v.y=b.y+b.height+m-v.h*0.85;if(b.y-m<v.y)v.y=b.y-m-v.h*0.15;if(b.x+b.width+m>v.x+v.w)v.x=b.x+b.width+m-v.w;if(b.x-m<v.x)v.x=b.x-m;teApply()}
-function teAdd(li,box){const c=teCtl();const L=c.legs[li];L.decoders=L.decoders||[];const prev=L.decoders[L.decoders.length-1];const nd={addr:"",zones:prev&&/^\d+$/.test(prev.zones)?String(+prev.zones+1):"",st:""};if(box)nd.box=true;L.decoders.push(nd);if(TE.mode==="edit")TE.sel=[li,L.decoders.length-1];teSave();teChrome();teEnsure(`[data-tadd="${li}"]`)}
+/* Geo pins from the 2-wire tree (Bradley, Nov 30 2026): when a decoder is recorded, the phone's location is saved on it
+   and a zone valve pin (Z + zone) is placed on the map at that spot. Needs the map's satellite photo (map.geo) to place pins;
+   until then the location is kept and the pins appear once the satellite photo is set. "📍 Pin here" re-takes the location. */
+function placeTwPins(j,move){const g=j.map&&j.map.geo;if(!g)return 0;let n=0;
+  (j.controllers||[]).forEach(c=>{if(c.wiring!=="2wire")return;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>{if(!d.gps)return;d.pins=d.pins||{};
+    zoneList(d).forEach((z,zi)=>{const [x0,y0]=geoToXY(g,d.gps.lat,d.gps.lng);const x=x0+zi*14,y=y0;if(x<0||x>1000||y<0||y>700)return;
+      let it=d.pins[z]&&j.map.items.find(i=>i.id===d.pins[z]);
+      if(!it){it=j.map.items.find(i=>i.t==="zv"&&i.label==="Z"+z);if(it){d.pins[z]=it.id;if(!move)return}}
+      if(it){if(move||it.fromTree){it.x=x;it.y=y;n++}return}
+      it={id:uid("i"),t:"zv",sub:"",x,y,label:"Z"+z,notes:"From the 2-wire tree"+(d.addr?", decoder #"+d.addr:""),fromTree:true};j.map.items.push(it);d.pins[z]=it.id;n++})}));
+    /* link each pin to its zone on this controller */
+    (c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>Object.entries(d.pins||{}).forEach(([z,id])=>{const zz=(j.zones||[]).find(x=>x.ctl===c.id&&String(x.num)===String(z)&&!x.vno);if(zz&&j.map.items.some(i=>i.id===id))zz.mapValve=id})))});
+  return n}
+function pinDecoder(d,move){const j=job();if(!j||!d)return;if(!navigator.geolocation){toast("This phone isn't sharing its location with the browser");return}
+  navigator.geolocation.getCurrentPosition(p=>{d.gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy*3.281),at:Date.now()};
+    const n=placeTwPins(j,move);scheduleSave(S.cur);
+    toast(!j.map.geo?"📍 Location saved. Pins show once the map's satellite photo is set up":!zoneList(d).length?"📍 Location saved. The pin appears when you enter its zone":n?`📍 Pinned on the map (±${d.gps.acc} ft)`:"📍 Location saved")},
+  ()=>toast("Couldn't get your location. Check location is allowed for this site"),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
+function teAdd(li,box){const c=teCtl();const L=c.legs[li];L.decoders=L.decoders||[];const prev=L.decoders[L.decoders.length-1];const nd={addr:"",zones:prev&&/^\d+$/.test(prev.zones)?String(+prev.zones+1):"",st:""};if(box)nd.box=true;L.decoders.push(nd);pinDecoder(nd);if(TE.mode==="edit")TE.sel=[li,L.decoders.length-1];teSave();teChrome();teEnsure(`[data-tadd="${li}"]`)}
 function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-test],[data-tebox]");if(!b)return;const c=teCtl();const d=teSelDec();
   if(b.dataset.temode){TE.mode=b.dataset.temode;if(TE.mode==="status")TE.sel=null;teDraw();teChrome();return}
   if(b.dataset.test&&d){d.st=d.st===b.dataset.test?"":b.dataset.test;const L=c.legs[TE.sel[0]];if(d.st&&TE.sel[1]<L.decoders.length-1)TE.sel=[TE.sel[0],TE.sel[1]+1];teSave();teChrome();return}
@@ -1942,13 +1960,14 @@ function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-te
   if(a==="desel"){TE.sel=null;teDraw();teChrome();return}
   if(!TE.sel)return;const [li,k]=TE.sel;const L=c.legs[li];
   if(a==="prev"&&k>0)TE.sel=[li,k-1];if(a==="next"&&k<L.decoders.length-1)TE.sel=[li,k+1];
-  if(a==="after"||a==="box"){const nd={addr:"",zones:/^\d+$/.test(d.zones)?String(+d.zones+1):"",st:""};if(a==="box")nd.box=true;L.decoders.splice(k+1,0,nd);TE.sel=[li,k+1];teSave()}
+  if(a==="after"||a==="box"){const nd={addr:"",zones:/^\d+$/.test(d.zones)?String(+d.zones+1):"",st:""};if(a==="box")nd.box=true;L.decoders.splice(k+1,0,nd);pinDecoder(nd);TE.sel=[li,k+1];teSave()}
+  if(a==="pin"&&d){pinDecoder(d,true);return}
   if(a==="side"){L.side=b.dataset.v;teSave()}
   if(a==="swap"){d.hist=d.hist||[];d.hist.push({addr:d.addr||"",zones:d.zones||"",st:d.st||"",date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"})});d.addr="";d.st="";d.swapped=true;teSave();teChrome();setTimeout(()=>{const i=document.querySelector('#te [data-tel="addr"]');if(i)i.focus()},50);toast("New decoder in the same spot. Enter its address and test it.");return}
-  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(k+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:"",st:""}]});TE.sel=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
-  if(a==="del"){L.decoders.splice(k,1);c.legs.forEach(M=>{if(M.from&&M.from.startsWith(li+":")){const kk=+M.from.split(":")[1];if(kk===k+1)M.from=k>0?li+":"+k:"";else if(kk>k+1)M.from=li+":"+(kk-1)}});TE.sel=L.decoders.length?[li,Math.min(k,L.decoders.length-1)]:null;teSave()}
+  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(k+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:"",st:""}]});pinDecoder(c.legs[c.legs.length-1].decoders[0]);TE.sel=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
+  if(a==="del"){{const jj=job();Object.values(d.pins||{}).forEach(id=>{jj.map.items=jj.map.items.filter(i=>!(i.id===id&&i.fromTree))})}L.decoders.splice(k,1);c.legs.forEach(M=>{if(M.from&&M.from.startsWith(li+":")){const kk=+M.from.split(":")[1];if(kk===k+1)M.from=k>0?li+":"+k:"";else if(kk>k+1)M.from=li+":"+(kk-1)}});TE.sel=L.decoders.length?[li,Math.min(k,L.decoders.length-1)]:null;teSave()}
   teDraw();teChrome();if(TE.sel)teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
-function teInput(ev){const t=ev.target;if(!t.dataset.tel)return;const d=teSelDec();if(!d)return;d[t.dataset.tel]=t.value;scheduleSave(S.cur);teDraw();if(ev.type==="change")teChrome()}
+function teInput(ev){const t=ev.target;if(!t.dataset.tel)return;const d=teSelDec();if(!d)return;d[t.dataset.tel]=t.value;if(ev.type==="change"&&t.dataset.tel==="zones"&&d.gps&&placeTwPins(job()))toast("📍 Pinned on the map");scheduleSave(S.cur);teDraw();if(ev.type==="change")teChrome()}
 function tePt(x,y){const r=teStage();const v=TE.vb;return [v.x+(x-r.left)*v.w/r.width,v.y+(y-r.top)*v.h/r.height]}
 function teWheel(ev){ev.preventDefault();const v=TE.vb;if(ev.ctrlKey||ev.metaKey){const p=tePt(ev.clientX,ev.clientY);const f=Math.exp(ev.deltaY*0.01);v.x=p[0]-(p[0]-v.x)*f;v.y=p[1]-(p[1]-v.y)*f;v.w*=f;v.h*=f}else{const r=teStage();const k=v.w/r.width;v.x+=ev.deltaX*k;v.y+=ev.deltaY*k}teClamp();teApply()}
 function teDown(ev){const st=document.getElementById("te-stage");try{st.setPointerCapture(ev.pointerId)}catch(e){}TE.ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
@@ -4371,11 +4390,11 @@ app.addEventListener("click",ev=>{
   if(d.twopen!=null){openTree(+d.twopen);return}
   if(d.twmode){S.twMode=d.twmode;rr();return}
   if(d.twtap!=null){const [ci,li,di]=d.twtap.split("|");if(di===""||S.twMode==="edit"){S.twSel=d.twtap;rr();return}const dd=j.controllers[+ci].legs[+li].decoders[+di];dd.st=DST_NEXT[dd.st||""];scheduleSave(S.cur);rr();return}
-  if(d.twadd){const [ci,li]=d.twadd.split("|").map(Number);const L=j.controllers[ci].legs[li];L.decoders=L.decoders||[];const prev=L.decoders[L.decoders.length-1];const z=prev&&/^\d+$/.test(prev.zones)?String(+prev.zones+1):"";L.decoders.push({addr:"",zones:z,st:""});if(S.twMode==="edit")S.twSel=`${ci}|${li}|${L.decoders.length-1}`;scheduleSave(S.cur);rr();return}
+  if(d.twadd){const [ci,li]=d.twadd.split("|").map(Number);const L=j.controllers[ci].legs[li];L.decoders=L.decoders||[];const prev=L.decoders[L.decoders.length-1];const z=prev&&/^\d+$/.test(prev.zones)?String(+prev.zones+1):"";L.decoders.push({addr:"",zones:z,st:""});pinDecoder(L.decoders[L.decoders.length-1]);if(S.twMode==="edit")S.twSel=`${ci}|${li}|${L.decoders.length-1}`;scheduleSave(S.cur);rr();return}
   if(d.twbranch){const [ci,li,di]=d.twbranch.split("|").map(Number);const c=j.controllers[ci];c.legs.push({oc:"",from:li+":"+(di+1),decoders:[]});toast(`Leg ${c.legs.length} branches off D${di+1}. Add its decoders.`);S.twSel="";scheduleSave(S.cur);rr();return}
   if(d.twst){const [ci,li,di,v]=d.twst.split("|").map((x,i)=>i<3?+x:x);const L=j.controllers[ci].legs[li];const dd=L.decoders[di];dd.st=dd.st===v?"":v;if(dd.st&&di<L.decoders.length-1)S.twSel=`${ci}|${li}|${di+1}`;scheduleSave(S.cur);rr();return}
   if(d.twbox){const [ci,li,di,v]=d.twbox.split("|").map(Number);j.controllers[ci].legs[li].decoders[di].box=!!v;scheduleSave(S.cur);rr();return}
-  if(d.twins){const pr=d.twins.split("|");const [ci,li,di]=pr.map(Number);const L=j.controllers[ci].legs[li];const nd=TPL.decoder();if(pr[3]==="box")nd.box=true;L.decoders.splice(di+1,0,nd);S.twSel=`${ci}|${li}|${di+1}`;scheduleSave(S.cur);rr();return}
+  if(d.twins){const pr=d.twins.split("|");const [ci,li,di]=pr.map(Number);const L=j.controllers[ci].legs[li];const nd=TPL.decoder();if(pr[3]==="box")nd.box=true;L.decoders.splice(di+1,0,nd);pinDecoder(nd);S.twSel=`${ci}|${li}|${di+1}`;scheduleSave(S.cur);rr();return}
   if(d.twdel){const [ci,li,di]=d.twdel.split("|").map(Number);const L=j.controllers[ci].legs[li];L.decoders.splice(di,1);S.twSel=L.decoders.length?`${ci}|${li}|${Math.min(di,L.decoders.length-1)}`:"";scheduleSave(S.cur);rr();return}
   if(d.twrest){const [ci,li]=d.twrest.split("|").map(Number);j.controllers[ci].legs[li].decoders.forEach(x=>{if(!x.st)x.st="ok"});scheduleSave(S.cur);rr();return}
   if(d.twbulk){const [ci,li]=d.twbulk.split("|").map(Number);let f=parseInt(document.getElementById(`twf-${ci}-${li}`).value),t=parseInt(document.getElementById(`twt-${ci}-${li}`).value);if(!f){toast("Enter the first zone");return}if(!t)t=f;const step=f<=t?1:-1;if(Math.abs(t-f)>299){toast("Up to 300 at a time");return}
