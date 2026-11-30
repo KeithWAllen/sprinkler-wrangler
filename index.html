@@ -520,6 +520,7 @@ const PRICE_DEFAULTS=(()=>{
   add("zone_splitter","Controller","Install zone splitter module","each",145,1);
   add("wire_nut","Controller","Re-wire solenoid / repair common connection","zone",75);
   add("decoder","Controller","Replace 2-wire decoder","each",120,1);
+  add("tw_locate","Controller","Locate valves & decoders, build the 2-wire tree","zone",35);
   add("tw_module","Controller","2-wire interface / decoder output module (with a new 2-wire controller)","each",295,1);
   add("module","Controller","Replace controller module","each",95,1);
   return P;
@@ -902,6 +903,7 @@ function buildEstimate(j){
     (c.custom||[]).forEach(x=>addC(sec,x.desc,x.qty||1,x.price));
     if(c.wiring==="2wire"&&ctlRecs(c).some(r=>r.k==="replace"&&recOn(c,r)))add(sec,"tw_module",1,(()=>{const m=c.twModule||((c.modules||[]).find(x=>x.model)||{}).model||"";return m&&!/not sure/i.test(m)?m:""})());
     if(c.wiring==="2wire"&&f.decoders.length&&a.decoder!==false)add(sec,"decoder",f.decoders.length,f.decoders.join(", "));
+    if(c.wiring==="2wire"&&c.twLocate!=="no"){const q=twLocateQty(c);if(q)add(sec,"tw_locate",q,"",`Locate valves & decoders, build the 2-wire tree (${q} zone${q===1?"":"s"})`)}
     {const br=ctlBrand(c),ln=realLine(c.line),act=fpAction(c);
       if(act==="replace"){const fp=(FACEPLATES[br+"|"+ln]||[]).includes(c.fpModel)?c.fpModel:"";add(sec,"ctl_faceplate",1,"",fp?`Replace ${br} ${ln} faceplate: ${fp}`:`Replace ${[br,ln].filter(Boolean).join(" ")||"controller"} faceplate`,br?[br,ln,fp].filter(Boolean).join("|"):"")}
       else if(act&&act.startsWith("up:")){const u=(FP_UPGRADES[br+"|"+ln]||[]).find(x=>x[1]===act.slice(3));if(u)add(sec,"ctl_fp_upgrade",1,"",`${br} ${ln}: ${u[0]}`,[br,ln,u[1]].join("|"))}}
@@ -2011,6 +2013,10 @@ function chk(path,label,pk,defOn){const v=getP(job(),path);const on=defOn?v!==fa
 function zoneOhm(j,z){const c=j.controllers.find(x=>x.id===z.ctl)||(j.controllers.length===1?j.controllers[0]:null);if(!c||c.wiring==="2wire")return "";const st=zoneBand(c,+z.num);return st&&st!=="ok"?st:""}
 /* 2-Wire page (Bradley, Nov 30 2026): appears between Controllers and Zones when a controller is 2-wire.
    Holds the path checks that used to sit on the controller card: overcurrent, legs and decoders, and the path tree. */
+/* Build the 2-wire tree (Bradley, Nov 30 2026): a flat rate per zone whose valve / decoder isn't found on the tree yet.
+   Recommended (yellow) until an overcurrent is found on the path, then Urgent (red). */
+function twFoundZones(c){const z=new Set();(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>zoneList(d).forEach(x=>z.add(x))));return z.size}
+function twLocateQty(c){const v=c.twLocateZones;if(v!=null&&v!=="")return Math.max(0,Math.round(num(v)));return Math.max(0,num(c.zones)-twFoundZones(c))}
 function has2w(j){return (j.controllers||[]).some(c=>c.wiring==="2wire")}
 function twoWireTab(){const j=job();
   return j.controllers.map((c,ci)=>{if(c.wiring!=="2wire")return "";const b=`controllers.${ci}`;const f=ctlFlags(c);
@@ -2019,6 +2025,11 @@ function twoWireTab(){const j=job();
       <p class="small muted" style="margin:0">${esc([ctlBrand(c),realLine(c.line)?c.line:c.model].filter(Boolean).join(" "))}${c.variant?" · "+esc(c.variant):""} · ${num(c.zones)} zones</p>
       ${seg("Overcurrent on the path?",b+".overcurrent",YN,{yes:"bad"})}
       ${c.overcurrent==="yes"?fld("Zones affected",b+".ocZones","number"):""}
+      <div class="combo"><h4>Build the 2-wire tree</h4>
+        <p class="small muted" style="margin:0">${twFoundZones(c)} of ${num(c.zones)} zones found on the tree so far.</p>
+        <div class="grid2">${fld("Zones not found (valve / decoder)",b+".twLocateZones","number",`placeholder="${Math.max(0,num(c.zones)-twFoundZones(c))}" data-rr="1"`)}</div>
+        <div class="q"><span class="ql">Recommend locating them and building the tree?</span><div class="chips"><button type="button" class="chip" data-set="${b}.twLocate" data-v="yes" aria-pressed="${c.twLocate!=="no"}">Yes</button><button type="button" class="chip" data-set="${b}.twLocate" data-v="no" aria-pressed="${c.twLocate==="no"}">No</button></div></div>
+        ${c.twLocate!=="no"&&twLocateQty(c)?`<p class="small" style="margin:0">${c.overcurrent==="yes"?`${tlDot("r")} <b>Urgent</b>: overcurrent on the path.`:`${tlDot("y")} Recommended. Turns urgent if an overcurrent is found.`} ${twLocateQty(c)} zone${twLocateQty(c)===1?"":"s"} on the estimate.</p>`:""}</div>
       ${twEditor(c,b,ci)}
       ${twoWireTree(c)}</div>`}).join("")}
 function zonesTab(){const j=job();
@@ -3034,6 +3045,7 @@ function lockCard(j,e){const keys=estLineKeys(j);if(keys.length<2&&!((j.est.lock
       <div class="row"><button class="btn sm" data-lockgo="1" ${pick.length<2?"disabled":""}>Lock ${pick.length||""} item${pick.length===1?"":"s"}</button><button class="btn ghost sm" data-lockcancel="1">Cancel</button></div>
       <p class="small muted" style="margin:0">Picking an item that is already locked joins the two groups.</p></div>`:""}</div>`}
 function lineColor(j,l){if(l.sec==="Service"||l.sec==="Add-ons")return "";const ov=((j.est||{}).tl||{})[lineKey(l)];if(ov)return ov;
+  if(l.key==="tw_locate")return (j.controllers||[]).some(c=>(c.name||"Controller")===l.sec&&c.overcurrent==="yes")?"r":"y";
   if(l.key&&(RED_KEYS.has(l.key)||RED_FAMS.test(famOf(l.key))||l.key.startsWith("rhead_")))return "r";return "y"}
 function tlDot(c,title){return c?`<span class="tl tl-${c}" title="${esc(title||TL[c][0])}" aria-label="${esc(TL[c][0])}"></span>`:""}
 const worst=(a,b)=>{const o={r:3,y:2,g:1,"":0,n:0};return (o[a]||0)>=(o[b]||0)?a:b};
