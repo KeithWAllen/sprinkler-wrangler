@@ -3327,10 +3327,10 @@ function rainDone(c){return (c.rain==="no"&&(!rainIns(c)||!!c.rainKind))||(c.rai
 function rainBlock(c,b){const done=rainDone(c);const ci=b.split(".")[1];const ins=rainIns(c);
   return `<div class="zcheck ${done?"":"need"}"><div class="eyebrow">Required</div>
     ${seg("Rain / freeze sensor present?",b+".rain",YN)}
-    ${c.rain==="no"?`<div class="act ${ins?"on":""}"><div class="al">Install one (recommended)</div><div class="chips"><button type="button" class="chip" data-rainins="${ci}|1" aria-pressed="${ins}">On</button><button type="button" class="chip" data-rainins="${ci}|0" aria-pressed="${!ins}">Off</button></div></div>
+    ${c.rain==="no"?`<div class="act ${ins?"on":""}"><div class="al">Add a rain/freeze sensor<div class="ap">${ins?"On the estimate":"Not on the estimate"}</div></div><div class="chips"><button type="button" class="chip" data-rainins="${ci}|${ins?0:1}" aria-pressed="${ins}">${ins?"✓ Recommend":"Recommend"}</button></div></div>
       ${ins?seg("Sensor type *",b+".rainKind",[["wired","Wired"],["wireless","Wireless"]]):""}`:""}
     ${c.rain==="yes"?seg("Is it working?",b+".rainStatus",[["working","Working"],["notworking","Not working"],["bypassed","Bypassed / disconnected"]],{notworking:"bad",bypassed:"bad"}):""}
-    ${done?"":c.rain==="no"?`<p class="small" style="margin:0">Pick Wired or Wireless for the new sensor, or turn the install Off.</p>`:`<p class="small" style="margin:0">Check for a rain or freeze sensor. This must be answered before the controller is done.</p>`}</div>`}
+    ${done?"":c.rain==="no"?`<p class="small" style="margin:0">Pick Wired or Wireless for the new sensor, or turn off Recommend.</p>`:`<p class="small" style="margin:0">Check for a rain or freeze sensor. This must be answered before the controller is done.</p>`}</div>`}
 
 /* ---------------- Guided workflow ----------------
    Map valves become zones, every zone gets a "fully working?" check, and a Next-step strip leads the job. */

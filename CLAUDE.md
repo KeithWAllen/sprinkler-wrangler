@@ -27,6 +27,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 - **Invoice numbers**: tied to the job; the last 4 digits are a yearly count (2026 started at 0165) and reset to 0001 every January 1 (`next_invoice_seq` in Supabase).
 - A **sent invoice keeps the lines it was sent with** (`inv.snap`), so the printout always matches the balance due. If the job changes, Bradley sees a warning with an "Update invoice" button.
 - **Backflow replacement** records the old and the new assembly with the same fields (needed for the TCEQ-20700 test report). Tapping Yes again resets that section. No Clear buttons. No date-installed field.
+- **Rain/freeze sensor not present**: one **Recommend** toggle (on by default, no On/Off buttons); Wired / Wireless shows while it is on (Bradley, Nov 30 2026).
 - **Insulation**: questions appear only when "Insulated?" is No; bag and pipe insulation are both recommended, and the customer picks.
 - **Water meter source**: City water meter (default), Pump / well, Reclaimed water.
 - **Position labels**: PRV uses "Plumbing side" and "Irrigation side". Master valve uses "Upstream of backflow preventer" and "Downstream of backflow preventer" (Bradley, Nov 29 2026). Isolation valve keeps "Upstream of backflow" and "Downstream of backflow".
