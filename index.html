@@ -1260,7 +1260,7 @@ function jobView(){
   const j=job();const e=buildEstimate(j);
   const tl=troubleList(j);S._tp=new Set(tl.map(t=>t.path));const need=tl.filter(t=>!(getP(j,t.path+"_ph")||[]).length);
   const miss=missingCustomer(j);
-  const tabs=[["mainline","Mainline",j.mainline.length],["controllers","Controllers",j.controllers.length],["zones","Zones",j.zones.length],["map","Map",j.map.items.length+j.map.lines.length],...(SHOW_UPSELLS?[["upsells","Upgrades",(j.upsells||[]).length]]:[]),["estimate","Estimate"],["report","Report"],["completion","Status"],["invoice","Invoice"],["score","Score"]];
+  const tabs=[["mainline","Mainline",j.mainline.length],["controllers","Controllers",j.controllers.length],...(has2w(j)?[["twowire","2-Wire",j.controllers.filter(c=>c.wiring==="2wire").length]]:[]),["zones","Zones",j.zones.length],["map","Map",j.map.items.length+j.map.lines.length],...(SHOW_UPSELLS?[["upsells","Upgrades",(j.upsells||[]).length]]:[]),["estimate","Estimate"],["report","Report"],["completion","Status"],["invoice","Invoice"],["score","Score"]];
   if(j.intake===false)return intakeView(j);
   if(!j.info.propType)return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">Start of job</div><h1>New job</h1></div></div></header></div>
@@ -1273,8 +1273,8 @@ function jobView(){
     <div style="flex:1;min-width:0"><div class="sub">${j.info.propType==="commercial"?"Commercial":"Residential"} · Start of job</div><h1>Controller setup</h1></div>${acctChip()}</div></header></div>
   <div class="wrap"><main>${banner()}${custSummary(j)||`<div class="card need"><div class="eyebrow">Customer details missing</div>${customerFields()}</div>`}${ctlSetupForm("What controller is on site?",true)}
     ${canDeleteJob(j)?`<div class="card sunk"><div class="row"><div class="spacer small muted">Started this by mistake?</div>${delBtn("job:"+j.id,"Delete job")}</div></div>`:""}</main></div>`}
-  if(S.tab==="dispatch")S.tab="mainline";
-  const v={score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
+  if(S.tab==="dispatch")S.tab="mainline";if(S.tab==="twowire"&&!has2w(j))S.tab="controllers";
+  const v={score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,twowire:twoWireTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${jobTitle(j)?esc(jobTitle(j))+" · ":""}${j.info.propType==="commercial"?"Commercial":"Residential"} · ${esc(jobPhase(j).label)}${(j.revs||[]).length?" · "+(currentRev(j)?"Rev "+revNo(currentRev(j).n):"Changed since Rev "+revNo(j.revs[j.revs.length-1].n)):""}</div><h1>${esc(j.info.customer||("Job · "+(j.info.date?new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"new")))}</h1></div>${jobMenu(j)}${acctChip()}</div></header>
   <nav class="tabs"><div class="inner">${(()=>{const dn={};jobSteps(j).forEach(s=>dn[s.k]=s.done);const hold=bfHold(j);return tabs.map(([k,l,c])=>{const st=k in dn?(dn[k]?"done":"need"):"";if(hold&&HOLD_TABS.has(k))return `<button class="tab tab-locked" data-locked="${k}" aria-disabled="true" title="On hold: no backflow preventer">🔒 ${l}</button>`;return `<button class="tab ${st?"tab-"+st:""}" data-tab="${k}" aria-current="${S.tab===k}">${st==="done"?'<span class="tabok" aria-label="complete">✓</span>':st==="need"?'<span class="tabdot" aria-label="needs details"></span>':""}${l}${c?`<span class="ct">${c}</span>`:""}</button>`}).join("")})()}</div></nav></div>
@@ -1777,10 +1777,7 @@ function controllersTab(){const j=job();
     ${modRoomLeft(sp,c.modules)?`<div><button class="btn ghost sm" data-add="${b}.modules" data-tpl="module">+ Add module</button></div>`:""}</div>`})():""}
   ${faceplateBlock(c,b,ci)}
   ${rainBlock(c,b)}
-  ${c.wiring==="conventional"?ohmBlock(c,b,zn):`<div class="combo"><h4>2-wire path</h4>${seg("Overcurrent on the path?",b+".overcurrent",YN,{yes:"bad"})}
-    ${c.overcurrent==="yes"?fld("Zones affected",b+".ocZones","number"):""}
-    ${twEditor(c,b,ci)}
-    ${twoWireTree(c)}</div>`}
+  ${c.wiring==="conventional"?ohmBlock(c,b,zn):`<div class="combo"><h4>2-wire path</h4><p class="small muted" style="margin:0">The path, decoders and overcurrent checks are on the 2-Wire page.</p><div><button class="btn sm" data-tab="twowire">Open the 2-Wire page</button></div></div>`}
   <details class="combo" ${c.programs.length?"open":""}><summary>Programming · ${c.programs.length} program${c.programs.length===1?"":"s"}</summary>
   ${c.programs.map((p,pi)=>{const pb=`${b}.programs.${pi}`;const tot=Object.values(p.runtimes||{}).reduce((s,v)=>s+num(v),0);return `<div style="display:grid;gap:8px;padding-block:10px;border-bottom:1px dashed var(--line)">
     <div class="row"><h4 style="margin:0;font-family:var(--display);flex:1">Program ${esc(p.name)} <span class="small muted num">· ${tot} min total</span></h4>${delBtn("prog:"+ci+":"+pi,"✕")}</div>
@@ -2012,6 +2009,18 @@ function chk(path,label,pk,defOn){const v=getP(job(),path);const on=defOn?v!==fa
 
 /* ---- zones ---- */
 function zoneOhm(j,z){const c=j.controllers.find(x=>x.id===z.ctl)||(j.controllers.length===1?j.controllers[0]:null);if(!c||c.wiring==="2wire")return "";const st=zoneBand(c,+z.num);return st&&st!=="ok"?st:""}
+/* 2-Wire page (Bradley, Nov 30 2026): appears between Controllers and Zones when a controller is 2-wire.
+   Holds the path checks that used to sit on the controller card: overcurrent, legs and decoders, and the path tree. */
+function has2w(j){return (j.controllers||[]).some(c=>c.wiring==="2wire")}
+function twoWireTab(){const j=job();
+  return j.controllers.map((c,ci)=>{if(c.wiring!=="2wire")return "";const b=`controllers.${ci}`;const f=ctlFlags(c);
+    const flags=[];if(c.overcurrent==="yes")flags.push('<span class="pill bad">Overcurrent</span>');if(f.decoders.length)flags.push(`<span class="pill bad">${f.decoders.length} decoder${f.decoders.length>1?"s":""}</span>`);if(f.sols.length)flags.push(`<span class="pill bad">${f.sols.length} solenoid${f.sols.length>1?"s":""}</span>`);if(f.breaks.length)flags.push('<span class="pill bad">Path break</span>');
+    return `<div class="card" data-camctx="${b}.tw" data-camlbl="${esc(c.name)} 2-wire"><div class="cardhead"><h2>${esc(c.name)} · 2-wire path</h2>${flags.join("")}</div>${camStrip(b+".tw")}
+      <p class="small muted" style="margin:0">${esc([ctlBrand(c),realLine(c.line)?c.line:c.model].filter(Boolean).join(" "))}${c.variant?" · "+esc(c.variant):""} · ${num(c.zones)} zones</p>
+      ${seg("Overcurrent on the path?",b+".overcurrent",YN,{yes:"bad"})}
+      ${c.overcurrent==="yes"?fld("Zones affected",b+".ocZones","number"):""}
+      ${twEditor(c,b,ci)}
+      ${twoWireTree(c)}</div>`}).join("")}
 function zonesTab(){const j=job();
   if(!j.controllers.length)return `<div class="card empty"><h2>Add a controller first</h2><p class="muted">Each zone belongs to a controller.</p><button class="btn" data-tab="controllers">Go to controllers</button></div>`;
   const zs=j.zones.map((z,i)=>[z,i]).sort((a,b)=>ctlName(j,a[0].ctl).localeCompare(ctlName(j,b[0].ctl))||num(a[0].num)-num(b[0].num)||num(a[0].vno)-num(b[0].vno));
@@ -3628,7 +3637,7 @@ function photoStrip(path){const ids=getP(job(),path+"_ph")||[];
    the open mainline or zone, the controller on screen, or the tab itself. Photos are saved under <target>.cam_ph and appear on the report with that section. */
 const CAM_TABS={mainline:"Mainline",controllers:"Controllers",zones:"Zones",map:"Map",estimate:"Estimate",report:"Report",completion:"Status",invoice:"Invoice",upsells:"Upgrades",score:"Score"};
 /* Only on the audit pages: Mainline, Controllers, Zones (add the 2-wire page here when it is built). */
-const CAM_ON=["mainline","controllers","zones"];
+const CAM_ON=["mainline","controllers","twowire","zones"];
 function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" aria-label="Take a photo">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
   return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
@@ -3638,7 +3647,7 @@ function camTarget(){const els=[...document.querySelectorAll("main [data-camctx]
   return best?{path:best.dataset.camctx+".cam",lbl:best.dataset.camlbl}:{path:"cam."+S.tab,lbl:CAM_TABS[S.tab]||"this job"}}
 function camList(j){const L=[];const add=(b,label,sec)=>{if((getP(j,b+".cam_ph")||[]).length)L.push({path:b+".cam",label,sec})};
   (j.mainline||[]).forEach((m,i)=>add(`mainline.${i}`,m.name||"Mainline",m.name||"Mainline"));
-  (j.controllers||[]).forEach((c,i)=>add(`controllers.${i}`,c.name||"Controller",c.name||"Controller"));
+  (j.controllers||[]).forEach((c,i)=>{add(`controllers.${i}`,c.name||"Controller",c.name||"Controller");add(`controllers.${i}.tw`,(c.name||"Controller")+" 2-wire path",c.name||"Controller")});
   (j.zones||[]).forEach((z,i)=>add(`zones.${i}`,zoneSecName(j,z),zoneSecName(j,z)));return L}
 function camOther(j){return Object.keys(CAM_TABS).filter(t=>(getP(j,"cam."+t+"_ph")||[]).length).map(t=>({path:"cam."+t,label:CAM_TABS[t]+" photo"}))}
 function photoModal(t,n){
