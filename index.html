@@ -1762,7 +1762,8 @@ function mainlineTab(){const j=job();
 
 /* ---- controllers ---- */
 function controllersTab(){const j=job();
-  if(!j.controllers.length){if(!S.ctlDraft)S.ctlDraft=newDraft();return ctlSetupForm("Controller setup",true)}
+  /* Bradley: no separate setup form. The controller card itself has brand, product line, zones and everything else. */
+  if(!j.controllers.length){const c=newController(1);c.zones="";j.controllers.push(c);j.setupDone=true;scheduleSave(S.cur)}
   return j.controllers.map((c,ci)=>{const b=`controllers.${ci}`;const f=ctlFlags(c);const zn=Math.min(Math.max(num(c.zones),0),200);
   const flags=[];if(c.power==="no")flags.push('<span class="pill bad">No power</span>');if(f.ohm.length)flags.push(`<span class="pill bad">${f.ohm.length} wiring fault${f.ohm.length>1?"s":""}</span>`);if(c.overcurrent==="yes")flags.push('<span class="pill bad">Overcurrent</span>');if(f.decoders.length)flags.push(`<span class="pill warn">${f.decoders.length} decoder${f.decoders.length>1?"s":""} down</span>`);
   return `<div class="card" data-camctx="${b}" data-camlbl="${esc(c.name)}"><div class="cardhead"><h2>${esc(c.name)}</h2>${flags.join("")}</div>${camStrip(b)}
@@ -1773,6 +1774,9 @@ function controllersTab(){const j=job();
   ${(()=>{const sp=ctlSpec(ctlBrand(c),c.line,c.variant);
     if(sp&&sp.vars)return seg("Version",b+".variant",sp.vars.map(v=>[v[0],v[0]]))+ctlTypeNote(sp.t?sp:null,ctlBrand(c),c.line);
     if(sp)return ctlTypeNote(sp,ctlBrand(c),c.line);
+    /* type question only after the brand, and only when the product line doesn't decide it */
+    if(!ctlBrand(c))return "";
+    if(((PRODUCT_LINES.controller||{})[c.brandPick]||[]).length&&!c.line)return `<p class="small muted" style="margin:0">Pick the product line.</p>`;
     return seg("Controller type",b+".ctype",CTL_TYPES)})()}
   ${c.ctype==="fixed"?`<div class="grid3">${sel("Station count",b+".stations",stationOpts(ctlSpec(ctlBrand(c),c.line,c.variant)))}</div>`:""}
   ${c.ctype==="2wire"&&!hasModList("2wire",ctlSpec(ctlBrand(c),c.line,c.variant))?`<div class="grid2">${sel("2-wire interface module",b+".twModule",twOpts(ctlBrand(c)))}</div>`:""}
@@ -1790,7 +1794,7 @@ function controllersTab(){const j=job();
   <div style="padding-top:8px"><button class="btn ghost sm" data-addprog="${ci}">+ Add program</button></div></details>
   ${recsBlock(c,ci)}
   ${fld("Notes",b+".notes","textarea")}
-  <div>${delBtn("ctl:"+ci,"Remove controller")}</div></div>`}).join("")+(S.addingCtl&&S.ctlDraft?ctlSetupForm("Add another controller",false):`<div><button class="btn ghost" data-addctl="1">+ Add another controller</button></div>`);
+  <div>${delBtn("ctl:"+ci,"Remove controller")}</div></div>`}).join("")+`<div><button class="btn ghost" data-addctl="1">+ Add another controller</button></div>`;
 }
 /* ---- Controller recommendations: built from what the tech entered ----
    Each rec: k (stored in c.act), label, why, pk (price key, or null = advice only), qty, detail, def (starts added?) */
@@ -4446,7 +4450,7 @@ app.addEventListener("click",ev=>{
       if(mz){const z=j.zones[+mz[1]];const nm=mz[2]==="laterals"?"Line break":"Add head";o.pin=pinRepair(`${zTag(z)} · ${nm}`,`Zone ${z.num}: ${mz[2]==="laterals"?"lateral line break":"added head"}`)}
       if(mm){const m=j.mainline[+mm[1]];o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · Leak`,`${m.name||"Mainline"}: mainline repair`)}}setP(j,d.add,arr);scheduleSave(S.cur);rr();return}
   if(d.addmain){const n=newMainline(j.mainline.length+1);j.mainline.push(n);S.mlOpen=j.mainline.length-1;scheduleSave(S.cur);rr();toast(n.name+" added: pick its water source and answer its backflow preventer.");return}
-  if(d.addctl){S.ctlDraft=newDraft();S.addingCtl=true;if(S.tab!=="controllers"){S.tab="controllers";render()}else rr();return}
+  if(d.addctl){const c=newController(j.controllers.length+1);c.zones="";j.controllers.push(c);S.tab="controllers";scheduleSave(S.cur);render();setTimeout(()=>{const cs=document.querySelectorAll('main [data-camctx^="controllers."]');const el=cs[cs.length-1];if(el)el.scrollIntoView({block:"start"})},50);toast(c.name+" added");return}
   if(d.addprog!=null){const c=j.controllers[+d.addprog];const used=c.programs.map(p=>p.name);let n=PROGS.find(x=>!used.includes(x));if(!n){let k=1;while(used.includes(String(k))&&k<50)k++;n=String(k)}c.programs.push({id:uid("p"),name:n,starts:"",days:[],seasonal:100,runtimes:{}});scheduleSave(S.cur);rr();return}
   if(d.addzone){const z=newZone(j);if(S.zoneOpen){const cur=j.zones.find(x=>x.id===S.zoneOpen);if(cur){z.ctl=cur.ctl;const used=j.zones.filter(x=>x.ctl===cur.ctl).map(x=>+x.num);let n=1;while(used.includes(n))n++;z.num=String(n);z.soil=cur.soil}}j.zones.push(z);S.zoneOpen=z.id;scheduleSave(S.cur);rr();return}
   if(d.zone){S.zoneOpen=S.zoneOpen===d.zone?null:d.zone;rr();return}
