@@ -506,7 +506,8 @@ const PRICE_DEFAULTS=(()=>{
   add("ctl_program","Controller","Reprogram controller schedule","each",45,0);
   add("rain_add","Controller","Add wired rain/freeze sensor","each",125,1);
   add("rain_add_wl","Controller","Add wireless rain/freeze sensor","each",195,1);
-  add("rain_replace","Controller","Replace rain/freeze sensor","each",125,1);
+  add("rain_replace","Controller","Replace with wired rain/freeze sensor","each",125,1);
+  add("rain_replace_wl","Controller","Replace with wireless rain/freeze sensor","each",195,1);
   add("wire_trouble","Controller","Wire troubleshooting & repair","zone",75);
   add("wire_splice","Controller","Locate & splice zone wire","zone",95);
   add("wire_run","Controller","Run new zone wire","zone",175,1);
@@ -1909,7 +1910,7 @@ function ctlRecs(c){const R=[];const f=ctlFlags(c);const add=(k,label,why,pk,def
   if(c.power==="no"&&c.powerIssue==="transformer")add("transformer","Replace transformer","No power and the transformer failed.","transformer",true);
   if(c.power==="no"&&c.powerIssue==="outlet")add("outlet","Customer to have an electrician restore power to the outlet","The outlet has no power. Check the GFCI and breaker first.",null,true);
   if(c.rain==="no")add("rainAdd",`Add ${c.rainKind==="wireless"?"wireless ":c.rainKind==="wired"?"wired ":""}rain/freeze sensor`,"No rain/freeze sensor installed. Stops watering in rain and freezing weather.",c.rainKind==="wireless"?"rain_add_wl":"rain_add",true);
-  if(c.rain==="yes"&&(c.rainStatus==="notworking"||c.rainStatus==="bypassed"))add("rainFix","Replace rain/freeze sensor",`The sensor is ${c.rainStatus==="bypassed"?"bypassed":"not working"}.`,"rain_replace",true);
+  if(c.rain==="yes"&&(c.rainStatus==="notworking"||c.rainStatus==="bypassed"))add("rainFix",`Replace with ${c.rainKind==="wireless"?"wireless ":c.rainKind==="wired"?"wired ":""}rain/freeze sensor`,`The sensor is ${c.rainStatus==="bypassed"?"bypassed":"not working"}.`,c.rainKind==="wireless"?"rain_replace_wl":"rain_replace",true);
   if(c.wiring==="2wire"&&f.decoders.length)add("decoder",`Replace ${f.decoders.length} decoder${f.decoders.length>1?"s":""}`,"Shorted, or not communicating while decoders further down the line are: "+f.decoders.join(", "),"decoder",true,f.decoders.length,f.decoders.join(", "));
   if(c.wiring==="2wire"&&f.sols.length)add("sol2w",`Replace ${f.sols.length} solenoid${f.sols.length>1?"s":""}`,"Shorted solenoid on: "+f.sols.join(", "),"valve_sol",true,f.sols.length,f.sols.join(", "));
   if(f.failedMods)add("module",`Replace ${f.failedMods} failed module${f.failedMods>1?"s":""}`,"Module marked failed.","module",true,f.failedMods);
@@ -2955,7 +2956,7 @@ function healthScore(j,afterFix){const P=[];const part=(k,area,lost,why)=>P.push
   const leak=(j.mainline||[]).some(hasLeak);part("water","Water loss",leak&&!afterFix?HS_W.water:0,leak?["Water flowing at the meter with the system off (leak)"]:[]);
   let pr=0;const pw=[];const e=buildEstimate(j);const onEst=k=>e.lines.some(l=>l.key===k);
   (j.mainline||[]).forEach(m=>{if((m.bf||{}).present==="no"&&!(afterFix&&onEst("bf_install"))){pr+=8;pw.push("No backflow preventer")}if(bfTestDue(m)&&!(afterFix&&onEst("bf_test"))){pr+=3;pw.push("Backflow test overdue or unknown")}});
-  (j.controllers||[]).forEach(c=>{if(c.rain==="no"&&!(afterFix&&onEst("rain_add"))){pr+=4;pw.push("No rain/freeze sensor")}else if(c.rain==="yes"&&(c.rainStatus==="notworking"||c.rainStatus==="bypassed")&&!(afterFix&&onEst("rain_replace"))){pr+=4;pw.push("Rain/freeze sensor not working")}});
+  (j.controllers||[]).forEach(c=>{if(c.rain==="no"&&!(afterFix&&onEst("rain_add"))){pr+=4;pw.push("No rain/freeze sensor")}else if(c.rain==="yes"&&(c.rainStatus==="notworking"||c.rainStatus==="bypassed")&&!(afterFix&&(onEst("rain_replace")||onEst("rain_replace_wl")))){pr+=4;pw.push("Rain/freeze sensor not working")}});
   part("protect","Protection",pr,pw);
   let eq=0;const ew=[];equipmentRows(j).forEach(r=>{const t=gradeFor(r.cat,r.brand,r.line);if(!t)return;if(t[0]==="eco"){eq+=4;ew.push(`${r.part}: economy grade`)}else if(t[0]==="std"){eq+=1.5}});
   if(eq&&!ew.length)ew.push("Mostly standard-grade parts");part("equip","Equipment quality",eq,ew);
@@ -3325,14 +3326,18 @@ function syncZones(j,ci){const c=j.controllers[ci];if(!c)return;const n=Math.max
   else if(added)toast(`Added ${added} zone${added===1?"":"s"}`);
   else if(extra.length)toast(`Removed ${extra.length} empty zone${extra.length===1?"":"s"}`)}
 function rainIns(c){return (c.act||{}).rainAdd!==false}
-function rainDone(c){return (c.rain==="no"&&(!rainIns(c)||!!c.rainKind))||(c.rain==="yes"&&!!c.rainStatus)}
+function rainBad(c){return c.rain==="yes"&&(c.rainStatus==="notworking"||c.rainStatus==="bypassed")}
+function rainFixOn(c){return (c.act||{}).rainFix!==false}
+function rainDone(c){return (c.rain==="no"&&(!rainIns(c)||!!c.rainKind))||(c.rain==="yes"&&!!c.rainStatus&&(!rainBad(c)||!rainFixOn(c)||!!c.rainKind))}
 function rainBlock(c,b){const done=rainDone(c);const ci=b.split(".")[1];const ins=rainIns(c);
   return `<div class="zcheck ${done?"":"need"}"><div class="eyebrow">Required</div>
     ${seg("Rain / freeze sensor present?",b+".rain",YN)}
     ${c.rain==="no"?`<div class="act ${ins?"on":""}"><div class="al">Add a rain/freeze sensor<div class="ap">${ins?"On the estimate":"Not on the estimate"}</div></div><div class="chips"><button type="button" class="chip" data-rainins="${ci}|${ins?0:1}" aria-pressed="${ins}">${ins?"✓ Recommend":"Recommend"}</button></div></div>
       ${ins?seg("Sensor type *",b+".rainKind",[["wired","Wired"],["wireless","Wireless"]]):""}`:""}
     ${c.rain==="yes"?seg("Is it working?",b+".rainStatus",[["working","Working"],["notworking","Not working"],["bypassed","Bypassed / disconnected"]],{notworking:"bad",bypassed:"bad"}):""}
-    ${done?"":c.rain==="no"?`<p class="small" style="margin:0">Pick Wired or Wireless for the new sensor, or turn off Recommend.</p>`:`<p class="small" style="margin:0">Check for a rain or freeze sensor. This must be answered before the controller is done.</p>`}</div>`}
+    ${rainBad(c)?(()=>{const on=rainFixOn(c);return `<div class="act ${on?"on":""}"><div class="al">Replace the sensor<div class="ap">${on?"On the estimate":"Not on the estimate"}</div></div><div class="chips"><button type="button" class="chip" data-rec="${ci}|rainFix" aria-pressed="${on}">${on?"✓ Recommend":"Recommend"}</button></div></div>
+      ${on?seg("Replace with *",b+".rainKind",[["wired","Wired"],["wireless","Wireless"]]):""}`})():""}
+    ${done?"":c.rain==="no"||rainBad(c)?`<p class="small" style="margin:0">Pick Wired or Wireless for the new sensor, or turn off Recommend.</p>`:`<p class="small" style="margin:0">Check for a rain or freeze sensor. This must be answered before the controller is done.</p>`}</div>`}
 
 /* ---------------- Guided workflow ----------------
    Map valves become zones, every zone gets a "fully working?" check, and a Next-step strip leads the job. */
