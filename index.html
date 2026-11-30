@@ -2441,7 +2441,8 @@ function shareItems(j){const c=Object.assign({},j);syncCompletion(c);const bf=bf
   return its}
 const MAP_ITEM="addon|map_pkg";
 function mapOffer(j){return !!((j.map.items||[]).length||(j.map.lines||[]).length)&&!mapIncluded(j)}
-function estFp(j){const cur=currentRev(j);return hashStr(JSON.stringify([shareItems(j).map(i=>[i.k,i.c,i.total,i.held,i.g||0]),diagAmt(j),jobTax(j),cur?cur.n:null]))}
+/* The link carries a copy of the report, so any change to what the report shows (jobPrint) makes a fresh link too. */
+function estFp(j){const cur=currentRev(j);return hashStr(JSON.stringify([shareItems(j).map(i=>[i.k,i.c,i.total,i.held,i.g||0]),diagAmt(j),jobTax(j),cur?cur.n:null,jobPrint(j)]))}
 /* The estimate link carries the audit report on top (Keith: one output, report first, estimate below).
    Audited jobs need a current report revision before the estimate can be sent. */
 /* The report's own price table is left out when the estimate follows it (no duplicate prices). */
