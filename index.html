@@ -2077,7 +2077,7 @@ function diagRow(j){const on=j.est.trip!==false;const a=price("trip",j);
     <div class="chips"><button class="chip" data-diag="on" aria-pressed="${on}">Charge</button><button class="chip" data-diag="off" aria-pressed="${!on}">Waive (free estimate)</button></div>
     </div>`}
 function estimateTab(){const j=job();const e=buildEstimate(j);
-  return `${estDocCard(j)}<div class="card"><div class="cardhead"><h2>Estimate</h2><span class="pill neutral">${e.lines.length} lines</span></div>${estTableTL(j,e,true)}</div>
+  return `${estDocCard(j)}<div class="card"><div class="cardhead"><h2>Estimate</h2><span class="pill neutral">${e.lines.length} lines</span></div>${estTableTL(j,e,true)}</div>${lockCard(j,e)}
   <div class="card"><h2>Adjustments</h2><div class="acts">${diagRow(j)}${stepRow("Additional labor hours","est.laborHours","labor_hour","hour")}</div>
   ${(()=>{const rows=[];j.controllers.forEach((c,ci)=>(c.custom||[]).forEach((x,xi)=>rows.push([c,ci,x,xi])));if(!rows.length)return "";const need=rows.filter(r=>!num(r[2].price)).length;
     return `<div class="combo ${need?"need":""}"><h4>Technician recommendations</h4><p class="small muted" style="margin:0">Added on the Controller tab. ${need?`<b>${need} still need${need===1?"s":""} a price.</b>`:"All priced."}</p>${rows.map(([c,ci,x,xi])=>`<div class="grid3" style="align-items:end"><div class="f"><span>${esc(c.name)}</span><div>${esc(x.desc)}</div></div>${fld("Qty",`controllers.${ci}.custom.${xi}.qty`,"number")}${fld("Price each",`controllers.${ci}.custom.${xi}.price`,"number",'inputmode="decimal" step="0.01"')}</div>`).join("")}</div>`})()}
@@ -2366,11 +2366,12 @@ function newToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return 
 function shareItems(j){const c=Object.assign({},j);syncCompletion(c);const bf=bfMissing(j);
   const its=((c.completion||{}).items||[]).map(i=>({k:i.k,label:i.label,sec:i.sec,c:i.c,total:r2(num(i.total)),held:!!(bf&&bfMajorKey(keyOf(i.k))),bf:keyOf(i.k)==="bf_install"}));
   /* Property map package: the customer can add it on the estimate page when a map was made and it isn't already sold or included. */
+  {const L=estLocks(j,its.map(i=>i.k));its.forEach(i=>{const n=lockNo(L,i.k);if(n)i.g=n})}
   if(mapOffer(j))its.push({k:MAP_ITEM,label:PRICE_DEFAULTS.map_pkg.l,sec:"Add-ons",c:"y",total:r2(price("map_pkg",j)),held:false,bf:false});
   return its}
 const MAP_ITEM="addon|map_pkg";
 function mapOffer(j){return !!((j.map.items||[]).length||(j.map.lines||[]).length)&&!mapIncluded(j)}
-function estFp(j){const cur=currentRev(j);return hashStr(JSON.stringify([shareItems(j).map(i=>[i.k,i.c,i.total,i.held]),diagAmt(j),jobTax(j),cur?cur.n:null]))}
+function estFp(j){const cur=currentRev(j);return hashStr(JSON.stringify([shareItems(j).map(i=>[i.k,i.c,i.total,i.held,i.g||0]),diagAmt(j),jobTax(j),cur?cur.n:null]))}
 /* The estimate link carries the audit report on top (Keith: one output, report first, estimate below).
    Audited jobs need a current report revision before the estimate can be sent. */
 /* The report's own price table is left out when the estimate follows it (no duplicate prices). */
@@ -2467,6 +2468,7 @@ function shareEstimate(d,contact){const m=d.meta||{};const its=d.items||[];const
     const blurb=k==="r"?"Should be taken care of soon to prevent damage, water loss or a code problem.":"Improvements we suggest. Optional, and can be scheduled later.";
     return `<div class="cvgrp cvg-${k}"><div class="cvgh"><div style="flex:1;min-width:0"><div class="cvgt">${k==="r"?"⚠ ":""}${title}</div><div class="cvgb">${blurb}</div></div><div class="cvgs"><div class="num">${money(tot)}</div><button class="cvallbtn" data-shall="${k}">Accept all</button></div></div>${rows.map(([i,ix])=>`<div class="cvrow ${p[ix]||""}"><div class="cvl"><b>${esc(i.label)}</b><div class="small muted">${esc(i.sec)}</div></div><div class="cvp num">${money(num(i.total))}</div>
       ${i.held?`<div class="cvheld">⛔ Requires the backflow preventer to be installed first (state rule).</div>`:""}
+      ${i.g?`<div class="small" style="grid-column:1/-1">🔗 Goes with ${its.filter(x=>x.g===i.g&&x!==i).map(x=>esc(x.label)).join(", ")}. Accepted or declined together.</div>`:""}
       <div class="cvbtns"><button type="button" class="cvb acc" data-shpick="${ix}|accept" aria-pressed="${p[ix]==="accept"}">✓ Accept</button><button type="button" class="cvb dec" data-shpick="${ix}|decline" aria-pressed="${p[ix]==="decline"}">✕ Decline</button></div>${k==="r"&&p[ix]==="decline"?`<div class="cvwarn">⚠ Declining this leaves a problem that can cause damage, water waste or a code issue.</div>`:""}</div>`).join("")}</div>`};
   const left=its.filter((i,ix)=>!p[ix]).length;
   return `${rpt}<div class="card">${head}<p class="small" style="margin:8px 0 0">${m.report?"Read the report above, then tap":"Tap"} <b>Accept</b> or <b>Decline</b> for each item, then sign at the bottom. Red items are urgent; yellow items are recommended.${d.expires_at?` Prices are good until ${esc(fmtD(String(d.expires_at).slice(0,10)))}.`:""}</p></div>
@@ -2489,8 +2491,8 @@ function shareInvoice(d){const inv=d.invoice||{};const html=inv.html||d.html||""
 async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
   if(d.shprint){printDoc(x.kind==="invoice"?((x.invoice||{}).html||x.html||""):(((x.meta||{}).report?reportNoEst(x.meta.report)+'<div style="page-break-before:always"></div>':"")+(x.html||"")));return}
   if(d.cvclear){const cv=document.getElementById("cv-sig");if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);S.cvSig=null;return}
-  if(d.shpick){const [ix,v]=d.shpick.split("|");sh.picks[ix]=sh.picks[ix]===v?"":v;rr();return}
-  if(d.shall){(x.items||[]).forEach((i,ix)=>{if(i.c===d.shall)sh.picks[ix]="accept"});rr();return}
+  if(d.shpick){const [ix,v]=d.shpick.split("|");const nv=sh.picks[ix]===v?"":v;const its=x.items||[];const g=(its[+ix]||{}).g;its.forEach((i,k)=>{if(k===+ix||(g&&i.g===g))sh.picks[k]=nv});rr();return}
+  if(d.shall){const its=x.items||[];const gs=new Set();its.forEach((i,ix)=>{if(i.c===d.shall){sh.picks[ix]="accept";if(i.g)gs.add(i.g)}});its.forEach((i,ix)=>{if(i.g&&gs.has(i.g))sh.picks[ix]="accept"});rr();return}
   if(d.shpay){if(sh.busy)return;sh.busy=true;rr();let msg="";
     try{const r=await sb.functions.invoke("create-checkout",{body:{token:SHARE.token}});if(r.data&&r.data.url){location.href=r.data.url;return}msg=(r.data&&r.data.error)||"";if(!msg&&r.error){try{const x=await r.error.context.json();msg=x.error||x.msg||x.message||""}catch(_){}console.warn("create-checkout:",r.error)}}catch(e){}
     sh.busy=false;rr();toast(msg||"Couldn't open checkout. Please try again, or contact us to pay.");return}
@@ -3005,6 +3007,20 @@ const TL={r:["Urgent","Broken, leaking or not working. Causes damage or wastes w
 const RED_KEYS=new Set(["bf_permit","mv_relocate","bf_test","bf_install","wire_splice","wire_run","zone_splitter","wire_nut","main_repair","lat_repair","lat_ft","lat_tree","wire_trouble","transformer","decoder","module","valve_sol","valve_rebuild","valve_1","valve_15","valve_2","drip_repair","bf_repair","bf_replace","ctl_replace"]);
 const RED_FAMS=/^(main_rep_|zv_replace|zv_rebuild|zv_scrub|mv_relocate|bf_repair_|bf_replace_)/;
 function lineKey(l){return l.sec+"|"+(l.key||l.label)}
+/* Locked items (Bradley, Nov 30 2026): repairs that depend on each other are accepted or declined together.
+   j.est.locks holds groups of line keys; only groups with 2+ items still on the estimate count. */
+function estLocks(j,keys){const live=new Set(keys);return ((j.est||{}).locks||[]).map(g=>g.filter(k=>live.has(k))).filter(g=>g.length>1)}
+function estLineKeys(j){const ks=[];buildEstimate(j).lines.forEach(l=>{if(l.key==="trip"||!(l.total>0))return;const k=lineKey(l);if(!ks.includes(k))ks.push(k)});return ks}
+function lockNo(locks,k){return locks.findIndex(g=>g.includes(k))+1}
+const lockTag=n=>n?` <span class="pill neutral" title="Locked: accepted or declined together">🔗 ${n}</span>`:"";
+function lockCard(j,e){const keys=estLineKeys(j);if(keys.length<2&&!((j.est.locks||[]).length))return "";const locks=estLocks(j,keys);
+  const lab={};e.lines.forEach(l=>{lab[lineKey(l)]=l.label});const pick=S.lockPick;
+  return `<div class="card"><div class="cardhead"><h2>Locked items</h2>${pick?"":`<button class="btn sm" data-lockstart="1" ${keys.length<2?"disabled":""}>+ Lock items together</button>`}</div>
+    <p class="small muted" style="margin:0">Repairs that depend on each other. The customer accepts or declines a locked group together, so it can't be partly approved.</p>
+    ${locks.map((g,gi)=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><span class="spacer small"><b>🔗 ${gi+1}</b> ${g.map(k=>esc(lab[k]||k.split("|").pop())).join(" + ")}</span><button class="btn ghost sm" data-unlock="${gi}">Unlock</button></div>`).join("")}
+    ${pick?`<div class="combo"><h4>Pick the items to lock together</h4><div class="chips">${keys.map(k=>`<button type="button" class="chip" data-lockpick="${esc(k)}" aria-pressed="${pick.includes(k)}">${lockNo(locks,k)?"🔗"+lockNo(locks,k)+" ":""}${esc(lab[k]||k)}</button>`).join("")}</div>
+      <div class="row"><button class="btn sm" data-lockgo="1" ${pick.length<2?"disabled":""}>Lock ${pick.length||""} item${pick.length===1?"":"s"}</button><button class="btn ghost sm" data-lockcancel="1">Cancel</button></div>
+      <p class="small muted" style="margin:0">Picking an item that is already locked joins the two groups.</p></div>`:""}</div>`}
 function lineColor(j,l){if(l.sec==="Service"||l.sec==="Add-ons")return "";const ov=((j.est||{}).tl||{})[lineKey(l)];if(ov)return ov;
   if(l.key&&(RED_KEYS.has(l.key)||RED_FAMS.test(famOf(l.key))||l.key.startsWith("rhead_")))return "r";return "y"}
 function tlDot(c,title){return c?`<span class="tl tl-${c}" title="${esc(title||TL[c][0])}" aria-label="${esc(TL[c][0])}"></span>`:""}
@@ -3056,9 +3072,10 @@ function scorecard(j){const C=sectionColors(j);const n={r:0,y:0,g:0,n:0};Object.
   ${n.n?`<p class="small muted" style="margin:4px 0 0">${n.n} area${n.n===1?"":"s"} not checked on this visit.</p>`:""}`}
 /* estimate table split into Urgent / Recommended (audit) */
 function estTableTL(j,e,editable){
+  const LK=estLocks(j,e.lines.map(lineKey));
   const groups={r:[],y:[],s:[]};e.lines.forEach(l=>{const c=lineColor(j,l);(c?groups[c]:groups.s).push(l)});
   const sub=ls=>ls.reduce((a,l)=>a+l.total,0);
-  const row=l=>{const c=lineColor(j,l);const held=bfMissing(j)&&bfMajorKey(l.key);return `<tr${held?' class="bfheld"':""}><td>${held?'<span class="bftag">Needs backflow first</span> ':""}${editable&&c?`<button class="tlbtn" data-tl="${esc(lineKey(l))}" aria-label="Change color">${tlDot(c)}</button>`:tlDot(c)} ${esc(l.label)}<div class="small muted">${esc(l.sec)}</div></td><td class="r">${l.qty}${showU(l.unit)?" "+esc(l.unit):""}</td><td class="r">${money(l.price)}</td><td class="r">${money(l.total)}</td></tr>`};
+  const row=l=>{const c=lineColor(j,l);const held=bfMissing(j)&&bfMajorKey(l.key);return `<tr${held?' class="bfheld"':""}><td>${held?'<span class="bftag">Needs backflow first</span> ':""}${editable&&c?`<button class="tlbtn" data-tl="${esc(lineKey(l))}" aria-label="Change color">${tlDot(c)}</button>`:tlDot(c)} ${esc(l.label)}${lockTag(lockNo(LK,lineKey(l)))}<div class="small muted">${esc(l.sec)}</div></td><td class="r">${l.qty}${showU(l.unit)?" "+esc(l.unit):""}</td><td class="r">${money(l.price)}</td><td class="r">${money(l.total)}</td></tr>`};
   const block=(k,title,ls)=>ls.length?`<tr class="sec tlsec-${k}"><td colspan="3">${k!=="s"?tlDot(k)+" ":""}${title}</td><td class="r">${money(sub(ls))}</td></tr>${ls.map(row).join("")}`:"";
   if(!e.lines.length)return `<p class="muted">No work items yet. Mark repairs in the Mainline, Controllers and Zones tabs.</p>`;
   return `<div class="tbl"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>
@@ -3186,6 +3203,7 @@ function custViewHtml(j){const c=j.completion;if(!c)return "";const b=bizInfo();
     const blurb=k==="r"?"Should be taken care of soon to prevent damage, water loss or a code problem.":"Improvements we suggest. Optional, and can be scheduled later.";
     return `<div class="cvgrp cvg-${k}"><div class="cvgh"><div style="flex:1;min-width:0"><div class="cvgt">${k==="r"?"⚠ ":""}${title}</div><div class="cvgb">${blurb}</div></div><div class="cvgs"><div class="num">${money(tot)}</div><button class="cvallbtn" data-cvall="${k}|accept">Accept all</button></div></div>${its.map(([i,ix])=>`<div class="cvrow ${i.cust}"><div class="cvl"><b>${esc(i.label)}</b><div class="small muted">${esc(i.sec)}</div></div><div class="cvp num">${money(num(i.total))}</div>
       ${bfMissing(j)&&bfMajorKey(keyOf(i.k))?`<div class="cvheld">⛔ Requires the backflow preventer to be installed first (state rule).</div>`:""}
+      ${(()=>{const g=estLocks(j,c.items.map(x=>x.k)).find(g=>g.includes(i.k));return g?`<div class="small" style="grid-column:1/-1">🔗 Goes with ${g.filter(k=>k!==i.k).map(k=>esc((c.items.find(x=>x.k===k)||{}).label||"")).join(", ")}. Accepted or declined together.</div>`:""})()}
       <div class="cvbtns"><button type="button" class="cvb acc" data-cvpick="${ix}|accept" aria-pressed="${i.cust==="accept"}">✓ Accept</button><button type="button" class="cvb dec" data-cvpick="${ix}|decline" aria-pressed="${i.cust==="decline"}">✕ Decline</button></div>${k==="r"&&i.cust==="decline"?`<div class="cvwarn">⚠ Declining this leaves a problem that can cause damage, water waste or a code issue.</div>`:""}</div>`).join("")}</div>`};
   const left=c.items.filter(i=>!i.cust).length;
   return `<div class="cvwrap" role="dialog" aria-modal="true" aria-label="Customer view"><div class="cvinner">
@@ -4378,8 +4396,16 @@ app.addEventListener("click",ev=>{
   if(d.diag){j.est.trip=d.diag==="on";if(d.diag==="off"){j.est.waivedAt=Date.now();j.est.waivedBy=(S.me||{}).name||""}scheduleSave(S.cur);rr();return}
   if(d.cvopen){syncCompletion(j);S.custView=true;S.cvScroll=0;S.cvAgree=false;S.cvDone=false;S.cvSig=null;S.cvName=j.info.customer||"";render();return}
   if(d.cvexit){S.custView=false;S.cvDone=false;render();return}
-  if(d.cvpick){const [ix,v]=d.cvpick.split("|");const it=j.completion.items[+ix];it.cust=it.cust===v?"":v;scheduleSave(S.cur);render.keep=true;render();return}
-  if(d.cvall){const [k,v]=d.cvall.split("|");j.completion.items.forEach(i=>{if(i.c===k)i.cust=v});scheduleSave(S.cur);render.keep=true;render();return}
+  if(d.lockstart){S.lockPick=[];rr();return}
+  if(d.lockcancel){S.lockPick=null;rr();return}
+  if(d.lockpick&&S.lockPick){const k=d.lockpick;S.lockPick=S.lockPick.includes(k)?S.lockPick.filter(x=>x!==k):S.lockPick.concat(k);rr();return}
+  if(d.lockgo&&S.lockPick){const sel=S.lockPick;if(sel.length<2)return;const all=j.est.locks||[];const join=all.filter(g=>g.some(k=>sel.includes(k)));
+    const grp=[...new Set(join.flat().concat(sel))];j.est.locks=all.filter(g=>!join.includes(g)).concat([grp]);S.lockPick=null;scheduleSave(S.cur);rr();toast(`${grp.length} items locked together`);return}
+  if(d.unlock!=null){const live=estLocks(j,estLineKeys(j))[+d.unlock];if(live)j.est.locks=(j.est.locks||[]).filter(g=>!g.some(k=>live.includes(k)));scheduleSave(S.cur);rr();toast("Unlocked");return}
+  if(d.cvpick){const [ix,v]=d.cvpick.split("|");const it=j.completion.items[+ix];it.cust=it.cust===v?"":v;
+    {const g=estLocks(j,j.completion.items.map(i=>i.k)).find(g=>g.includes(it.k));if(g){j.completion.items.forEach(x=>{if(g.includes(x.k))x.cust=it.cust});if(it.cust)toast(`Locked group: ${g.length} items ${it.cust==="accept"?"accepted":"declined"} together`)}}scheduleSave(S.cur);render.keep=true;render();return}
+  if(d.cvall){const [k,v]=d.cvall.split("|");j.completion.items.forEach(i=>{if(i.c===k)i.cust=v});
+    estLocks(j,j.completion.items.map(i=>i.k)).forEach(g=>{if(j.completion.items.some(i=>i.c===k&&g.includes(i.k)))j.completion.items.forEach(i=>{if(g.includes(i.k))i.cust=v})});scheduleSave(S.cur);render.keep=true;render();return}
   if(d.cvclear){const cv=document.getElementById("cv-sig");if(cv)cv.getContext("2d").clearRect(0,0,cv.width,cv.height);S.cvSig=null;return}
   if(d.cvconfirm){const c=j.completion;const left=c.items.filter(i=>!i.cust).length;if(left){toast(`Please decide ${left} more item${left===1?"":"s"}`);return}
     if(bfMissing(j)){const bfi=c.items.find(i=>keyOf(i.k)==="bf_install");const maj=c.items.filter(i=>i.cust==="accept"&&bfMajorKey(keyOf(i.k)));if(maj.length&&bfi&&bfi.cust!=="accept"){toast("Items marked ⛔ need the backflow preventer. Accept the backflow install, or decline those items.");return}}
