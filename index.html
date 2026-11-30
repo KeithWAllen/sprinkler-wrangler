@@ -1271,10 +1271,10 @@ function jobView(){
     <div class="grid2"><button class="btn" style="min-height:88px;font-size:1.15rem" data-set="info.propType" data-v="residential">Residential<div class="small" style="font-weight:400;opacity:.85">Homes, HOA single lots</div></button>
     <button class="btn" style="min-height:88px;font-size:1.15rem" data-set="info.propType" data-v="commercial">Commercial<div class="small" style="font-weight:400;opacity:.85">Businesses, HOA common areas, multi-family</div></button></div></div>
     ${canDeleteJob(j)?`<div class="card sunk"><div class="row"><div class="spacer small muted">Started this by mistake?</div>${delBtn("job:"+j.id,"Delete job")}</div></div>`:""}</main></div>`;
-  if(!j.setupDone&&!j.controllers.length){if(!S.ctlDraft)S.ctlDraft=newDraft();return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
+  /* Bradley: no controller setup screen when a job is created; the tech fills it in on the Controllers tab on site. */
+  if(false){if(!S.ctlDraft)S.ctlDraft=newDraft();return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${j.info.propType==="commercial"?"Commercial":"Residential"} · Start of job</div><h1>Controller setup</h1></div>${acctChip()}</div></header></div>
-  <div class="wrap"><main>${banner()}${custSummary(j)||`<div class="card need"><div class="eyebrow">Customer details missing</div>${customerFields()}</div>`}<div class="card"><div class="row"><div class="spacer small"><b>Not on site yet?</b> <span class="muted">Booking the job ahead of time: skip this. The controller setup waits on the Controllers tab until the tech is there.</span></div><button class="btn ghost" data-skipsetup="1">Skip for now</button></div></div>
-    ${ctlSetupForm("What controller is on site?",true)}
+  <div class="wrap"><main>${banner()}${custSummary(j)||`<div class="card need"><div class="eyebrow">Customer details missing</div>${customerFields()}</div>`}${ctlSetupForm("What controller is on site?",true)}
     ${canDeleteJob(j)?`<div class="card sunk"><div class="row"><div class="spacer small muted">Started this by mistake?</div>${delBtn("job:"+j.id,"Delete job")}</div></div>`:""}</main></div>`}
   if(S.tab==="dispatch")S.tab="mainline";if(S.tab==="twowire"&&!has2w(j))S.tab="controllers";
   const v={score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,twowire:twoWireTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
