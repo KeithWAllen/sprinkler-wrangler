@@ -1713,8 +1713,11 @@ function controllersTab(){const j=job();
   <div class="grid3">${fld("Number of zones",b+".zones","number",'data-rr="1" min="1" max="200"')}</div>
   ${seg("Power to controller?",b+".power",YN,{no:"bad"})}
   ${c.power==="no"?seg("Cause",b+".powerIssue",[["outlet","Outlet"],["transformer","Transformer"],["controller","Controller itself"]]):""}
-  ${seg("Controller type",b+".ctype",CTL_TYPES)}
-  ${c.ctype==="fixed"?`<div class="grid3">${sel("Station count",b+".stations",[["","Choose…"]].concat(FIXED_STATIONS.map(n=>[String(n),n+" stations"])).concat([["unsure","Not sure"]]))}</div>`:""}
+  ${(()=>{const sp=ctlSpec(ctlBrand(c),c.line,c.variant);
+    if(sp&&sp.vars)return seg("Version",b+".variant",sp.vars.map(v=>[v[0],v[0]]))+ctlTypeNote(sp.t?sp:null,ctlBrand(c),c.line);
+    if(sp)return ctlTypeNote(sp,ctlBrand(c),c.line);
+    return seg("Controller type",b+".ctype",CTL_TYPES)})()}
+  ${c.ctype==="fixed"?`<div class="grid3">${sel("Station count",b+".stations",stationOpts(ctlSpec(ctlBrand(c),c.line,c.variant)))}</div>`:""}
   ${c.ctype==="2wire"?`<div class="grid2">${sel("2-wire interface module",b+".twModule",twOpts(ctlBrand(c)))}</div>`:""}
   ${c.modular==="yes"?`<div class="combo"><h4>Modules</h4>${(c.modules||[]).map((mo,mi)=>`<div class="row"><span class="mono small">#${mi+1}</span>${(CTL_MODULES[ctlBrand(c)]||[]).length?`<div style="flex:1;min-width:140px">${sel("Module",`${b}.modules.${mi}.model`,modOpts(ctlBrand(c),mo.model))}</div>`:""}<div style="flex:1;min-width:90px">${fld("Stations",`${b}.modules.${mi}.size`,"text",'placeholder="4"')}</div><div style="flex:1;min-width:120px">${sel("Status",`${b}.modules.${mi}.status`,["OK","Failed","Missing","Unknown"])}</div>${delBtn("mod:"+ci+":"+mi,"✕")}</div>`).join("")}
     <div><button class="btn ghost sm" data-add="${b}.modules" data-tpl="module">+ Add module</button></div></div>`:""}
@@ -3296,6 +3299,31 @@ const CTL_TYPES=[["fixed","Fixed"],["modular","Modular"],["2wire","2-wire"]];
 const FIXED_STATIONS=[4,6,8,9,12,14,16,24];
 const CTL_MODULES={"Hunter":[["PCM-300",3],["PCM-900",9],["PCM-1600",16],["ICM-400",4],["ICM-600",6],["ICM-800",8],["ICM-2200",22],["A2M-600",6]],"Rain Bird":[["ESPSM3",3],["ESPSM6",6],["ESPLXMSM8",8],["ESPLXMSM12",12]],"Toro":[["TSM-4",4],["TSM-8",8]],"Weathermatic":[["SLM4",4],["SLM12",12]]};
 const TW_MODULES={"Hunter":["PC-DM (Pro-C / HPC)","EZ-DM (ICC2 / HCC)","DUAL48M (I-Core)","A2C-D75 (ACC2)"],"Rain Bird":["Built in (ESP-2WIRE)","ESPLXD-SM75 (ESP-LXD)","LXIVM-2W (ESP-LXIVM)"],"Toro":["Built in (TDC)"],"Weathermatic":["SLM96TW (SL9600TW)"]};
+/* Bradley: the controller's product line decides its type, so the tech doesn't pick Fixed / Modular / 2-wire.
+   t = fixed | modular | 2wire; st = station sizes a fixed model comes in. Lines sold in more than one form list
+   versions (vars: [label, type, sizes]) and the tech picks the version. Lines not listed here (Other / Not sure)
+   still show the Controller type choice. Edit this table to correct or add models. */
+const CTL_SPECS={
+  "Rain Bird|ESP-Me3":{t:"modular"},"Rain Bird|ESP-LXME2 / LXME":{t:"modular"},"Rain Bird|ESP-LXIVM":{t:"2wire"},
+  "Rain Bird|ESP-TM2":{t:"fixed",st:[4,6,8,12]},"Rain Bird|ESP-RZX":{t:"fixed",st:[4,6,8]},"Rain Bird|ST8 / ST8-WiFi":{t:"fixed",st:[4,8]},"Rain Bird|SST":{t:"fixed",st:[4,6,9,12]},
+  "Hunter|ICC2":{t:"modular"},"Hunter|ACC2":{vars:[["ACC2 (modular)","modular"],["ACC2 decoder (2-wire)","2wire"]]},"Hunter|HPC / HCC (Hydrawise)":{t:"modular"},
+  "Hunter|Pro-C":{vars:[["Pro-C (modular)","modular"],["Pro-C fixed (discontinued PCC)","fixed",[6,12]]]},
+  "Hunter|X2":{t:"fixed",st:[4,6,8,14]},"Hunter|X-Core":{t:"fixed",st:[2,4,6,8]},"Hunter|XC Hybrid":{t:"fixed",st:[6,12]},"Hunter|Eco-Logic":{t:"fixed",st:[4,6]},"Hunter|NODE (battery)":{t:"fixed",st:[1,2,4,6]},
+  "Toro|Evolution":{t:"modular"},"Toro|TMC-212":{t:"fixed",st:[4,6,9,12]},"Toro|Tempus":{t:"fixed"},
+  "Irritrol|Total Control":{t:"modular"},"Irritrol|Rain Dial":{t:"fixed",st:[6,9,12]},"Irritrol|KwikDial":{t:"fixed",st:[4,6,9]},
+  "Weathermatic|SmartLine":{t:"modular"},
+  "Orbit|B-hyve":{t:"fixed",st:[4,6,8,12]},"Orbit|Easy-Set / Pro-C (Orbit)":{t:"fixed"},
+  "Rachio|Rachio 3":{t:"fixed",st:[8,16]},"Rachio|Rachio Pro":{t:"fixed",st:[8,16]}};
+const CTL_TYPE_NAME={fixed:"fixed",modular:"modular","2wire":"2-wire"};
+function ctlSpec(brand,line,variant){const s=CTL_SPECS[brand+"|"+line];if(!s)return null;if(!s.vars)return s;const v=s.vars.find(x=>x[0]===variant);return v?{t:v[1],st:v[2],vars:s.vars}:{vars:s.vars}}
+/* Set the type from the product line (and version). o is the setup draft or a saved controller. */
+function applyCtlSpec(o,brand){const s=ctlSpec(brand,o.line,o.variant);
+  if(s&&s.t){o.ctype=s.t;o.ctypeAuto=true;if(s.t==="modular"&&!(o.modules||[]).length)o.modules=[{size:"",status:"OK"}]}
+  else if(o.ctypeAuto){o.ctype="";o.ctypeAuto=false}
+  if(s&&s.st&&o.stations&&o.stations!=="unsure"&&!s.st.includes(+o.stations))o.stations=""}
+function stationOpts(s){return [["","Choose…"]].concat(((s&&s.st)||FIXED_STATIONS).map(n=>[String(n),n+" stations"])).concat([["unsure","Not sure"]])}
+function ctlTypeNote(s,brand,line){if(!s||!s.t)return "";const sz=s.st?` · comes in ${s.st.slice(0,-1).join(", ")}${s.st.length>1?" and ":""}${s.st[s.st.length-1]} stations`:"";
+  return `<p class="small muted" style="margin:0"><b>${esc([brand,line].join(" "))}</b> is a ${CTL_TYPE_NAME[s.t]} controller${sz}.</p>`}
 function ctlType(c){return c.ctype||(c.wiring==="2wire"?"2wire":c.modular==="yes"?"modular":"fixed")}
 function applyCtype(c){const t=c.ctype;if(t==="2wire"){c.wiring="2wire";c.modular="no"}else{c.wiring="conventional";c.modular=t==="modular"?"yes":"no";if(t==="modular"&&!(c.modules||[]).length)c.modules=[{size:"",status:"OK"}]}}
 function modOpts(brand,cur){const l=CTL_MODULES[brand]||[];const o=[["","Choose…"]].concat(l.map(([m,n])=>[m,`${m} (${n} stations)`]));if(cur&&!l.some(x=>x[0]===cur))o.push([cur,cur]);return o}
@@ -3311,17 +3339,21 @@ function ctlSetupForm(title,isFirst){const d=S.ctlDraft;const n=Math.max(1,Math.
     ${d.brand==="Other"?`<label class="f"><span>Brand name</span><input id="cs-brandOther" data-cs="brandOther" type="text" value="${esc(d.brandOther)}"></label>`:""}
     ${((PRODUCT_LINES.controller||{})[d.brand]||[]).length?`<label class="f"><span>Product line</span><select id="cs-line" data-cs="line" data-csrr="1"><option value="">Choose…</option>${PRODUCT_LINES.controller[d.brand].map(x=>`<option ${d.line===x[0]?"selected":""}>${esc(x[0])}</option>`).join("")}<option ${d.line==="Other / not listed"?"selected":""}>Other / not listed</option><option ${d.line==="Not sure"?"selected":""}>Not sure</option></select></label>`:""}
     ${d.brand&&!realLine(d.line)?`<label class="f"><span>Model (optional)</span><input id="cs-model" data-cs="model" type="text" value="${esc(d.model)}" placeholder="e.g. Pro-C, ESP-TM2"></label>`:""}
-    <div class="q"><span class="ql">Controller type *</span><div class="chips">${CTL_TYPES.map(([v,l])=>`<button type="button" class="chip" data-csctype="${v}" aria-pressed="${d.ctype===v}">${l}</button>`).join("")}</div></div>
-    ${d.ctype==="fixed"?csSel("Station count *","stations",[["","Choose…"]].concat(FIXED_STATIONS.map(n=>[String(n),n+" stations"])).concat([["unsure","Not sure"]])):""}
+    ${(()=>{const sp=ctlSpec(d.brand,d.line,d.variant);
+      if(sp&&sp.vars&&!sp.t)return `<div class="q"><span class="ql">Version *</span><div class="chips">${sp.vars.map(v=>`<button type="button" class="chip" data-csvar="${esc(v[0])}" aria-pressed="${d.variant===v[0]}">${esc(v[0])}</button>`).join("")}</div></div>`;
+      if(sp&&sp.vars)return `<div class="q"><span class="ql">Version *</span><div class="chips">${sp.vars.map(v=>`<button type="button" class="chip" data-csvar="${esc(v[0])}" aria-pressed="${d.variant===v[0]}">${esc(v[0])}</button>`).join("")}</div></div>${ctlTypeNote(sp,d.brand,d.line)}`;
+      if(sp)return ctlTypeNote(sp,d.brand,d.line);
+      return `<div class="q"><span class="ql">Controller type *</span><div class="chips">${CTL_TYPES.map(([v,l])=>`<button type="button" class="chip" data-csctype="${v}" aria-pressed="${d.ctype===v}">${l}</button>`).join("")}</div></div>`})()}
+    ${d.ctype==="fixed"?csSel("Station count *","stations",stationOpts(ctlSpec(d.brand,d.line,d.variant))):""}
     ${d.ctype==="2wire"?csSel("2-wire interface module *","twModule",twOpts(d.brand)):""}
     ${d.ctype==="modular"?`<div class="combo"><h4>Modules</h4><p class="small muted" style="margin:0">Add each station module installed in the controller.</p>
       ${d.modules.map((mo,mi)=>`<div class="row" style="flex-wrap:nowrap"><span class="small" style="width:70px">Module ${mi+1}</span>${(CTL_MODULES[d.brand]||[]).length?`<label class="f" style="flex:1"><span>Module</span><select data-csmodm="${mi}">${modOpts(d.brand,mo.model).map(([v,l])=>`<option value="${esc(v)}" ${(mo.model||"")===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`:`<label class="f" style="flex:1"><span>Stations</span><select data-csmods="${mi}">${["","1","2","3","4","6","8","12","22"].map(v=>`<option value="${v}" ${String(mo.size)===v?"selected":""}>${v||"Choose…"}</option>`).join("")}</select></label>`}<label class="f" style="flex:1"><span>Status</span><select data-csmodst="${mi}">${["OK","Failed","Empty slot"].map(v=>`<option ${mo.status===v?"selected":""}>${v}</option>`).join("")}</select></label><button type="button" class="btn quiet sm" data-csmodrm="${mi}" aria-label="Remove module">✕</button></div>`).join("")}
       <div><button type="button" class="btn ghost sm" data-csmodadd="1">+ Add module</button></div></div>`:""}
     <div class="q"><span class="ql">Number of zones *</span><div class="row"><div class="step"><button type="button" data-cszn="-1" aria-label="Fewer zones">−</button><input id="cs-zones" data-cs="zones" type="number" inputmode="numeric" value="${n}" aria-label="Number of zones"><button type="button" data-cszn="1" aria-label="More zones">+</button></div></div></div>
     <div class="row"><button class="btn" data-csbuild="1" ${ready?"":"disabled"} style="min-height:48px">Build ${n} zone${n===1?"":"s"}</button>${isFirst?"":`<button class="btn quiet" data-cscancel="1">Cancel</button>`}</div>
-    ${ready?"":`<p class="small muted" style="margin:0">${!d.brand?"Pick the brand":!d.ctype?"Pick the controller type":d.ctype==="fixed"?"Pick the station count":"Pick the 2-wire interface module"} to continue.</p>`}</div>`}
+    ${ready?"":`<p class="small muted" style="margin:0">${!d.brand?"Pick the brand":!d.ctype?((ctlSpec(d.brand,d.line,"")||{}).vars?"Pick the version":"Pick the controller type"):d.ctype==="fixed"?"Pick the station count":"Pick the 2-wire interface module"} to continue.</p>`}</div>`}
 function buildController(j){const d=S.ctlDraft;const n=Math.max(1,Math.min(99,num(d.zones)||1));
-  const c=newController(j.controllers.length+1);Object.assign(c,{brandPick:d.brand,brandOther:d.brandOther.trim(),brand:"",model:realLine(d.line)?"":d.model.trim(),line:d.line||"",wiring:d.ctype==="2wire"?"2wire":"conventional",zones:n,rain:"",power:"yes",ctype:d.ctype,stations:d.ctype==="fixed"?d.stations:"",twModule:d.ctype==="2wire"?d.twModule:"",modular:d.ctype==="modular"?"yes":"no",modules:d.ctype==="modular"?d.modules.filter(mo=>mo.size||mo.model||mo.status!=="OK").map(mo=>({size:mo.size,model:mo.model||"",status:mo.status||"OK"})):[]});
+  const c=newController(j.controllers.length+1);Object.assign(c,{brandPick:d.brand,brandOther:d.brandOther.trim(),brand:"",model:realLine(d.line)?"":d.model.trim(),line:d.line||"",wiring:d.ctype==="2wire"?"2wire":"conventional",zones:n,rain:"",power:"yes",ctype:d.ctype,ctypeAuto:!!d.ctypeAuto,variant:d.variant||"",stations:d.ctype==="fixed"?d.stations:"",twModule:d.ctype==="2wire"?d.twModule:"",modular:d.ctype==="modular"?"yes":"no",modules:d.ctype==="modular"?d.modules.filter(mo=>mo.size||mo.model||mo.status!=="OK").map(mo=>({size:mo.size,model:mo.model||"",status:mo.status||"OK"})):[]});
   j.controllers.push(c);
   for(let i=1;i<=n;i++){const z=newZone(j);z.ctl=c.id;z.num=String(i);
     if(d.drip.includes(i)){z.types=["drip"];z.sizes=[]}else{z.types=[];z.sizes=[]}
@@ -3985,7 +4017,7 @@ app.addEventListener("change",ev=>{
   if(t.dataset.csmodm!=null&&S.ctlDraft){const mo=S.ctlDraft.modules[+t.dataset.csmodm];mo.model=t.value;const x=(CTL_MODULES[S.ctlDraft.brand]||[]).find(y=>y[0]===t.value);mo.size=x?String(x[1]):"";return}
   if(t.dataset.csmods!=null&&S.ctlDraft){S.ctlDraft.modules[+t.dataset.csmods].size=t.value;return}
   if(t.dataset.csmodst!=null&&S.ctlDraft){S.ctlDraft.modules[+t.dataset.csmodst].status=t.value;return}
-  if(t.dataset.cs&&S.ctlDraft){S.ctlDraft[t.dataset.cs]=t.value;if(t.dataset.csrr){rr();return}if(t.dataset.cs==="zones"){const n=Math.max(1,Math.min(99,num(t.value)||1));S.ctlDraft.drip=S.ctlDraft.drip.filter(z=>z<=n);S.ctlDraft.zones=n;rr()}return}
+  if(t.dataset.cs&&S.ctlDraft){S.ctlDraft[t.dataset.cs]=t.value;if(t.dataset.cs==="line"){S.ctlDraft.variant="";applyCtlSpec(S.ctlDraft,S.ctlDraft.brand)}if(t.dataset.csrr){rr();return}if(t.dataset.cs==="zones"){const n=Math.max(1,Math.min(99,num(t.value)||1));S.ctlDraft.drip=S.ctlDraft.drip.filter(z=>z<=n);S.ctlDraft.zones=n;rr()}return}
   if(t.dataset.terms&&job()){const j=job();if(t.checked)Object.assign(j.info,{termsAgreed:true,termsVer:termsVer(),termsAt:Date.now()});else{j.info.termsAgreed=false;delete j.info.termsAt}scheduleSave(S.cur);rr();return}
   if(t.dataset.assign&&job()){const j=job();const p=techList().find(x=>x.id===t.value);if(p){assignTo(j,p);try{localStorage.setItem("irr.lastAssign",p.id)}catch(e){}scheduleSave(S.cur);rr()}return}
   if(t.dataset.cfcheck&&S.custEdit){setNested(S.custEdit,t.dataset.cfcheck,t.checked);if(t.dataset.cfcheck==="billTo.on")rr();return}
@@ -3998,6 +4030,7 @@ app.addEventListener("change",ev=>{
   if(t.dataset.photofor&&t.files&&t.files[0]){addPhoto(t.dataset.photofor,t.files[0]);t.value="";return}
   const p=t.dataset.f;if(!p||!job())return;
   if(t.tagName==="SELECT"){setP(job(),p,t.value);
+    {const mm=/^(controllers\.\d+)\.(line|brandPick)$/.exec(p);if(mm){const c=getP(job(),mm[1]);c.variant="";applyCtlSpec(c,ctlBrand(c));applyCtype(c)}}
     {const mm=/^(controllers\.\d+)\.modules\.(\d+)\.model$/.exec(p);if(mm){const c=getP(job(),mm[1]);const x=(CTL_MODULES[ctlBrand(c)]||[]).find(y=>y[0]===t.value);if(x)c.modules[+mm[2]].size=String(x[1])}}
     scheduleSave(S.cur);rr();return}
   if(/^controllers\.\d+\.zones$/.test(p)){syncZones(job(),+p.split(".")[1]);scheduleSave(S.cur)}
@@ -4123,6 +4156,7 @@ app.addEventListener("click",ev=>{
   {const mm=d.set!=null&&/^mainline\.(\d+)\.bf\.present$/.exec(d.set);if(mm&&d.v==="yes"&&getP(j,d.set)==="yes"){j.mainline[+mm[1]].bf={present:"",size:"",type:"",insulated:"",condition:"",action:"none",newAsm:{}};scheduleSave(S.cur);rr();toast("Backflow details cleared");return}}
   if(d.set!=null){const cur=getP(j,d.set);setP(j,d.set,String(cur)===d.v&&!/status|propType|wiring|power$|action|^map|kind|works|ctype/.test(d.set)?"":d.v);
     if(/^controllers\.\d+\.ctype$/.test(d.set)){applyCtype(getP(j,d.set.replace(/\.ctype$/,"")))}
+    if(/^controllers\.\d+\.variant$/.test(d.set)){const c=getP(j,d.set.replace(/\.variant$/,""));applyCtlSpec(c,ctlBrand(c));applyCtype(c)}
     /* Backflow not insulated → recommend an insulation cover automatically (Bradley). The tech can still tap No. */
     {const mm=/^mainline\.(\d+)\.bf\.insulated$/.exec(d.set);if(mm){const bf=j.mainline[+mm[1]].bf;
       if(bf.insulated==="no"){if(bf.insulate!=="yes"&&bf.insulate!=="no"){bf.insulate="yes";bf.insulateAuto=true}if(bf.insPipe!=="yes"&&bf.insPipe!=="no"){bf.insPipe="yes";bf.insPipeAuto=true}}
@@ -4178,7 +4212,8 @@ app.addEventListener("click",ev=>{
     if(d.ohmans==="no"){S.pricing._ohm_ok="no";S.ohmEdit=true;savePricing();rr();return}
     S.pricing._ohm_ok="yes";S.ohmEdit=false;savePricing();rr();toast("Ohm ranges saved for the team");return}
   if(d.ol){setP(j,d.ol,"OL");scheduleSave(S.cur);rr();return}
-  if(d.csbrand){S.ctlDraft.brand=d.csbrand;S.ctlDraft.line="";rr();return}
+  if(d.csbrand){S.ctlDraft.brand=d.csbrand;S.ctlDraft.line="";S.ctlDraft.variant="";applyCtlSpec(S.ctlDraft,d.csbrand);rr();return}
+  if(d.csvar){S.ctlDraft.variant=d.csvar;applyCtlSpec(S.ctlDraft,S.ctlDraft.brand);rr();return}
   if(d.csctype){S.ctlDraft.ctype=d.csctype;if(d.csctype==="modular"&&!S.ctlDraft.modules.length)S.ctlDraft.modules=[{size:"",status:"OK"}];rr();return}
   if(d.csmodadd){S.ctlDraft.modules.push({size:"",status:"OK"});rr();return}
   if(d.csmodrm!=null){S.ctlDraft.modules.splice(+d.csmodrm,1);rr();return}
