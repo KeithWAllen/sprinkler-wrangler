@@ -1934,6 +1934,11 @@ function teEnsure(sel){const svg=document.getElementById("te-svg");const el=svg&
    until then the location is kept and the pins appear once the satellite photo is set. "📍 Pin here" re-takes the location. */
 function placeTwPins(j,move){const g=j.map&&j.map.geo;if(!g)return 0;let n=0;
   (j.controllers||[]).forEach(c=>{if(c.wiring!=="2wire")return;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>{if(!d.gps)return;d.pins=d.pins||{};
+    /* Zone number changed on the tree: rename its pin (Z3 → Z4) instead of adding a new one; drop pins for zones it no longer serves. */
+    {const zs=zoneList(d);const stale=Object.keys(d.pins).filter(k=>!zs.includes(k));
+      zs.filter(z=>!d.pins[z]).forEach(z=>{const k=stale.shift();if(k==null)return;const it=j.map.items.find(i=>i.id===d.pins[k]);delete d.pins[k];if(it&&it.fromTree&&!j.map.items.some(i=>i!==it&&i.t==="zv"&&i.label==="Z"+z)){it.label="Z"+z;d.pins[z]=it.id;n++}});
+      stale.forEach(k=>{const id=d.pins[k];delete d.pins[k];j.map.items=j.map.items.filter(i=>!(i.id===id&&i.fromTree))});
+      (j.zones||[]).forEach(x=>{if(x.ctl===c.id&&x.mapValve&&Object.entries(d.pins).some(([z,id])=>id===x.mapValve&&String(x.num)!==z))delete x.mapValve})}
     zoneList(d).forEach((z,zi)=>{const [x0,y0]=geoToXY(g,d.gps.lat,d.gps.lng);const x=x0+zi*14,y=y0;if(x<0||x>1000||y<0||y>700)return;
       let it=d.pins[z]&&j.map.items.find(i=>i.id===d.pins[z]);
       if(!it){it=j.map.items.find(i=>i.t==="zv"&&i.label==="Z"+z);if(it){d.pins[z]=it.id;if(!move)return}}
