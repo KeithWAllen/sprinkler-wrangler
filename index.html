@@ -1684,8 +1684,14 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
 </div>`})():""}
 `:""}</div>`;
 }
+/* One mainline (water source) open at a time, picked from a row of buttons like the Zones page (Bradley, Nov 30 2026). */
 function mainlineTab(){const j=job();
-  return j.mainline.map((m,mi)=>{const b=`mainline.${mi}`;const leak=hasLeak(m);
+  const cur=Math.min(Math.max(0,S.mlOpen|0),j.mainline.length-1);S.mlOpen=cur;
+  const srcShort=m=>{const w=(m.meters||[])[0]||{};return {well:"Pump / well",reclaimed:"Reclaimed"}[w.src]||""};
+  const picker=`<div class="card"><div class="cardhead"><h2>Mainlines</h2><button class="btn sm" data-addmain="1">+ Add water source</button></div>
+    <div class="chips">${j.mainline.map((m,mi)=>`<button class="chip" data-mlpick="${mi}" aria-pressed="${mi===cur}">${hasLeak(m)?"⚠ ":""}${esc(m.name||"Mainline "+(mi+1))}${srcShort(m)?` <span class="small">· ${srcShort(m)}</span>`:""}</button>`).join("")}</div>
+    <p class="small muted" style="margin:0">Each water source (meter or pump / well) gets its own mainline and its own backflow preventer.</p></div>`;
+  return picker+j.mainline.map((m,mi)=>{if(mi!==cur)return "";const b=`mainline.${mi}`;const leak=hasLeak(m);
   return `<div class="card"><div class="cardhead"><h2>${esc(m.name)}</h2>${leak?'<span class="pill bad">Leak</span>':""}</div>
   ${fld("Name",b+".name")}
   <div class="combo"><h4>Water source</h4>${m.meters.map((w,wi)=>{const wb=`${b}.meters.${wi}`;return `<div style="display:grid;gap:8px;padding-block:6px;border-bottom:1px dashed var(--line)">
@@ -1724,7 +1730,7 @@ function mainlineTab(){const j=job();
   <div class="combo"><h4>Custom items</h4><p class="small muted" style="margin:0">For mainline work that isn't on the price sheet, like a valve on copper or galvanized pipe instead of PVC.</p>${(m.custom||[]).map((c,ci)=>`<div class="grid3" style="align-items:end">${fld("Description",`${b}.custom.${ci}.desc`,"text",'placeholder="e.g. Install 1\" master valve on copper"')}${fld("Qty",`${b}.custom.${ci}.qty`,"number")}${fld("Price each",`${b}.custom.${ci}.price`,"number")}<div>${delBtn("mcus:"+mi+":"+ci,"Remove")}</div></div>`).join("")}
     <div><button class="btn ghost sm" data-add="${b}.custom" data-tpl="custom">+ Add custom item</button></div></div>
   ${fld("Notes",b+".notes","textarea")}
-  ${j.mainline.length>1?`<div>${delBtn("main:"+mi,"Remove this water source")}</div>`:""}</div>`}).join("")+`<div><button class="btn ghost" data-addmain="1">+ Add another water source</button></div><p class="small muted" style="margin:0">Each water source (meter or pump / well) gets its own section and its own backflow preventer.</p>`;
+  ${j.mainline.length>1?`<div>${delBtn("main:"+mi,"Remove this water source")}</div>`:""}</div>`}).join("");
 }
 
 /* ---- controllers ---- */
@@ -4176,7 +4182,7 @@ app.addEventListener("click",ev=>{
   if(d.invseq){if(!isAdmin())return;const v=parseInt((document.getElementById("inv-seq")||{}).value,10);if(!(v>=1&&v<=9999)){toast("Pick a number from 1 to 9999");return}
     Promise.resolve(sb.rpc("set_next_invoice_seq",{p_next:v})).then(r=>{if(r&&r.error){toast(r.error.message.replace(/^.*?:\s*/,""));return}S.invSeqPeek=v;rr();toast("Next invoice will end in "+String(v).padStart(4,"0"))});return}
   if(d.payonline!=null){if(!isAdmin())return;S.pricing._payOnline=d.payonline==="1";savePricing();rr();return}
-  if(d.open){ev.preventDefault();markSeen(d.open);(S.responses||[]).filter(r=>r.job_id===d.open).forEach(r=>markSeen("resp:"+r.id));S.bellOpen=false;S.cur=d.open;S.tab=d.opentab||"mainline";S.showDetails=false;S.mapSel=null;S.drawLine=null;S.zoneOpen=null;render();window.scrollTo(0,0);return}
+  if(d.open){ev.preventDefault();markSeen(d.open);(S.responses||[]).filter(r=>r.job_id===d.open).forEach(r=>markSeen("resp:"+r.id));S.bellOpen=false;S.cur=d.open;S.mlOpen=0;S.tab=d.opentab||"mainline";S.showDetails=false;S.mapSel=null;S.drawLine=null;S.zoneOpen=null;render();window.scrollTo(0,0);return}
   if(d.new&&sb&&isOffice()){S.cur=null;S.home="customers";S.custPick=true;S.custEdit=null;S.custOpen=null;if(!S.team)loadTeam();render();window.scrollTo(0,0);return}
   if(d.newcust){S.cur=null;S.home="customers";S.custEdit=newCust();render();window.scrollTo(0,0);setTimeout(()=>{const f=document.getElementById("cf-customer");if(f)f.focus()},50);return}
   if(d.approve){S.bellOpen=false;const [em,cid]=d.approve.split("|");const p=ownerAccounts().find(x=>x.email===em);setAccess(em,true,cid).then(ok=>{if(!ok)return;toast("Account approved");const pp=p||{email:em};const rec=S.custs[cid];const b=bizInfo();
@@ -4275,11 +4281,12 @@ app.addEventListener("click",ev=>{
   if(d.addsplit){const [pp,k]=d.addsplit.split("|");const L=getP(j,pp);L.splits=L.splits||[];L.splits.push({after:String(Math.max(1,+k)),side:""});scheduleSave(S.cur);rr();return}
   if(d.rmp){const [pp,ix]=d.rmp.split("|");const arr=getP(j,pp)||[];arr.splice(+ix,1);scheduleSave(S.cur);rr();return}
   if(d.add){const arr=getP(j,d.add)||[];arr.push(TPL[d.tpl]());setP(j,d.add,arr);scheduleSave(S.cur);rr();return}
-  if(d.addmain){const n=newMainline(j.mainline.length+1);j.mainline.push(n);scheduleSave(S.cur);rr();toast(n.name+" added: pick its water source and answer its backflow preventer.");return}
+  if(d.addmain){const n=newMainline(j.mainline.length+1);j.mainline.push(n);S.mlOpen=j.mainline.length-1;scheduleSave(S.cur);rr();toast(n.name+" added: pick its water source and answer its backflow preventer.");return}
   if(d.addctl){S.ctlDraft=newDraft();S.addingCtl=true;if(S.tab!=="controllers"){S.tab="controllers";render()}else rr();return}
   if(d.addprog!=null){const c=j.controllers[+d.addprog];const used=c.programs.map(p=>p.name);let n=PROGS.find(x=>!used.includes(x));if(!n){let k=1;while(used.includes(String(k))&&k<50)k++;n=String(k)}c.programs.push({id:uid("p"),name:n,starts:"",days:[],seasonal:100,runtimes:{}});scheduleSave(S.cur);rr();return}
   if(d.addzone){const z=newZone(j);if(S.zoneOpen){const cur=j.zones.find(x=>x.id===S.zoneOpen);if(cur){z.ctl=cur.ctl;const used=j.zones.filter(x=>x.ctl===cur.ctl).map(x=>+x.num);let n=1;while(used.includes(n))n++;z.num=String(n);z.soil=cur.soil}}j.zones.push(z);S.zoneOpen=z.id;scheduleSave(S.cur);rr();return}
   if(d.zone){S.zoneOpen=S.zoneOpen===d.zone?null:d.zone;rr();return}
+  if(d.mlpick!=null){S.mlOpen=+d.mlpick;rr();return}
   if(d.copyzone){const cur=j.zones.find(x=>x.id===S.zoneOpen);if(!cur)return;const z=copyZone(j,cur,d.copyzone==="all");S.zoneOpen=z.id;scheduleSave(S.cur);render();const el=document.querySelectorAll(".card")[1];if(el)el.scrollIntoView({block:"start"});toast("Zone "+z.num+" created");return}
   if(d.nextzone){const cur=j.zones.find(x=>x.id===S.zoneOpen);const sorted=[...j.zones].sort((a,b)=>ctlName(j,a.ctl).localeCompare(ctlName(j,b.ctl))||num(a.num)-num(b.num));const i=sorted.indexOf(cur);
     if(i>=0&&i<sorted.length-1)S.zoneOpen=sorted[i+1].id;else{const z=newZone(j);if(cur){z.ctl=cur.ctl;const used=j.zones.filter(x=>x.ctl===cur.ctl).map(x=>+x.num);let n=1;while(used.includes(n))n++;z.num=String(n);z.soil=cur.soil}j.zones.push(z);S.zoneOpen=z.id;scheduleSave(S.cur)}
@@ -4312,6 +4319,7 @@ app.addEventListener("click",ev=>{
   if(d.csdrip){const dr=S.ctlDraft;const z=num(d.csdrip);dr.drip=dr.drip.includes(z)?dr.drip.filter(x=>x!==z):dr.drip.concat(z);rr();return}
   if(d.cscancel){S.ctlDraft=null;S.addingCtl=false;rr();return}
   if(d.csbuild){const first=!j.controllers.length;const r=buildController(j);scheduleSave(S.cur);if(first)S.tab="mainline";render();window.scrollTo(0,0);toast(`${r.c.name}: built ${r.n} zone${r.n===1?"":"s"}`);return}
+  if(d.gohere==="mainline"&&job()){const i=job().mainline.findIndex(m=>!(m.meters||[]).every(w=>w.flow||w.src==="well")||!(m.bf||{}).present||((m.bf||{}).present==="yes"&&!(m.bf||{}).testRec));if(i>=0&&i!==S.mlOpen){S.mlOpen=i;render()}}
   if(d.gohere){const sel={report:"[data-issue],.card h2",completion:"[data-outcome],[data-compissue]",controllers:".ohmrow.none,.zcheck.need,[data-set$='.rain']",mainline:"[data-set$='.flow'][aria-pressed='false'],[data-set$='bf.present'],[data-set$='bf.testRec']",dispatch:"[data-showdetails]"}[d.gohere];
     const el=sel?[...document.querySelectorAll("main "+sel.split(",").join(",main "))].find(x=>x.offsetParent):null;
     if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("pulse");setTimeout(()=>el.classList.remove("pulse"),1600)}else window.scrollTo({top:0,behavior:"smooth"});return}
