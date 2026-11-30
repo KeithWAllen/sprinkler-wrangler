@@ -530,7 +530,7 @@ const GROUP_ORDER=["Service","Add-ons","Heads","Replace heads","Nozzles & conver
 const MAP_POINTS=[
   ["meter","Water meter","WM","--water"],["bf","Backflow","BF","--reclaim"],["prv","PRV","PR","--reclaim"],["mv","Master valve","MV","--reclaim"],
   ["ctl","Controller","C","--accent"],["sensor","Sensor","S","--accent"],["zv","Zone valve","Z","--soil"],["valve","Valve","V","--soil"],
-  ["pump","Pump","P","--water"],["head","Head","•","--ink"]];
+  ["pump","Pump","P","--water"],["head","Head","•","--ink"],["fix","Repair","R","--bad"]];
 const MAP_LINES=[["main","Mainline","--water",7,""],["lateral","Lateral","--water",3.5,"10 7"],["drip","Dripline","--soil",3,"2 6"]];
 const STATUSES=["Scheduled","In progress","Audited","Waiting","Approved","Declined","Completed"];
 /* Status is worked out from the job itself (never picked by hand), so the open list always matches the Outcome. */
@@ -1433,7 +1433,7 @@ async function satUse(){const s=S.sat;const j=job();if(!j||s.lat==null)return;s.
     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
     const c=document.createElement("canvas");c.width=2000;c.height=1400;c.getContext("2d").drawImage(img,0,0,2000,1400);URL.revokeObjectURL(url);
     let q=.8,data=c.toDataURL("image/jpeg",q);while(data.length>900000&&q>.4){q-=.1;data=c.toDataURL("image/jpeg",q)}
-    j.map.geo={lat:s.lat,lng:s.lng,zoom:s.zoom,at:Date.now()};placeTwPins(j);
+    j.map.geo={lat:s.lat,lng:s.lng,zoom:s.zoom,at:Date.now()};placeTwPins(j,true);placePendingFix(j);
     await saveBg(j.id,data);scheduleSave(S.cur);
     S.sat=null;const el=document.getElementById("satpick");if(el)el.remove();document.body.style.overflow="";rr();toast("Satellite view saved");
   }catch(e){s.busy=false;s.err="Couldn't download the satellite picture. Check your signal and try again.";satRender()}}
@@ -1932,6 +1932,24 @@ function teEnsure(sel){const svg=document.getElementById("te-svg");const el=svg&
 /* Geo pins from the 2-wire tree (Bradley, Nov 30 2026): when a decoder is recorded, the phone's location is saved on it
    and a zone valve pin (Z + zone) is placed on the map at that spot. Needs the map's satellite photo (map.geo) to place pins;
    until then the location is kept and the pins appear once the satellite photo is set. "📍 Pin here" re-takes the location. */
+/* Repair pins (Bradley, Nov 30 2026): every repair logged on the Zones and Mainline pages drops a red "R" pin where the tech
+   is standing (head work, line breaks, added heads, valve work, mainline leaks and equipment). Taking a repair back off removes
+   its pin. Without the satellite view the spot is kept in map.pendingFix and placed when the satellite view is saved. */
+const UNPINNED=new Set();
+function geoNow(cb){if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>cb({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy*3.281)}),()=>toast("Couldn't get your location for the map pin"),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
+function fixItem(j,pf){const g=j.map.geo;if(!g)return false;const [x,y]=geoToXY(g,pf.lat,pf.lng);if(x<0||x>1000||y<0||y>700)return false;
+  j.map.items.push({id:pf.id,t:"fix",sub:"",x,y,label:pf.label,notes:pf.notes||"",gps:{lat:pf.lat,lng:pf.lng}});return true}
+function pinRepair(label,notes){const j=job();if(!j)return "";const id=uid("i");j.map.pendingFix=j.map.pendingFix||[];
+  geoNow(g=>{const jj=S.jobs[j.id];if(!jj)return;const pf=Object.assign({id,label,notes},g);
+    if(UNPINNED.has(id))return;
+    if(fixItem(jj,pf)){toast(`📍 ${label} pinned on the map (±${g.acc} ft)`)}else{jj.map.pendingFix=(jj.map.pendingFix||[]).concat([pf]);if(jj.map.geo)toast("📍 Spot saved, but it's outside the satellite view")}
+    scheduleSave(jj.id);if(S.tab==="map")rr()});
+  return id}
+function unpin(j,id){if(!id)return;j.map.items=j.map.items.filter(i=>i.id!==id);j.map.pendingFix=(j.map.pendingFix||[]).filter(p=>p.id!==id);UNPINNED.add(id)}
+function placePendingFix(j){const left=[];(j.map.pendingFix||[]).forEach(pf=>{if(!j.map.items.some(i=>i.id===pf.id)&&!fixItem(j,pf))left.push(pf)});j.map.pendingFix=left;
+  j.map.items.forEach(i=>{if(i.t==="fix"&&i.gps){const [x,y]=geoToXY(j.map.geo,i.gps.lat,i.gps.lng);i.x=x;i.y=y}})}
+function zTag(z){return "Z"+z.num+(z.vno?"v"+z.vno:"")}
+function actName(k){const o=Object.values(OTHER_ACTS).flat().find(x=>x[0]===k);if(o)return o[1];const m=/^(\w+?)_(\d+)_(\w+)$/.exec(k);if(m){const ht=(HEAD_TYPES.find(h=>h[0]===m[1])||[0,m[1]])[1];return `${ACT_L[m[3]]||m[3]} (${m[2]}" ${ht})`}return k}
 function placeTwPins(j,move){const g=j.map&&j.map.geo;if(!g)return 0;let n=0;
   (j.controllers||[]).forEach(c=>{if(c.wiring!=="2wire")return;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>{if(!d.gps)return;d.pins=d.pins||{};
     /* Zone number changed on the tree: rename its pin (Z3 → Z4) instead of adding a new one; drop pins for zones it no longer serves. */
@@ -4384,13 +4402,22 @@ app.addEventListener("click",ev=>{
     if(/^mainline\.\d+\.bf\.action$/.test(d.set)){const bf=getP(j,d.set.replace(/\.action$/,""));if(bf){bf.actionAuto=false;bf.actionManual=true;delete bf.prevAction}}
     if(/^mlLooped$|^mainline\.\d+\.bf\.(present|action|noneAction)$/.test(d.set))rpzAuto(j);
     if(/^completion\.items\.\d+\.status$/.test(d.set))syncPortalLock(j);
+    /* repair pins for valve and mainline equipment work */
+    {const mz=/^zones\.(\d+)\.valve\.action$/.exec(d.set),mm=/^mainline\.(\d+)\.(bf|prv|iso|mv)\.action$/.exec(d.set);
+      const o=mz?j.zones[+mz[1]].valve:mm?j.mainline[+mm[1]][mm[2]]:null;
+      if(o){const on=o.action&&o.action!=="none"&&o.action!=="plumber";
+        if(on&&!o.pin){if(mz){const z=j.zones[+mz[1]];o.pin=pinRepair(`${zTag(z)} · Valve`,`Zone ${z.num}: valve ${({sol:"solenoid",rebuild:"rebuild",replace:"replacement"})[o.action]||"repair"}`)}
+          else{const m=j.mainline[+mm[1]];const nm={bf:"Backflow",prv:"PRV",iso:"Isolation valve",mv:"Master valve"}[mm[2]];o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · ${nm}`,`${m.name||"Mainline"}: ${nm.toLowerCase()} ${o.action}`)}}
+        else if(!on&&o.pin){unpin(j,o.pin);delete o.pin}}}
     if(/^mainline\.\d+\.mv\.action$/.test(d.set)){const mv=getP(j,d.set.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
     if(/^mainline\.\d+\.bf\.insulate$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
     if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
     if(d.set==="inv.kind"&&d.v==="invoice"&&j.inv.no&&!j.inv.issued){j.inv.issued=today();j.inv.terms=j.inv.terms||defTerms();j.inv.payments=j.inv.payments||[];invLog(j,`Invoice ${j.inv.no} created (${money(invLive(j))})`)}
     scheduleSave(S.cur);rr();return}
   if(d.tog){const arr=getP(j,d.tog)||[];const i=arr.indexOf(d.v);i<0?arr.push(d.v):arr.splice(i,1);setP(j,d.tog,arr);scheduleSave(S.cur);rr();return}
-  if(d.step){const v=Math.max(0,num(getP(j,d.step))+num(d.d));setP(j,d.step,v);scheduleSave(S.cur);rr();return}
+  if(d.step){const old=num(getP(j,d.step));const v=Math.max(0,old+num(d.d));setP(j,d.step,v);
+    {const mm=/^zones\.(\d+)\.acts\.(.+)$/.exec(d.step);if(mm&&v!==old){const z=j.zones[+mm[1]];z.actPins=z.actPins||{};const L=z.actPins[mm[2]]=z.actPins[mm[2]]||[];
+      if(v>old){const nm=actName(mm[2]);L.push(pinRepair(`${zTag(z)} · ${nm.split(" (")[0]}`,`Zone ${z.num}: ${nm}`))}else unpin(j,L.pop())}}scheduleSave(S.cur);rr();return}
   if(d.chk){const cur=getP(j,d.chk);const on=d.def==="1"?cur!==false:!!cur;setP(j,d.chk,!on);scheduleSave(S.cur);rr();return}
   if(d.twopen!=null){openTree(+d.twopen);return}
   if(d.twmode){S.twMode=d.twmode;rr();return}
@@ -4406,7 +4433,10 @@ app.addEventListener("click",ev=>{
     const L=j.controllers[ci].legs[li];L.decoders=(L.decoders||[]).filter(x=>x.zones||x.addr||x.st);for(let z=f;z!==t+step;z+=step)L.decoders.push({addr:"",zones:String(z),st:""});toast(`${Math.abs(t-f)+1} decoders added`);scheduleSave(S.cur);rr();return}
   if(d.addsplit){const [pp,k]=d.addsplit.split("|");const L=getP(j,pp);L.splits=L.splits||[];L.splits.push({after:String(Math.max(1,+k)),side:""});scheduleSave(S.cur);rr();return}
   if(d.rmp){const [pp,ix]=d.rmp.split("|");const arr=getP(j,pp)||[];arr.splice(+ix,1);scheduleSave(S.cur);rr();return}
-  if(d.add){const arr=getP(j,d.add)||[];arr.push(TPL[d.tpl]());setP(j,d.add,arr);scheduleSave(S.cur);rr();return}
+  if(d.add){const arr=getP(j,d.add)||[];arr.push(TPL[d.tpl]());
+    {const mz=/^zones\.(\d+)\.(laterals|adds)$/.exec(d.add),mm=/^mainline\.(\d+)\.leak\.list$/.exec(d.add);const o=arr[arr.length-1];
+      if(mz){const z=j.zones[+mz[1]];const nm=mz[2]==="laterals"?"Line break":"Add head";o.pin=pinRepair(`${zTag(z)} · ${nm}`,`Zone ${z.num}: ${mz[2]==="laterals"?"lateral line break":"added head"}`)}
+      if(mm){const m=j.mainline[+mm[1]];o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · Leak`,`${m.name||"Mainline"}: mainline repair`)}}setP(j,d.add,arr);scheduleSave(S.cur);rr();return}
   if(d.addmain){const n=newMainline(j.mainline.length+1);j.mainline.push(n);S.mlOpen=j.mainline.length-1;scheduleSave(S.cur);rr();toast(n.name+" added: pick its water source and answer its backflow preventer.");return}
   if(d.addctl){S.ctlDraft=newDraft();S.addingCtl=true;if(S.tab!=="controllers"){S.tab="controllers";render()}else rr();return}
   if(d.addprog!=null){const c=j.controllers[+d.addprog];const used=c.programs.map(p=>p.name);let n=PROGS.find(x=>!used.includes(x));if(!n){let k=1;while(used.includes(String(k))&&k<50)k++;n=String(k)}c.programs.push({id:uid("p"),name:n,starts:"",days:[],seasonal:100,runtimes:{}});scheduleSave(S.cur);rr();return}
@@ -4590,7 +4620,7 @@ function doRemove(key){
   const m={meter:()=>j.mainline[a].meters.splice(b,1),main:()=>j.mainline.splice(a,1),mod:()=>j.controllers[a].modules.splice(b,1),ccus:()=>j.controllers[a].custom.splice(b,1),mcus:()=>j.mainline[a].custom.splice(b,1),
     bfclear:()=>{j.mainline[a].bf={present:"",size:"",type:"",insulated:"",condition:"",action:"none",newAsm:{}}},newbfclear:()=>{j.mainline[a].bf.newAsm={}},prog:()=>j.controllers[a].programs.splice(b,1),
     ctl:()=>{const id=j.controllers[a].id;j.controllers.splice(a,1);j.zones.forEach(z=>{if(z.ctl===id)z.ctl=j.controllers[0]?j.controllers[0].id:""})},
-    zone:()=>{const zz=j.zones[a];if(zz&&zz.vno){const c=j.controllers.find(x=>x.id===zz.ctl);if(c&&c.multiV)delete c.multiV[zz.num]}j.zones.splice(a,1);S.zoneOpen=null},lat:()=>j.zones[a].laterals.splice(b,1),mlr:()=>j.mainline[a].leak.list.splice(b,1),add:()=>j.zones[a].adds.splice(b,1),cus:()=>j.zones[a].custom.splice(b,1),ext:()=>j.est.extra.splice(a,1),up:()=>j.upsells.splice(a,1),
+    zone:()=>{const zz=j.zones[a];if(zz&&zz.vno){const c=j.controllers.find(x=>x.id===zz.ctl);if(c&&c.multiV)delete c.multiV[zz.num]}j.zones.splice(a,1);S.zoneOpen=null},lat:()=>{unpin(j,(j.zones[a].laterals[b]||{}).pin);j.zones[a].laterals.splice(b,1)},mlr:()=>{unpin(j,(j.mainline[a].leak.list[b]||{}).pin);j.mainline[a].leak.list.splice(b,1)},add:()=>{unpin(j,(j.zones[a].adds[b]||{}).pin);j.zones[a].adds.splice(b,1)},cus:()=>j.zones[a].custom.splice(b,1),ext:()=>j.est.extra.splice(a,1),up:()=>j.upsells.splice(a,1),
     mapclear:()=>{j.map.items=[];j.map.lines=[];toast("Map cleared")},
     mapitem:()=>{j.map.items=j.map.items.filter(i=>i.id!==a);S.mapSel=null},mapline:()=>{j.map.lines=j.map.lines.filter(i=>i.id!==a);S.mapSel=null}}[k];
   if(m){m();scheduleSave(S.cur)}
