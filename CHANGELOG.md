@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Irritrol → IBOC Plus shows 4 / 8 / 12.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Irritrol controllers from sheet
+- **Code**: 96d316f
 
 ### Weathermatic controllers updated from Bradley's sheet
 - **What**: Loaded "Weathermatic Irrigation Controllers and Modules" (Bradley, Dec 1):
