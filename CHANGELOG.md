@@ -44,7 +44,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Rain Bird → RC2 shows 4 / 6 / 8. LXME2 module list starts with BM2-LXME (12 stations) and 3 slots.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Rain Bird controllers from sheet
+- **Code**: 5fc5a00
 
 ### Hunter controllers updated from Bradley's sheet
 - **What**: Loaded "Hunter Irrigation Controllers and Modules" (Bradley, Dec 1):
