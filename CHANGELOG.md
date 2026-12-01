@@ -30,6 +30,17 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Irritrol controllers updated from Bradley's sheet
+- **What**: Loaded "Irritrol Irrigation Controllers and Modules" (Bradley, Dec 1): new lines **Life Series (Wi-Fi)**
+  6 / 9 / 12 and **Junior Max** 4 / 6 / 8. Junior DC / IBOC Plus now asks the Version: Junior DC 1 / 2 / 4 or
+  **IBOC Plus 4 / 8 / 12** (it was wrongly 1 / 2 / 4). Everything else already matched (all Irritrol lines are fixed;
+  no station modules, no 2-wire). The Total Control-R outdoor metal 36 / 48 version from earlier is kept (not on the sheet).
+- **Where**: Controllers tab → Irritrol; Price sheet → Replace controller
+- **Check**: Irritrol → IBOC Plus shows 4 / 8 / 12.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Irritrol controllers from sheet
+
 ### Weathermatic controllers updated from Bradley's sheet
 - **What**: Loaded "Weathermatic Irrigation Controllers and Modules" (Bradley, Dec 1):
   - **PL1600 / SL1600**: 3 slots, left to right: up to 3 SLM4 (16), or **one** SLM12-1600 with SLM4s (16 / 20 / 24). The
