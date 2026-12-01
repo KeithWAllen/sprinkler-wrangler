@@ -1126,13 +1126,26 @@ function inventoryView(){const v=inv();const sel=S.invLoc||"all";const adm=canIn
       <div class="row"><button class="btn quiet" data-invform="">Done</button></div></div>`}
   else if(F==="restock"){const rows=restockRows(sel);const cost=rows.reduce((a,r)=>a+r.need*num(r.p.cost),0);
     form=`<div class="card"><h3 style="margin-top:0">Restock list${sel!=="all"?": "+esc(invLocName(sel)):""}</h3>${rows.length?`<div class="tbl"><table><thead><tr><th>Where</th><th>Part</th><th class="r">Have</th><th class="r">Need</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td>${esc(r.p.name)}${r.l.kind!=="shop"&&r.shop>0?`<div class="small muted">can move ${Math.min(r.shop,r.need)} from the shop</div>`:""}</td><td class="r">${r.c}</td><td class="r"><b>${r.need}</b></td></tr>`).join("")}</tbody></table></div><p class="small" style="margin:0">Cost if all bought new: <b>${money(cost)}</b>. Trucks can often be filled from the shop instead.</p><div class="row"><button class="btn ghost sm" data-invcopy="1">Copy list</button><button class="btn quiet" data-invform="">Done</button></div>`:`<p class="small">Everything is at or above its restock level.</p><div class="row"><button class="btn quiet" data-invform="">Done</button></div>`}</div>`}
+  else if(F==="scan"){const sc=S.invScan||{};
+    if(sc.busy)form=`<div class="card"><h3 style="margin-top:0">Reading the receipt…</h3><p class="small muted" style="margin:0">This takes up to a minute.</p></div>`;
+    else if(sc.err)form=`<div class="card"><h3 style="margin-top:0">Couldn't read it</h3><p class="small">${esc(sc.err)}</p><div class="row"><button class="btn quiet" data-invform="">Close</button></div></div>`;
+    else if(sc.data){const D=sc.data;const L=D.lines||[];
+      form=`<div class="card"><h3 style="margin-top:0">Check the receipt</h3>
+        <p class="small" style="margin:0"><b>${esc(D.supplier||"Supplier")}</b>${D.invoice_no?" · #"+esc(D.invoice_no):""}${D.date?" · "+esc(D.date):""}${D.total?" · total "+money(num(D.total)):""}</p>
+        <p class="small muted" style="margin:0">Check each line: the part it goes to, the quantity and the cost each. Pick <b>Skip</b> for anything that isn't stock.</p>
+        <label class="f"><span>Add to</span><select data-iscloc="1">${locOpts(sc.loc||"shop")}</select></label>
+        ${L.map((l,i)=>`<div class="combo" style="gap:6px"><div class="small"><b>${esc(l.description||"Item")}</b>${l.sku?` <span class="muted">${esc(l.sku)}</span>`:""}</div>
+          <label class="f"><span>Goes to</span><select data-iscm="${i}"><option value="skip" ${l.pick==="skip"?"selected":""}>Skip (don't add)</option><option value="new" ${l.pick==="new"?"selected":""}>+ New part</option>${v.parts.map(p=>`<option value="${esc(p.id)}" ${l.pick===p.id?"selected":""}>${esc(p.name)}${p.sku?" ("+esc(p.sku)+")":""}</option>`).join("")}</select></label>
+          <div class="grid2"><label class="f"><span>Quantity</span><input type="number" inputmode="decimal" data-iscq="${i}" value="${esc(String(l.qty??""))}"></label><label class="f"><span>Cost each ($)</span><input type="number" inputmode="decimal" data-iscc="${i}" value="${esc(String(l.unit_cost??""))}"></label></div>
+          ${l.pick&&l.pick!=="skip"&&l.pick!=="new"&&l.match===l.pick?`<div class="small muted">Matched automatically</div>`:""}</div>`).join("")||`<p class="small">No product lines found on it.</p>`}
+        <div class="row"><button class="btn" data-invsave="scan">Add to stock</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`}}
   else if(F==="history")form=`<div class="card"><h3 style="margin-top:0">Stock history</h3>${v.moves.slice(-60).reverse().map(x=>`<div class="small">${esc(fmtDT(x.at))} · ${esc({receive:"Received",move:"Moved",count:"Count adjust"}[x.kind]||x.kind)} ${num(x.qty)} × ${esc((invPart(x.part)||{name:"?"}).name)}${x.from?" from "+esc(invLocName(x.from)):""}${x.to?" to "+esc(invLocName(x.to)):""}${x.by?" · "+esc(x.by):""}${x.note?" · "+esc(x.note):""}</div>`).join("")||`<p class="small muted">Nothing yet.</p>`}<div class="row"><button class="btn quiet" data-invform="">Done</button></div></div>`;
   const low=lowStock();
   const cols=sel==="all"?v.locs:v.locs.filter(l=>l.id===sel);
   const table=v.parts.length?`<div class="tbl"><table><thead><tr><th>Part</th>${cols.map(l=>`<th class="r">${esc(l.name)}</th>`).join("")}<th class="r">Cost</th></tr></thead><tbody>${v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${adm?`<button class="linkbtn" data-invedit="${esc(p.id)}">${esc(p.name)}</button>`:esc(p.name)}${p.sku?`<div class="small muted">${esc(p.sku)}</div>`:""}</td>${cols.map(l=>{const c=(m[l.id]||{})[p.id]||0;const isLow=invMin(p,l)>0&&c<invMin(p,l);return `<td class="r" ${isLow?'style="color:var(--bad);font-weight:700"':""}>${c}${isLow?" ⚠":""}</td>`}).join("")}<td class="r">${p.cost!=null&&p.cost!==""?money(num(p.cost)):"—"}</td></tr>`).join("")}</tbody></table></div>`
     :`<p class="muted">No parts yet.${adm?" Tap <b>+ Add part</b> to start your list.":""}</p>`;
   return `<div class="card"><div class="cardhead"><h2>Inventory</h2>${low.length?`<span class="pill bad">${low.length} low</span>`:""}</div>${locChips}
-    ${adm?`<div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-invedit="new">+ Add part</button><button class="btn ghost sm" data-invform="receive">Receive</button><button class="btn ghost sm" data-invform="move">Move</button><button class="btn ghost sm" data-invform="count">Count</button><button class="btn ghost sm" data-invform="restock">Restock list</button><button class="btn ghost sm" data-invform="recipes">Parts per repair</button><button class="btn quiet sm" data-invform="loc">Locations</button><button class="btn quiet sm" data-invform="history">History</button></div>`
+    ${adm?`<div class="row" style="flex-wrap:wrap;gap:6px"><label class="btn sm" style="cursor:pointer">📷 Scan receipt<input type="file" accept="image/*,application/pdf" data-invscan="1" hidden></label><button class="btn ghost sm" data-invedit="new">+ Add part</button><button class="btn ghost sm" data-invform="receive">Receive</button><button class="btn ghost sm" data-invform="move">Move</button><button class="btn ghost sm" data-invform="count">Count</button><button class="btn ghost sm" data-invform="restock">Restock list</button><button class="btn ghost sm" data-invform="recipes">Parts per repair</button><button class="btn quiet sm" data-invform="loc">Locations</button><button class="btn quiet sm" data-invform="history">History</button></div>`
       :`<div class="row"><button class="btn ghost sm" data-invform="restock">Restock list</button></div><p class="small muted" style="margin:0">Only admins change stock. Parts used on your jobs come off your truck by themselves.</p>`}</div>
     ${form}<div class="card">${table}</div>`}
 function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.getElementById(id)||{}).value||"";const by=(S.me||{}).name||"";
@@ -1148,7 +1161,27 @@ function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.g
   if(kind==="count"){const l=S.invLoc;const m=stockMap();let n=0;document.querySelectorAll("[data-invcount]").forEach(x=>{const p=x.dataset.invcount;const now=(m[l]||{})[p]||0;const want=num(x.value);if(x.value!==""&&want!==now){mv({kind:"count",part:p,qty:want-now,to:l});n++}});
     S.invForm=null;saveInv();rr();toast(n?`${n} count${n===1?"":"s"} adjusted`:"No changes");return}
   if(kind==="loc"){const name=g("il-name").trim();if(!name){toast("Name the location");return}v.locs.push({id:uid("loc"),name,kind:g("il-kind")||"truck"});saveInv();rr();toast(name+" added");return}
+  if(kind==="scan"){const sc=S.invScan||{};const D=sc.data||{};const loc=sc.loc||"shop";let n=0,np=0;const note=[D.supplier,D.invoice_no?"#"+D.invoice_no:""].filter(Boolean).join(" ");
+    (D.lines||[]).forEach(l=>{const q=num(l.qty);if(l.pick==="skip"||!(q>0))return;let p=l.pick==="new"?null:invPart(l.pick);
+      if(!p){p={id:uid("pt"),name:(l.description||"Part").slice(0,80),sku:l.sku||"",unit:"each",cost:"",minT:"",tgtT:"",minS:"",tgtS:""};v.parts.push(p);np++}
+      if(num(l.unit_cost)>0)p.cost=String(l.unit_cost);mv({kind:"receive",part:p.id,qty:q,to:loc,note});n++});
+    S.invScan=null;S.invForm=null;saveInv();rr();toast(`${n} line${n===1?"":"s"} added to ${invLocName(loc)}${np?`, ${np} new part${np===1?"":"s"}`:""}`);return}
   if(kind==="recipe"){const k=S.invRec;const part=g("irc-part"),q=num(g("irc-qty"));if(!k||!part||!(q>0)){toast("Pick a part and a quantity");return}(v.recipes[k]=v.recipes[k]||[]).push({part,qty:q});saveInv();rr();return}}
+/* Scan a supplier receipt (photo or PDF): the read-receipt function reads it with Claude; the admin checks it here. */
+async function invScan(file){if(!sb||S.mode!=="db"||S.training){toast("Scanning receipts works in the signed-in app");return}
+  S.invForm="scan";S.invScan={busy:true};rr();window.scrollTo(0,0);
+  try{let b64,mt;
+    if(file.type==="application/pdf"){if(file.size>15e6)throw new Error("That PDF is too big (over 15 MB).");b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]);fr.onerror=rej;fr.readAsDataURL(file)});mt="application/pdf"}
+    else{const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+      const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("That file isn't a photo we can read."));im.src=url});
+      const sc=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      b64=c.toDataURL("image/jpeg",.85).split(",")[1];mt="image/jpeg"}
+    const r=await sb.functions.invoke("read-receipt",{body:{file:b64,media_type:mt,parts:inv().parts.map(p=>({id:p.id,name:p.name,sku:p.sku||""}))}});
+    let d=r&&r.data;if(r&&r.error){try{d=await r.error.context.json()}catch(e){}}
+    if(!d||d.error||!Array.isArray(d.lines))throw new Error((d&&d.error)||"The receipt reader isn't set up yet (read-receipt function in Supabase).");
+    d.lines.forEach(l=>{l.pick=l.match||"new"});S.invScan={data:d,loc:S.invLoc&&S.invLoc!=="all"?S.invLoc:"shop"}}
+  catch(e){S.invScan={err:(e&&e.message)||String(e)}}
+  if(S.invForm==="scan")rr()}
 /* Status tab: parts used on this job, and profit before labor */
 function jobPartsCard(j){const v=inv();const {auto,man}=jobParts(j,true);const all=jobParts(j);const ids=Object.keys(all).filter(p=>all[p]);
   const cost=jobPartsCost(j);const e=invoiceEstimateLive(j);const rev=Math.max(0,num(e.sub)-num(e.disc));
@@ -4375,6 +4408,11 @@ app.addEventListener("change",ev=>{
   if(ev.target.dataset&&ev.target.dataset.setrole){if(isChief())setRole(ev.target.dataset.setrole,ev.target.value);return}
   const t=ev.target;
   if(t.dataset.invrec){S.invRec=t.value;rr();return}
+  if(t.dataset.invscan&&t.files&&t.files[0]){const f=t.files[0];t.value="";invScan(f);return}
+  if(t.dataset.iscloc&&S.invScan){S.invScan.loc=t.value;return}
+  if(t.dataset.iscm!=null&&S.invScan&&S.invScan.data){S.invScan.data.lines[+t.dataset.iscm].pick=t.value;return}
+  if(t.dataset.iscq!=null&&S.invScan&&S.invScan.data){S.invScan.data.lines[+t.dataset.iscq].qty=num(t.value);return}
+  if(t.dataset.iscc!=null&&S.invScan&&S.invScan.data){S.invScan.data.lines[+t.dataset.iscc].unit_cost=num(t.value);return}
   if(t.dataset.csmodm!=null&&S.ctlDraft){const mo=S.ctlDraft.modules[+t.dataset.csmodm];mo.model=t.value;const x=(CTL_MODULES[S.ctlDraft.brand]||[]).find(y=>y[0]===t.value);mo.size=x?String(x[1]):"";rr();return}
   if(t.dataset.csmods!=null&&S.ctlDraft){S.ctlDraft.modules[+t.dataset.csmods].size=t.value;rr();return}
   if(t.dataset.csbase!=null&&S.ctlDraft){const d=S.ctlDraft;d.baseMods=d.baseMods||[];d.baseMods[+t.dataset.csbase]={status:t.value};rr();return}
