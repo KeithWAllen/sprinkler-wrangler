@@ -1135,7 +1135,8 @@ function inventoryView(){const v=inv();const sel=S.invLoc||"all";const adm=canIn
         ${O.map((o,i)=>`<div class="combo" style="gap:6px;${o.done?"opacity:.55":""}"><label class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" data-isco="${i}" ${o.pick?"checked":""} ${o.done?"disabled":""} style="margin-top:4px">
           <span class="spacer small"><b>${esc(o.date||"")} · #${esc(o.no)}</b> · ${o.lines.length} line${o.lines.length===1?"":"s"} · ${money(o.lines.reduce((a,l)=>a+l.qty*l.unit_cost,0))}<br>${esc([o.po,o.job].filter(Boolean).join(" · ")||"No job name")}${o.store?`<span class="muted"> · ${esc(o.store)}</span>`:""}${o.done?"<br><b>Already added</b>":""}</span></label>
           ${o.pick?`<label class="f"><span>Goes to</span><select data-iscol="${i}">${locOpts(o.loc)}</select></label>`:""}</div>`).join("")}
-        <div class="row"><button class="btn" data-invsave="scanorders" ${n?"":"disabled"}>Next: check ${n} order${n===1?"":"s"}</button><button class="btn quiet" data-invform="">Cancel</button></div>
+        ${n?`<p class="small" style="margin:0">${(()=>{const L=O.filter(o=>o.pick).flatMap(o=>o.lines);const nm=L.filter(l=>!l.match).length;const nu=new Set(L.filter(l=>!l.match).map(l=>skuKey(l.sku)||l.description.toLowerCase())).size;return `${L.length} line${L.length===1?"":"s"}: ${L.length-nm} match your parts by Ewing code${nu?`, ${nu} product${nu===1?"":"s"} new to your list`:""}.`})()}</p>`:""}
+        <div class="row"><button class="btn" data-invsave="scandirect" ${n?"":"disabled"}>Add to stock</button><button class="btn ghost" data-invsave="scanorders" ${n?"":"disabled"}>Check lines first</button><button class="btn quiet" data-invform="">Cancel</button></div>
         <div class="combo"><h4>Just build my parts list</h4><p class="small muted" style="margin:0">Adds every product in this file to your parts list with its latest price, without changing any counts. Handy for setting up.</p><div class="row"><button class="btn ghost sm" data-invsave="scancatalog">Add all products to my parts list</button></div></div></div>`}
     else if(sc.data){const D=sc.data;const L=D.lines||[];
       form=`<div class="card"><h3 style="margin-top:0">Check the receipt</h3>
@@ -1169,6 +1170,7 @@ function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.g
   if(kind==="count"){const l=S.invLoc;const m=stockMap();let n=0;document.querySelectorAll("[data-invcount]").forEach(x=>{const p=x.dataset.invcount;const now=(m[l]||{})[p]||0;const want=num(x.value);if(x.value!==""&&want!==now){mv({kind:"count",part:p,qty:want-now,to:l});n++}});
     S.invForm=null;saveInv();rr();toast(n?`${n} count${n===1?"":"s"} adjusted`:"No changes");return}
   if(kind==="loc"){const name=g("il-name").trim();if(!name){toast("Name the location");return}v.locs.push({id:uid("loc"),name,kind:g("il-kind")||"truck"});saveInv();rr();toast(name+" added");return}
+  if(kind==="scandirect"){invSave("scanorders");if(S.invScan&&S.invScan.data)invSave("scan");return}
   if(kind==="scanorders"){const sc=S.invScan;if(!sc)return;const lines=[];sc.orders.filter(o=>o.pick&&!o.done).forEach(o=>o.lines.forEach(l=>lines.push(Object.assign({},l,{loc:o.loc,note:`${sc.supplier} #${o.no}${o.date?" ("+o.date+")":""}`,pick:l.match||"new"}))));
     /* the same product twice in one import → one new part, not two */
     const seen={};lines.forEach(l=>{if(l.pick!=="new")return;const k=skuKey(l.sku)||l.description.toLowerCase();if(seen[k])l.sameAs=seen[k];else seen[k]=l});
