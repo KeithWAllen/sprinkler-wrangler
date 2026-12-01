@@ -4146,7 +4146,7 @@ async function cloudBoot(){
   const {data}=await sb.auth.getSession();
   if(data&&data.session)await afterSignIn(data.session);else{S.mode="auth";render()}
 }
-function resetToSignIn(){S.jobs={};S.custs={};S.custOpen=null;S.custEdit=null;S.cur=null;S.me=null;S.portal=null;S.team=null;S.home="jobs";S.tab="mainline";S.pricing={};db=null;S.mode="auth";S.auth=Object.assign(S.auth,{step:"signin",busy:false,msg:"",err:""});render()}
+function resetToSignIn(){try{sessionStorage.removeItem("sw.training")}catch(e){}S.jobs={};S.custs={};S.custOpen=null;S.custEdit=null;S.cur=null;S.me=null;S.portal=null;S.team=null;S.home="jobs";S.tab="mainline";S.pricing={};db=null;S.mode="auth";S.auth=Object.assign(S.auth,{step:"signin",busy:false,msg:"",err:""});render()}
 async function afterSignIn(session){
   const u=session.user;S.mode="loading";render();
   let {data:p,error}=await sb.from("profiles").select("*").eq("id",u.id).maybeSingle();
@@ -4155,7 +4155,7 @@ async function afterSignIn(session){
   if(!p.name&&metaName){await sb.from("profiles").update({name:metaName}).eq("id",u.id);p.name=metaName}
   S.me={id:u.id,email:u.email,name:p.name||"",role:p.role,admin:!!p.is_admin,chief:!!(p.is_admin&&p.is_chief),canDel:!!(p.is_admin&&p.can_delete),account:(u.user_metadata||{}).account||"",approved:!!p.approved,custId:p.cust_id||""};
   try{const r=await sb.rpc("is_platform");S.me.platform=!r.error&&r.data===true}catch(e){S.me.platform=false}
-  if(p.role==="tech"){S.home=S.restoredHome||(S.me.admin?"customers":"jobs");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport()}
+  if(p.role==="tech"){S.home=S.restoredHome||(S.me.admin?"customers":"jobs");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport();let tr=false;try{tr=sessionStorage.getItem("sw.training")==="1"}catch(e){}if(tr)enterTraining(true)}
   else if(p.approved||SHOW_PORTAL){S.mode="portal";S.portal={list:null,view:null};render();loadPortal()}
   else{S.mode="auth";S.auth=Object.assign(S.auth,{step:"waiting",busy:false,err:"",msg:""});render()}
 }
@@ -4317,12 +4317,15 @@ function acctChip(){if(!sb||!S.me)return "";const n=S.me.name||S.me.email;const 
 function trainingSample(){const j=withDefaults(newJob());j.training=true;delete j.intake;
   Object.assign(j.info,{customer:"Practice Customer",address:"123 Training Ln",city:"Frisco, TX",phone:"555-0100",email:"practice@example.com",propType:"residential",notes:"Practice job: customer says zone 3 isn't watering."});
   j.mainline[0].meters[0]={num:"00000000",reading:"1000",flow:"",side:""};return j}
-function enterTraining(){S.acctOpen=false;S.training=true;S.inv=undefined;document.body.classList.add("training");
+/* Training mode survives a refresh in the same tab (Bradley, Dec 1 2026): remembered in sessionStorage and resumed on the same practice job and tab. */
+function enterTraining(resume){S.acctOpen=false;S.training=true;S.inv=undefined;document.body.classList.add("training");try{sessionStorage.setItem("sw.training","1")}catch(e){}
+  const keepCur=resume?S.cur:null,keepTab=S.tab,keepHome=S.restoredHome||S.home;
   S.cur=null;S.home=isOffice()?"customers":"jobs";S.custOpen=null;S.custEdit=null;S.mode="local";S.jobs=LS.get(KP()+"jobs")||{};Object.values(S.jobs).forEach(normalizeJob);S.custs=LS.get(KP()+"custs")||{};
   if(!Object.keys(S.jobs).length){const j=trainingSample();S.jobs[j.id]=j;LS.set(KP()+"jobs",S.jobs)}
   Object.values(S.jobs).forEach(j=>{if(!j.custId&&(j.info.customer||j.info.address)){const c=custFromJob(j);j.custId=c.id;S.custs[c.id]=c}});ensureCustNos();LS.set(KP()+"custs",S.custs);LS.set(KP()+"jobs",S.jobs);
+  if(resume){if(keepCur&&S.jobs[keepCur]){S.cur=keepCur;S.tab=keepTab||"mainline"}else if(keepHome)S.home=keepHome;render();return}
   render();window.scrollTo(0,0);toast("Training mode on")}
-function exitTraining(){S.acctOpen=false;try{sessionStorage.setItem("sw.exitTraining","1")}catch(e){}location.reload()}
+function exitTraining(){S.acctOpen=false;try{sessionStorage.removeItem("sw.training");sessionStorage.setItem("sw.exitTraining","1")}catch(e){}location.reload()}
 async function resetTraining(){const all=LS.get(KP()+"jobs")||{};
   for(const id of Object.keys(all)){const j=all[id];JSON.stringify(j).replace(/"(ph[a-z0-9]{6,})"/g,(m,p)=>{IDB.del(KP()+"ph."+p)});IDB.del(KP()+"bg."+id);(j.revs||[]).forEach(r=>IDB.del(KP()+"rev."+id+"_"+revNo(r.n)))}
   const j=trainingSample();const c=custFromJob(j);j.custId=c.id;S.custs={[c.id]:c};S.jobs={[j.id]:j};LS.set(KP()+"jobs",S.jobs);LS.set(KP()+"custs",S.custs);S.cur=null;S.custOpen=null;S.custEdit=null;S.home=isOffice()?"customers":"jobs";render();toast("Practice jobs reset")}
