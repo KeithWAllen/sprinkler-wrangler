@@ -1107,7 +1107,9 @@ function inventoryView(){const v=inv();const sel=S.invLoc||"all";const adm=canIn
   const fld2=(id,label,val,type,extra)=>`<label class="f"><span>${label}</span><input id="${id}" type="${type||"text"}" ${type==="number"?'inputmode="decimal"':""} value="${esc(val==null?"":String(val))}" ${extra||""}></label>`;
   let form="";
   if(F==="part"){const p=S.invEdit&&S.invEdit!=="new"?invPart(S.invEdit)||{}:{};
-    form=`<div class="card"><h3 style="margin-top:0">${p.id?"Edit part":"New part"}</h3><div class="grid2">${fld2("ip-name","Part name *",p.name)}${fld2("ip-sku","Part number",p.sku)}${fld2("ip-unit","Unit",p.unit||"each",'placeholder="each, ft, box"')}${fld2("ip-cost","Your cost each ($)",p.cost,"number")}</div>
+    form=`<div class="card"><h3 style="margin-top:0">${p.id?"Edit part":"New part"}</h3><div class="grid2">${fld2("ip-name","Part name *",p.name)}${fld2("ip-sku","Main part number",p.sku)}${fld2("ip-unit","Unit",p.unit||"each",'placeholder="each, ft, box"')}${fld2("ip-cost","Your cost each ($)",p.cost,"number")}</div>
+      <div class="combo" style="gap:6px"><h4>Supplier codes</h4><div class="grid2">${[...new Set(SUPPLIERS.slice(0,3).concat(Object.keys(p.codes||{})))].map(sp=>`<label class="f"><span>${esc(sp)} code</span><input data-ipcode="${esc(sp)}" value="${esc((p.codes||{})[sp]||"")}"></label>`).join("")}</div>
+        ${Object.entries(p.alias||{}).filter(([,a])=>a.length).length?`<div class="small muted">Learned descriptions: ${Object.entries(p.alias).filter(([,a])=>a.length).map(([sp,a])=>`${esc(sp)}: ${a.map(esc).join("; ")}`).join(" · ")}</div>`:`<div class="small muted">Codes and descriptions fill in by themselves as receipts are sorted.</div>`}</div>
       <div class="grid2">${fld2("ip-minT","Truck: low below",p.minT,"number")}${fld2("ip-tgtT","Truck: restock to",p.tgtT,"number")}${fld2("ip-minS","Shop: low below",p.minS,"number")}${fld2("ip-tgtS","Shop: restock to",p.tgtS,"number")}</div>
       <div class="row"><button class="btn" data-invsave="part">Save part</button><button class="btn quiet" data-invform="">Cancel</button>${p.id?delBtn("invpart:"+p.id,"Delete part"):""}</div></div>`}
   else if(F==="receive")form=`<div class="card"><h3 style="margin-top:0">Receive stock</h3><p class="small muted" style="margin:0">Parts you bought, added to a location.</p><div class="grid2"><label class="f"><span>Part</span><select id="ir-part">${partOpts(S.invPick)}</select></label>${fld2("ir-qty","Quantity","","number")}<label class="f"><span>To</span><select id="ir-loc">${locOpts(sel!=="all"?sel:"shop")}</select></label>${fld2("ir-cost","Cost each ($, optional)","","number")}</div>${fld2("ir-note","Note (supplier, PO)","")}<div class="row"><button class="btn" data-invsave="receive">Add to stock</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`;
@@ -1135,23 +1137,23 @@ function inventoryView(){const v=inv();const sel=S.invLoc||"all";const adm=canIn
         ${O.map((o,i)=>`<div class="combo" style="gap:6px;${o.done?"opacity:.55":""}"><label class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" data-isco="${i}" ${o.pick?"checked":""} ${o.done?"disabled":""} style="margin-top:4px">
           <span class="spacer small"><b>${esc(o.date||"")} · #${esc(o.no)}</b> · ${o.lines.length} line${o.lines.length===1?"":"s"} · ${money(o.lines.reduce((a,l)=>a+l.qty*l.unit_cost,0))}<br>${esc([o.po,o.job].filter(Boolean).join(" · ")||"No job name")}${o.store?`<span class="muted"> · ${esc(o.store)}</span>`:""}${o.done?"<br><b>Already added</b>":""}</span></label>
           ${o.pick?`<label class="f"><span>Goes to</span><select data-iscol="${i}">${locOpts(o.loc)}</select></label>`:""}</div>`).join("")}
-        ${n?`<p class="small" style="margin:0">${(()=>{const L=O.filter(o=>o.pick).flatMap(o=>o.lines);const nm=L.filter(l=>!l.match).length;const nu=new Set(L.filter(l=>!l.match).map(l=>skuKey(l.sku)||l.description.toLowerCase())).size;return `${L.length} line${L.length===1?"":"s"}: ${L.length-nm} match your parts by Ewing code${nu?`, ${nu} product${nu===1?"":"s"} new to your list`:""}.`})()}</p>`:""}
+        ${n?`<p class="small" style="margin:0">${(()=>{const L=O.filter(o=>o.pick).flatMap(o=>o.lines);const au=L.filter(l=>l.auto).length;const nu=new Set(L.filter(l=>!l.match).map(l=>skuKey(l.sku)||l.description.toLowerCase())).size;const ck=L.length-au;return `${L.length} line${L.length===1?"":"s"}: ${au} go in by themselves${ck?`, ${ck} to sort`:""}${nu?` (${nu} product${nu===1?"":"s"} new to your list)`:""}.`})()}</p>`:""}
         <div class="row"><button class="btn" data-invsave="scandirect" ${n?"":"disabled"}>Add to stock</button><button class="btn ghost" data-invsave="scanorders" ${n?"":"disabled"}>Check lines first</button><button class="btn quiet" data-invform="">Cancel</button></div>
         <div class="combo"><h4>Just build my parts list</h4><p class="small muted" style="margin:0">Adds every product in this file to your parts list with its latest price, without changing any counts. Handy for setting up.</p><div class="row"><button class="btn ghost sm" data-invsave="scancatalog">Add all products to my parts list</button></div></div></div>`}
-    else if(sc.data){const D=sc.data;const L=D.lines||[];
+    else if(sc.data){const D=sc.data;const L=D.lines||[];const nAuto=L.filter(l=>l.auto).length;
       form=`<div class="card"><h3 style="margin-top:0">Check the receipt</h3>
         <p class="small" style="margin:0"><b>${esc(D.supplier||"Supplier")}</b>${D.invoice_no?" · #"+esc(D.invoice_no):""}${D.date?" · "+esc(D.date):""}${D.total?" · total "+money(num(D.total)):""}</p>
-        <p class="small muted" style="margin:0">Check each line: the part it goes to, the quantity and the cost each. Pick <b>Skip</b> for anything that isn't stock.</p>
+        <p class="small muted" style="margin:0">${nAuto?`<b>${nAuto} line${nAuto===1?"":"s"} matched</b> by code and description (at the bottom). `:""}Sort the lines marked <b>Check</b>: pick the part it is, <b>+ New part</b>, or <b>Skip</b> for anything that isn't stock. What you pick is remembered for next time.</p>
         ${sc.csv?"":`<label class="f"><span>Add to</span><select data-iscloc="1">${locOpts(sc.loc||"shop")}</select></label>`}
-        ${L.map((l,i)=>`<div class="combo" style="gap:6px"><div class="small"><b>${esc(l.description||"Item")}</b>${l.sku?` <span class="muted">${esc(l.sku)}</span>`:""}${l.loc?`<br><span class="muted">Order #${esc(l.ord)} → ${esc(invLocName(l.loc))}</span>`:""}</div>
+        ${L.map((l,i)=>[l,i]).sort((a,b)=>(a[0].auto?1:0)-(b[0].auto?1:0)).map(([l,i])=>`<div class="combo" style="gap:6px;${l.auto?"opacity:.75":"border-color:var(--warn)"}">${l.auto?`<div class="small" style="color:var(--good,#2A7A4B)"><b>✓ Matched</b></div>`:`<div class="small" style="color:var(--warn)"><b>Check:</b> ${esc(l.why||"")}</div>`}<div class="small"><b>${esc(l.description||"Item")}</b>${l.sku?` <span class="muted">${esc(l.sku)}</span>`:""}${l.loc?`<br><span class="muted">Order #${esc(l.ord)} → ${esc(invLocName(l.loc))}</span>`:""}</div>
           <label class="f"><span>Goes to</span><select data-iscm="${i}"><option value="skip" ${l.pick==="skip"?"selected":""}>Skip (don't add)</option><option value="new" ${l.pick==="new"?"selected":""}>+ New part</option>${v.parts.map(p=>`<option value="${esc(p.id)}" ${l.pick===p.id?"selected":""}>${esc(p.name)}${p.sku?" ("+esc(p.sku)+")":""}</option>`).join("")}</select></label>
           <div class="grid2"><label class="f"><span>Quantity</span><input type="number" inputmode="decimal" data-iscq="${i}" value="${esc(String(l.qty??""))}"></label><label class="f"><span>Cost each ($)</span><input type="number" inputmode="decimal" data-iscc="${i}" value="${esc(String(l.unit_cost??""))}"></label></div>
-          ${l.pick&&l.pick!=="skip"&&l.pick!=="new"&&l.match===l.pick?`<div class="small muted">Matched automatically</div>`:""}</div>`).join("")||`<p class="small">No product lines found on it.</p>`}
+</div>`).join("")||`<p class="small">No product lines found on it.</p>`}
         <div class="row"><button class="btn" data-invsave="scan">Add to stock</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`}}
   else if(F==="history")form=`<div class="card"><h3 style="margin-top:0">Stock history</h3>${v.moves.slice(-60).reverse().map(x=>`<div class="small">${esc(fmtDT(x.at))} · ${esc({receive:"Received",move:"Moved",count:"Count adjust"}[x.kind]||x.kind)} ${num(x.qty)} × ${esc((invPart(x.part)||{name:"?"}).name)}${x.from?" from "+esc(invLocName(x.from)):""}${x.to?" to "+esc(invLocName(x.to)):""}${x.by?" · "+esc(x.by):""}${x.note?" · "+esc(x.note):""}</div>`).join("")||`<p class="small muted">Nothing yet.</p>`}<div class="row"><button class="btn quiet" data-invform="">Done</button></div></div>`;
   const low=lowStock();
   const cols=sel==="all"?v.locs:v.locs.filter(l=>l.id===sel);
-  const table=v.parts.length?`<div class="tbl"><table><thead><tr><th>Part</th>${cols.map(l=>`<th class="r">${esc(l.name)}</th>`).join("")}<th class="r">Cost</th></tr></thead><tbody>${v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${adm?`<button class="linkbtn" data-invedit="${esc(p.id)}">${esc(p.name)}</button>`:esc(p.name)}${p.sku?`<div class="small muted">${esc(p.sku)}</div>`:""}</td>${cols.map(l=>{const c=(m[l.id]||{})[p.id]||0;const isLow=invMin(p,l)>0&&c<invMin(p,l);return `<td class="r" ${isLow?'style="color:var(--bad);font-weight:700"':""}>${c}${isLow?" ⚠":""}</td>`}).join("")}<td class="r">${p.cost!=null&&p.cost!==""?money(num(p.cost)):"—"}</td></tr>`).join("")}</tbody></table></div>`
+  const table=v.parts.length?`<div class="tbl"><table><thead><tr><th>Part</th>${cols.map(l=>`<th class="r">${esc(l.name)}</th>`).join("")}<th class="r">Cost</th></tr></thead><tbody>${v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${adm?`<button class="linkbtn" data-invedit="${esc(p.id)}">${esc(p.name)}</button>`:esc(p.name)}${p.sku||Object.keys(p.codes||{}).length?`<div class="small muted">${esc(Object.keys(p.codes||{}).length?Object.entries(p.codes).map(([sp,c])=>sp+" "+c).join(" · "):p.sku)}</div>`:""}</td>${cols.map(l=>{const c=(m[l.id]||{})[p.id]||0;const isLow=invMin(p,l)>0&&c<invMin(p,l);return `<td class="r" ${isLow?'style="color:var(--bad);font-weight:700"':""}>${c}${isLow?" ⚠":""}</td>`}).join("")}<td class="r">${p.cost!=null&&p.cost!==""?money(num(p.cost)):"—"}</td></tr>`).join("")}</tbody></table></div>`
     :`<p class="muted">No parts yet.${adm?" Tap <b>+ Add part</b> to start your list.":""}</p>`;
   return `<div class="card"><div class="cardhead"><h2>Inventory</h2>${low.length?`<span class="pill bad">${low.length} low</span>`:""}</div>${locChips}
     ${adm?`<div class="row" style="flex-wrap:wrap;gap:6px"><label class="btn sm" style="cursor:pointer">📷 Scan receipt / file<input type="file" accept="image/*,application/pdf,.csv,text/csv" data-invscan="1" hidden></label><button class="btn ghost sm" data-invedit="new">+ Add part</button><button class="btn ghost sm" data-invform="receive">Receive</button><button class="btn ghost sm" data-invform="move">Move</button><button class="btn ghost sm" data-invform="count">Count</button><button class="btn ghost sm" data-invform="restock">Restock list</button><button class="btn ghost sm" data-invform="recipes">Parts per repair</button><button class="btn quiet sm" data-invform="loc">Locations</button><button class="btn quiet sm" data-invform="history">History</button></div>`
@@ -1161,6 +1163,7 @@ function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.g
   const mv=(o)=>v.moves.push(Object.assign({id:uid("mv"),at:Date.now(),by},o));
   if(kind==="part"){const name=g("ip-name").trim();if(!name){toast("Give the part a name");return}
     let p=S.invEdit&&S.invEdit!=="new"?invPart(S.invEdit):null;if(!p){p={id:uid("pt")};v.parts.push(p)}
+    p.codes=p.codes||{};document.querySelectorAll("[data-ipcode]").forEach(x=>{const val=x.value.trim();if(val)p.codes[x.dataset.ipcode]=val;else delete p.codes[x.dataset.ipcode]});
     Object.assign(p,{name,sku:g("ip-sku").trim(),unit:g("ip-unit").trim()||"each",cost:g("ip-cost"),minT:g("ip-minT"),tgtT:g("ip-tgtT"),minS:g("ip-minS"),tgtS:g("ip-tgtS")});
     S.invForm=null;S.invEdit=null;saveInv();rr();toast("Part saved");return}
   if(kind==="receive"){const part=g("ir-part"),q=num(g("ir-qty"));if(!part||!(q>0)){toast("Pick a part and a quantity");return}
@@ -1170,25 +1173,48 @@ function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.g
   if(kind==="count"){const l=S.invLoc;const m=stockMap();let n=0;document.querySelectorAll("[data-invcount]").forEach(x=>{const p=x.dataset.invcount;const now=(m[l]||{})[p]||0;const want=num(x.value);if(x.value!==""&&want!==now){mv({kind:"count",part:p,qty:want-now,to:l});n++}});
     S.invForm=null;saveInv();rr();toast(n?`${n} count${n===1?"":"s"} adjusted`:"No changes");return}
   if(kind==="loc"){const name=g("il-name").trim();if(!name){toast("Name the location");return}v.locs.push({id:uid("loc"),name,kind:g("il-kind")||"truck"});saveInv();rr();toast(name+" added");return}
-  if(kind==="scandirect"){invSave("scanorders");if(S.invScan&&S.invScan.data)invSave("scan");return}
-  if(kind==="scanorders"){const sc=S.invScan;if(!sc)return;const lines=[];sc.orders.filter(o=>o.pick&&!o.done).forEach(o=>o.lines.forEach(l=>lines.push(Object.assign({},l,{loc:o.loc,note:`${sc.supplier} #${o.no}${o.date?" ("+o.date+")":""}`,pick:l.match||"new"}))));
+  if(kind==="scandirect"){invSave("scanorders");const L=((S.invScan||{}).data||{}).lines||[];if(L.length&&L.every(l=>l.auto))invSave("scan");else if(L.length){const ck=L.filter(l=>!l.auto).length;toast(ck===L.length?`${ck} line${ck===1?"":"s"} to sort. Once sorted, these go in by themselves next time.`:`${ck} line${ck===1?"":"s"} to sort. The other ${L.length-ck} matched.`)}return}
+  if(kind==="scanorders"){const sc=S.invScan;if(!sc)return;const lines=[];sc.orders.filter(o=>o.pick&&!o.done).forEach(o=>o.lines.forEach(l=>{const m=matchLine(sc.supplier,l.sku,l.description);lines.push(Object.assign({},l,{loc:o.loc,note:`${sc.supplier} #${o.no}${o.date?" ("+o.date+")":""}`,pick:m.id||"new",auto:m.auto,why:m.why}))}));
     /* the same product twice in one import → one new part, not two */
     const seen={};lines.forEach(l=>{if(l.pick!=="new")return;const k=skuKey(l.sku)||l.description.toLowerCase();if(seen[k])l.sameAs=seen[k];else seen[k]=l});
-    sc.data={supplier:sc.supplier,lines};sc.importKeys=sc.orders.filter(o=>o.pick&&!o.done).map(o=>o.key);rr();window.scrollTo(0,0);return}
+    sc.data={supplier:sc.supplier,sup:sc.supplier,lines};sc.importKeys=sc.orders.filter(o=>o.pick&&!o.done).map(o=>o.key);rr();window.scrollTo(0,0);return}
   if(kind==="scancatalog"){const sc=S.invScan;if(!sc)return;const latest={};sc.orders.slice().reverse().forEach(o=>o.lines.forEach(l=>{latest[skuKey(l.sku)||l.description.toLowerCase()]=l}));let np=0,nu=0;
-    Object.values(latest).forEach(l=>{const ex=v.parts.find(p=>l.sku&&skuKey(p.sku)===skuKey(l.sku))||v.parts.find(p=>p.name.toLowerCase()===l.description.toLowerCase());
-      if(ex){if(l.unit_cost>0){ex.cost=String(l.unit_cost);nu++}return}v.parts.push({id:uid("pt"),name:l.description.slice(0,80),sku:l.sku||"",unit:"each",cost:l.unit_cost>0?String(l.unit_cost):"",minT:"",tgtT:"",minS:"",tgtS:""});np++});
+    Object.values(latest).forEach(l=>{const m=matchLine(sc.supplier,l.sku,l.description);const ex=m.auto?invPart(m.id):null;
+      if(ex){if(l.unit_cost>0){ex.cost=String(l.unit_cost);nu++}learnPart(ex,sc.supplier,l.sku,l.description);return}const np0={id:uid("pt"),name:l.description.slice(0,80),sku:l.sku||"",unit:"each",cost:l.unit_cost>0?String(l.unit_cost):"",minT:"",tgtT:"",minS:"",tgtS:""};learnPart(np0,sc.supplier,l.sku,l.description);v.parts.push(np0);np++});
     S.invScan=null;S.invForm=null;saveInv();rr();toast(`${np} part${np===1?"":"s"} added${nu?`, ${nu} price${nu===1?"":"s"} updated`:""}. Counts unchanged.`);return}
   if(kind==="scan"){const sc=S.invScan||{};const D=sc.data||{};const loc=sc.loc||"shop";let n=0,np=0;const note=[D.supplier,D.invoice_no?"#"+D.invoice_no:""].filter(Boolean).join(" ");const made=new Map();
     (D.lines||[]).forEach(l=>{const q=num(l.qty);if(l.pick==="skip"||!(q>0))return;let p=l.pick==="new"?(l.sameAs&&l.sameAs.pick==="new"?made.get(l.sameAs):null):invPart(l.pick);
       if(!p){p={id:uid("pt"),name:(l.description||"Part").slice(0,80),sku:l.sku||"",unit:"each",cost:"",minT:"",tgtT:"",minS:"",tgtS:""};v.parts.push(p);np++;made.set(l,p)}
-      if(num(l.unit_cost)>0)p.cost=String(l.unit_cost);mv({kind:"receive",part:p.id,qty:q,to:l.loc||loc,note:l.note||note});n++});
+      if(num(l.unit_cost)>0)p.cost=String(l.unit_cost);learnPart(p,D.sup||supName(D.supplier),l.sku,l.description);mv({kind:"receive",part:p.id,qty:q,to:l.loc||loc,note:l.note||note});n++});
     if(sc.importKeys)v.imported=(v.imported||[]).concat(sc.importKeys);
     S.invScan=null;S.invForm=null;saveInv();rr();toast(`${n} line${n===1?"":"s"} added${sc.csv?"":" to "+invLocName(loc)}${np?`, ${np} new part${np===1?"":"s"}`:""}`);return}
   if(kind==="recipe"){const k=S.invRec;const part=g("irc-part"),q=num(g("irc-qty"));if(!k||!part||!(q>0)){toast("Pick a part and a quantity");return}(v.recipes[k]=v.recipes[k]||[]).push({part,qty:q});saveInv();rr();return}}
 /* Scan a supplier receipt (photo or PDF): the read-receipt function reads it with Claude; the admin checks it here. */
 /* Supplier order files (CSV), e.g. Ewing's order history export: read right here, no Claude needed (Bradley, Dec 1 2026).
    Columns are found by name; Ewing's "Net Price" like "$76.70 /per 100" is turned into a per-piece cost. */
+/* Supplier codes that learn (Bradley, Dec 1 2026). Each part keeps a code per supplier (p.codes) and the descriptions
+   each supplier has used for it (p.alias). A receipt line goes in by itself only when the supplier's code matches a part
+   AND its description matches one that part is known by; anything else is put in front of the person to sort, and
+   their answer is saved on the part so the same line goes in by itself next time. */
+const SUPPLIERS=["Ewing","SiteOne","Horizon","Home Depot","Lowe's"];
+function supName(x){x=String(x||"").trim();if(/ewing/i.test(x))return "Ewing";if(/site\s*one|john deere landscapes/i.test(x))return "SiteOne";if(/horizon/i.test(x))return "Horizon";if(/home\s*depot/i.test(x))return "Home Depot";if(/lowe/i.test(x))return "Lowe's";return x.slice(0,40)||"Other"}
+const normD=x=>String(x||"").toLowerCase().replace(/(\d)\s*-\s*(\d)/g,"$1-$2").replace(/[^a-z0-9/.-]+/g," ").trim();
+function dSim(a,b){const A=new Set(normD(a).split(" ").filter(Boolean)),B=new Set(normD(b).split(" ").filter(Boolean));if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return n/Math.max(A.size,B.size)}
+function partDescs(p,sup){const a=(p.alias||{})[sup]||[];return [p.name].concat(a,Object.values(p.alias||{}).flat())}
+function partCode(p,sup){return (p.codes||{})[sup]||((!p.codes||!Object.keys(p.codes).length)?p.sku:"")||""}
+/* → {id, auto, why} */
+function matchLine(sup,sku,desc,hint){const v=inv();const k=skuKey(sku);
+  const byCode=k?v.parts.find(p=>skuKey(partCode(p,sup))===k):null;
+  if(byCode){const best=Math.max(...partDescs(byCode,sup).map(d=>normD(d)===normD(desc)?1:dSim(d,desc)));
+    return best>=.6?{id:byCode.id,auto:true,why:""}:{id:byCode.id,auto:false,why:`Same ${sup} code as "${byCode.name}", but the description is different. Is it the same part?`}}
+  const exact=v.parts.find(p=>partDescs(p,sup).some(d=>normD(d)===normD(desc)));
+  if(exact)return k&&skuKey(partCode(exact,sup))&&skuKey(partCode(exact,sup))!==k?{id:exact.id,auto:false,why:`Same description as "${exact.name}" but a different ${sup} code.`}:{id:exact.id,auto:!k,why:k?`New ${sup} code for "${exact.name}". Confirm it's the same part.`:""};
+  let best=null,bs=0;v.parts.forEach(p=>{const x=Math.max(...partDescs(p,sup).map(d=>dSim(d,desc)));if(x>bs){bs=x;best=p}});
+  if(hint&&invPart(hint))return {id:hint,auto:false,why:"Best guess from the receipt reader. Check it."};
+  if(best&&bs>=.5)return {id:best.id,auto:false,why:`Looks like "${best.name}". Check it.`};
+  return {id:"",auto:false,why:`New product (not on your parts list yet).`}}
+function learnPart(p,sup,sku,desc){if(!p||!sup)return;p.codes=p.codes||{};p.alias=p.alias||{};if(sku&&!p.codes[sup])p.codes[sup]=sku;else if(sku&&skuKey(p.codes[sup])!==skuKey(sku))p.codes[sup]=sku;
+  if(!p.sku&&sku)p.sku=sku;if(desc&&normD(desc)!==normD(p.name)){const a=p.alias[sup]=p.alias[sup]||[];if(!a.some(d=>normD(d)===normD(desc))){a.push(desc.slice(0,120));if(a.length>8)a.shift()}}}
 function csvRows(t){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];
   if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
   else if(ch==='"')q=true;else if(ch===","){row.push(f);f=""}else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;row.push(f);f="";if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=ch}
@@ -1203,13 +1229,13 @@ function invCsv(text,fname){const R=csvRows(text.replace(/^\uFEFF/,""));if(R.len
     sku:col("sku","part number","item #","item number","product code"),name:col("product name","description","item description","product"),qty:col("quantity filled","qty shipped","quantity shipped","quantity","qty"),
     price:col("net price","unit price","price"),sub:col("line subtotal","extended","amount","line total"),status:col("status")};
   if(c.name<0||c.qty<0)throw new Error("I couldn't find the product and quantity columns in that file.");
-  const sup=/ewing/i.test(fname)||c.store>=0&&/ewing/i.test(R[0][c.store]||"")||H.includes("ewing store")?"Ewing":"";
+  const sup=/ewing/i.test(fname)||H.includes("ewing store")||c.store>=0&&R.slice(1,4).some(r=>/ewing/i.test(r[c.store]||""))?"Ewing":"";
   const v=inv();const done=new Set(v.imported||[]);const byOrd={};
   R.slice(1).forEach(r=>{const g=i=>i>=0?(r[i]||"").trim():"";const qty=cMoney(g(c.qty));if(!(qty>0))return;
     const ord=g(c.ord)||"file";const o=byOrd[ord]=byOrd[ord]||{no:ord,date:g(c.date),store:g(c.store).split(" - ").slice(0,2).join(" - "),po:g(c.po),job:g(c.job),lines:[]};
     let unit=c.price>=0?cUnit(g(c.price)):0;if(!unit&&c.sub>=0)unit=cMoney(g(c.sub))/qty;
-    const sku=g(c.sku);const m=v.parts.find(p=>sku&&skuKey(p.sku)===skuKey(sku))||v.parts.find(p=>p.name.toLowerCase()===g(c.name).toLowerCase());
-    o.lines.push({description:g(c.name),sku,qty,unit_cost:Math.round(unit*10000)/10000,match:m?m.id:"",ord})});
+    const sku=g(c.sku);const m=matchLine(sup||"Supplier file",sku,g(c.name));
+    o.lines.push({description:g(c.name),sku,qty,unit_cost:Math.round(unit*10000)/10000,match:m.id,auto:m.auto,why:m.why,ord})});
   const truck=(v.locs.find(l=>l.kind==="truck")||{}).id||"shop";
   const orders=Object.values(byOrd).map(o=>{const tag=(o.po+" "+o.job);return Object.assign(o,{key:(sup||"csv")+":"+o.no,pick:STOCKY.test(tag)&&!done.has((sup||"csv")+":"+o.no),loc:/truck/i.test(tag)?truck:"shop",done:done.has((sup||"csv")+":"+o.no)})})
     .sort((a,b)=>Date.parse(b.date||0)-Date.parse(a.date||0));
@@ -1226,7 +1252,7 @@ async function invScan(file){if(/\.csv$/i.test(file.name||"")||/csv/.test(file.t
     const r=await sb.functions.invoke("read-receipt",{body:{file:b64,media_type:mt,parts:inv().parts.map(p=>({id:p.id,name:p.name,sku:p.sku||""}))}});
     let d=r&&r.data;if(r&&r.error){try{d=await r.error.context.json()}catch(e){}}
     if(!d||d.error||!Array.isArray(d.lines))throw new Error((d&&d.error)||"The receipt reader isn't set up yet (read-receipt function in Supabase).");
-    d.lines.forEach(l=>{l.pick=l.match||"new"});S.invScan={data:d,loc:S.invLoc&&S.invLoc!=="all"?S.invLoc:"shop"}}
+    const sup=supName(d.supplier);d.lines.forEach(l=>{const m=matchLine(sup,l.sku,l.description,l.match);l.pick=m.id||"new";l.auto=m.auto;l.why=m.why});d.sup=sup;S.invScan={data:d,loc:S.invLoc&&S.invLoc!=="all"?S.invLoc:"shop"}}
   catch(e){S.invScan={err:(e&&e.message)||String(e)}}
   if(S.invForm==="scan")rr()}
 /* Status tab: parts used on this job, and profit before labor */
