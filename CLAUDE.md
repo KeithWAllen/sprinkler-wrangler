@@ -77,6 +77,7 @@ Where things are (how-to for the websites):
 
 ## Working style
 - Make the change, check it, push it, then tell the user in one or two plain sentences what changed and to refresh.
+- **Change log (Bradley and Keith, Dec 1 2026):** every app change gets an entry at the top of the right date in `CHANGELOG.md`, in the same commit: What / Where / Check / Status / Who / Code (the commit's short hash, added in a follow-up edit or left as the commit subject if the hash isn't known yet). New entries start as **Not checked yet**. When Bradley or Keith says something works or broke, update that entry's Status (**Works ✓ (who, date)** / **Broken ✗ (what)** / **Waiting on setup**) and keep **Open issues** at the top current. Bradley and Keith read each other's entries there.
 - Ask before anything that deletes customer data, changes payments, or can't be undone.
 - **Bradley's copy (from Nov 29 2026):** the live app on `main` is Bradley's copy. Bradley's edits are the direction going forward, and when Keith and Bradley disagree, Bradley's call stands. Keith may still make changes; if one would undo something Bradley did, say so and check with Bradley first.
 - Backup of the app before Bradley's copy took over: branch `backup/2026-11-29` on GitHub (and a zip in Keith's Google Drive). Never delete or push to that branch.

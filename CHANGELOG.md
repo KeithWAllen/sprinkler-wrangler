@@ -1,0 +1,278 @@
+# Sprinkler Wrangler change log
+
+Every change to the app, newest first, from when Bradley started making changes (Nov 29, 2026).
+Bradley and Keith both add to this file, so each of you can see what the other changed.
+
+**Each entry**
+- **What**: the change, in plain words
+- **Where**: where to find it in the app
+- **Check**: how to tell it works
+- **Status**: one of
+  - **Works ✓** (who checked, date)
+  - **Broken ✗** (what went wrong)
+  - **Not checked yet**
+  - **Waiting on setup** (needs something done outside the app first)
+- **Who** and **Code**: who asked for it, and the GitHub change number(s), to find or undo it
+
+**Keeping it up to date**: Claude adds an entry for every change, set to "Not checked yet". When you try something,
+tell your Claude what happened ("the box ovals work", "Pay now never turned Paid") and it updates the status.
+If something breaks, the Code numbers show exactly which change to look at or undo.
+
+---
+
+## Open issues
+
+- **Stripe test payment never turned Paid** (Nov 30). The sandbox checkout opened and the $95 payment went through,
+  but the invoice stayed Unpaid: Stripe's "paid" notice isn't reaching the app. Fixed by the Stripe Connect setup
+  (below, Waiting on setup). Status: **Broken ✗** until that setup is done.
+
+---
+
+## Dec 1, 2026
+
+### 2-wire tree: valve boxes act as one stop
+- **What**: Decoders marked *Same valve box* sit inside one oval. The box's three + bubbles sit centered under it,
+  like a single decoder's, and branches and the next decoder come off the middle of the oval. Each decoder in the box
+  still has its own color.
+- **Where**: 2-Wire tab → Open 2-wire tree editor
+- **Check**: Put 3 decoders in one box. Tap any of them: the + bubbles sit under the box's middle. Add a branch: it
+  hangs under the box, not off the far end.
+- **Status**: Oval: **Works ✓** (Bradley, Dec 1). Centered bubbles: **Not checked yet**
+- **Who**: Bradley · **Code**: f9c3508, 8dfce10, 79ae7af
+
+### 2-wire tree: one way of tapping
+- **What**: The *Tap = change color* / *Tap = open* buttons are gone. First tap on a decoder opens it; tapping it again
+  steps its color (good → shorted solenoid → shorted decoder → no communication → not checked).
+- **Where**: 2-wire tree editor
+- **Check**: Tap a decoder once: it opens and the color doesn't change. Tap again: it turns green.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: d2d44b0
+
+### 2-wire tree: build with + bubbles
+- **What**: Three + bubbles under the decoder you're on: branch left, next decoder, branch right. The controller has
+  one + to start (zone 1), then a + to the left and right of its runs that steps further out each time. New decoders
+  number themselves. Empty wire runs are removed. The *Leg from controller* buttons are gone.
+- **Where**: 2-wire tree editor
+- **Check**: New tree: one + under C. Tap it (zone 1). Bubbles appear under 1, and C shows a + left and right.
+- **Status**: **Works ✓** (Bradley, Dec 1, from screenshots)
+- **Who**: Bradley · **Code**: 2994e11, 2ffef78, 9f74bd2, 7413513, 49642c9, bf91e1e, d57e47e
+
+### Controller page: no 2-wire box; movable camera button
+- **What**: The *2-wire path* box on the controller page is gone (it's all on the 2-Wire tab). The 📷 button can be
+  dragged anywhere and stays where you leave it; a tap still opens the camera.
+- **Where**: Controllers tab; 📷 on Mainline, Controllers, 2-Wire and Zones
+- **Check**: Drag the 📷 somewhere, change tabs and refresh: it stays put. Tap it: the camera opens.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 09529d3
+
+### Training mode survives a refresh
+- **What**: Pulling down to refresh keeps you in training, on the same practice job and tab. Exit training or signing
+  out turns it off. Closing the tab also starts fresh.
+- **Where**: Account menu → Training mode
+- **Check**: In training, open a practice job and refresh: still orange, same job.
+- **Status**: **Works ✓** (Bradley, Dec 1)
+- **Who**: Bradley · **Code**: 074ca02
+
+### Inventory: supplier codes that learn
+- **What**: Each part keeps a code per supplier (Ewing, SiteOne, Horizon…) and the descriptions each supplier uses.
+  A receipt line goes in by itself only when the code and description both match; otherwise it's marked *Check* for
+  someone to sort, and the answer is remembered for next time.
+- **Where**: Inventory → 📷 Scan receipt / file; a part's **Supplier codes** box
+- **Check**: Import the Ewing file twice: the second time, lines match without sorting.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 307aa89
+
+### Inventory: Ewing order file import
+- **What**: Ewing's order history export goes straight into Inventory. Pick the stock orders (Shop / Stock / Truck are
+  ticked for you), then **Add to stock**. Prices "per 100" become per piece. Orders already imported show
+  *Already added*. **Add all products to my parts list** builds the parts list without changing counts.
+- **Where**: Inventory → 📷 Scan receipt / file → pick the .csv
+- **Check**: Import the Ewing file: 29 orders listed, 7 ticked.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: c75404f, 8d81c99
+
+### Inventory: scan a receipt photo
+- **What**: Photo or PDF of a supplier receipt is read by Claude (supplier, invoice #, lines, part numbers, quantities,
+  costs) and shown for checking before it's added to stock.
+- **Where**: Inventory → 📷 Scan receipt / file
+- **Check**: Scan a real receipt: "Check the receipt" lists its lines.
+- **Status**: **Waiting on setup**: needs the `read-receipt` function and a Claude API key in Supabase
+  (supabase/functions/RECEIPT-SETUP.md)
+- **Who**: Bradley · **Code**: c6b2056
+
+### Inventory
+- **What**: New Inventory tab: Shop and trucks, parts list with cost and low / restock levels, Receive, Move, Count,
+  History. *Parts per repair* takes parts off the job's truck when work is marked Done. The Status tab shows parts
+  used, parts cost and profit before labor. Low stock in the 🔔 bell; Restock list with Copy list.
+- **Where**: Home → Inventory; job → Status tab → Parts used
+- **Check**: Add a part, Receive 10 to Shop, Move 3 to Truck 1: Shop 7, Truck 1 3.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 2c80c08
+
+---
+
+## Nov 30, 2026
+
+### Connect with Stripe
+- **What**: Admin settings → Invoices & payments → Stripe → **Connect with Stripe**, like Zoho. Customer payments go
+  straight to the connected Stripe account.
+- **Where**: Admin settings → Invoices & payments
+- **Check**: Tap Connect with Stripe, approve in Stripe: back in the app it says Connected.
+- **Status**: **Waiting on setup**: Stripe platform account + Supabase steps (STRIPE-SETUP.md → "Stripe Connect setup")
+- **Who**: Bradley · **Code**: 903156b
+
+### Jobs list shows the invoice amount
+- **What**: Once a job is invoiced, the Jobs list shows the invoice amount ("invoice") instead of the estimate total.
+- **Where**: Home → Jobs
+- **Check**: The declined test job shows $95.00 invoice, not $585.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: a8615a4
+
+### Customer link refreshes when the report changes
+- **What**: Any change to what the report shows makes a fresh customer link the next time you send it.
+- **Where**: Estimate → Send to the customer
+- **Check**: Change something, send again: the link's report has the change.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 63efc34
+
+### No controller setup form
+- **What**: New jobs open straight to the job. The Controllers tab starts with a blank Controller A card (brand,
+  product line, zones). *+ Add another controller* adds another card. Fixed / Modular / 2-wire is only asked after the
+  brand, and only when the product line doesn't decide it.
+- **Where**: New job → Controllers tab
+- **Check**: Create a job: no setup screen. Controllers tab: a blank card.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 7ae7849, b63d26b, 4e6e0d7, 08d6ad5
+
+### Report photos no longer show "not available"
+- **What**: Fixed photos showing "Photo not available on this device" on the Report tab.
+- **Where**: Report tab
+- **Check**: Photos show on the report.
+- **Status**: **Works ✓** (Bradley, Nov 30)
+- **Who**: Bradley · **Code**: 24e473e
+
+### Map pins from the 2-wire tree and from repairs
+- **What**: Recording a decoder saves your GPS and drops a zone valve pin (Z + zone) on the map; changing its zone
+  renames the pin. Every repair logged on Zones / Mainline drops a red R pin. Needs the map's satellite view.
+- **Where**: 2-wire tree; Zones and Mainline; Map tab
+- **Check**: On a real property with the satellite view set: add a decoder with a zone, and a Z pin appears where you stand.
+- **Status**: **Not checked yet** (location saving works; pins not yet seen on a real property)
+- **Who**: Bradley · **Code**: f60eae8, b9f28a1, 9669404, 521db90
+
+### 2-Wire page and "Build the 2-wire tree" price
+- **What**: A 2-Wire tab between Controllers and Zones for 2-wire controllers: overcurrent, the tree, path drawing and
+  the camera. A per-zone flat rate to locate valves / decoders and build the tree, Recommended until overcurrent is
+  marked, then Urgent.
+- **Where**: 2-Wire tab
+- **Check**: A 2-wire controller shows the 2-Wire tab; the locate line is on the estimate.
+- **Status**: **Works ✓** (Bradley, Nov 30, in use)
+- **Who**: Bradley · **Code**: d6cf52f, 7e96320
+
+### Photos: floating camera button
+- **What**: No "Photo required" pop-up. A 📷 button on Mainline, Controllers, 2-Wire and Zones ties the photo to what
+  you're on; it shows on that card and on the report.
+- **Where**: Those tabs
+- **Check**: Take a photo on a zone: it shows on the zone card and the report.
+- **Status**: **Works ✓** (Bradley, Nov 30)
+- **Who**: Bradley · **Code**: 91b30a2, 4235c0b
+
+### Completed work: approved items only
+- **What**: Status tab lists only what the customer approved, each Started / Not finished / Done. Once anything is
+  Started or Done, the customer can't change their answer (locked groups included).
+- **Where**: Job → Status tab
+- **Check**: Decline one item in the customer view: it isn't listed.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: b290d8c
+
+### Lock estimate items together
+- **What**: Lock dependent repairs together; the customer accepts or declines them as a group.
+- **Where**: Estimate → Locked items
+- **Check**: Lock two items, open the customer view, accept one: both are accepted.
+- **Status**: **Not checked yet** (customer link not yet tried)
+- **Who**: Bradley · **Code**: 13d3a41
+
+### Report shows controller programming
+- **What**: Programs (start times, days, seasonal adjust, run times) always print under the controller.
+- **Where**: Report tab
+- **Check**: Fill in a program, issue a new revision: it's on the report and the customer link.
+- **Status**: **Not checked yet** (Bradley's test link was older than this change)
+- **Who**: Bradley · **Code**: 96cd9b5
+
+### Mainline: water sources
+- **What**: Mainline 1, 2… buttons like the Zones page; each water source has its own backflow. Pump / well has no
+  meter questions. Water on?, Mainline looped? (shut off all sources). RPZ required for well, reclaimed, and looped
+  mixed sources, with Replace with an RPZ selected automatically.
+- **Where**: Mainline tab
+- **Check**: Add a well source with a DCVA: flagged "code violation and health hazard" and Replace with RPZ picked.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 01efe0e, 5069180, c63471b
+
+### Controller modules, base parts and faceplates
+- **What**: Module lists show the real base / power parts per line (part numbers), slot numbers, stations per module
+  and a no-room check. 2-wire controllers list their decoder modules. Faceplate section: working? → replace or upgrade
+  (Pro-C → HPC, ICC2 → HCC). Prices per brand and model for modules and faceplates.
+- **Where**: Controllers tab → Modules / Faceplate; Admin → Price sheet
+- **Check**: Hunter ICC2 shows Power module 904600 + ICM-800 in slot 1.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 57e278b, 3a6e8e7, 7a3a7e8, 5db285f, 1a78912, 06ef088, a4e453e
+
+### Controller lines and versions
+- **What**: The product line sets the controller type and sizes. Lines added or detailed: Toro Tempus / Evolution /
+  TMC; Rain Bird ESP-Me3, LXME2, LXIVM, ESP-LXD; Hunter Pro-C / HPC, ICC2 / HCC (incl. WVOM), ACC2, MCC, I-Core, NODE;
+  Weathermatic; Irritrol; Orbit.
+- **Where**: Controllers tab → Brand → Product line → Version
+- **Check**: Pick Hunter → Pro-C: it asks the Version, not Fixed / Modular.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: b6046e9, 723e9e1, 3469efe, 442883f, 17478c7, fe19bd8, e3d9239, 6df2d28, 5662ac2,
+  322874f, a839fe2, 01c96c4, 125f553, 4b6e400
+
+### Zones and ohm readings
+- **What**: Short ohm reading can be deferred to the zone (bad solenoid). Valves tied to one zone: run new wire or
+  splitter module, plus feet of wire, on that zone. Zone valve Replace asks the new valve's size, brand and line.
+- **Where**: Controllers → wire readings; Zones tab → valve
+- **Check**: Mark a zone Short → Defer: no wire repair added; the zone shows the solenoid note.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 6668084, 106235d, 3c16cee
+
+### Rain sensor, master valve and isolation valve
+- **What**: Rain sensor not present / not working / bypassed: one Recommend toggle + wired or wireless. Master valve
+  Install and Replace pick size, brand and line. Isolation valve Replace picks the new valve's size and type.
+- **Where**: Controllers tab (rain sensor); Mainline tab (valves)
+- **Check**: Rain sensor "Not working": Recommend is on, with Wired / Wireless.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: f500f69, f3ad745, d4d94ae, f60ae92
+
+---
+
+## Nov 29, 2026
+
+### Valve prices follow the audit
+- **What**: Valve prices: standard by size, then brand, then product line (blank uses the level above).
+- **Where**: Admin → Price sheet → Valves
+- **Check**: Set a Hunter price for a 1" zone valve: a Hunter 1" replace uses it.
+- **Status**: **Not checked yet**
+- **Who**: Bradley · **Code**: 96ba294
+
+### Zone and master valves: Size, Brand, Product line, Condition
+- **What**: No valve type question; the flat rate comes from size / brand.
+- **Where**: Zones tab → valve; Mainline → master valve
+- **Status**: **Not checked yet**
+- **Who**: Keith · **Code**: 5c02022
+
+### Master valve failure from meter flow
+- **What**: Flow at the meter (irrigation side) with a master valve present marks it failed and selects Replace.
+- **Where**: Mainline tab
+- **Status**: **Not checked yet**
+- **Who**: Keith · **Code**: 51a8342
+
+### Master valve position wording; typing fix
+- **What**: Master valve position says Upstream / Downstream of backflow preventer. Typing no longer kicks you out
+  of text boxes.
+- **Where**: Mainline tab
+- **Status**: **Not checked yet**
+- **Who**: Keith · **Code**: 3afd6fb
+
+### Handover to Bradley
+- **What**: Project guide for Claude (CLAUDE.md), and the database step to make Bradley chief admin. Backup of the app
+  before Bradley's changes: branch `backup/2026-11-29`.
+- **Who**: Keith · **Code**: 2869b2f, 783691a, ab9b258, 0f0f60f, 77b2716, 56c3a95, 06009c5
