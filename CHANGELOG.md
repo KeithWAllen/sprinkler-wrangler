@@ -42,7 +42,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Brand Hydro-Rain → HSC → conventional shows the module list with 2 factory HSC-800-MD.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Orbit and Hydro-Rain controllers from sheet
+- **Code**: 6d3b96c
 
 ### Irritrol controllers updated from Bradley's sheet
 - **What**: Loaded "Irritrol Irrigation Controllers and Modules" (Bradley, Dec 1): new lines **Life Series (Wi-Fi)**
