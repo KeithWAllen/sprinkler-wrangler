@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   test is already due).
 - **Where**: Mainline tab → mainline repair → Where is it?; Estimate
 - **Check**: Mainline repair → Upstream of backflow: the estimate gets a backflow test. Downstream: it doesn't.
-- **Status**: Not checked yet
+- **Status**: Test after backflow repair / replace: **Works ✓** (Bradley, Dec 1). Upstream work: **Not checked yet**
 - **Who**: Bradley
 - **Code**: f3a32b4
 
