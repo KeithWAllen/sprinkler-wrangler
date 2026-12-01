@@ -30,6 +30,25 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Hunter controllers updated from Bradley's sheet
+- **What**: Loaded "Hunter Irrigation Controllers and Modules" (Bradley, Dec 1):
+  - New lines: **Pro-HC (PHC)** fixed 6 / 12 / 24, **HC (Hydrawise)** fixed 6 / 12, **ACC (legacy)**: conventional
+    12–42 (2 factory A2M-600 + 5 bays), converted with ADM-99 (2-wire, 99), ACC-99D decoder (2-wire, 99).
+  - **NODE** now has versions: NODE 1 / 2 / 4 / 6 and NODE-BT 1 / 2 / 4.
+  - **Pro-C and HPC hybrid** use the **PC-DM** module: 4 base + 28 decoder stations = 32.
+  - **PCM-900 / PCM-1600 need a PCM-300 in slot 1** (the module list warns if not). Legacy **PC-300** now takes
+    PCM-300 / 900 / 1600 in 3 slots, up to 22.
+  - **ACC2 conventional**: the 12-station base is the two factory A2M-600s (each can be marked failed), main deck 884200
+    has no stations of its own. 9 bays × 6 = 54.
+  - I-Core DUAL48M note: the slots after it can hold ICM-600s, still 48 total.
+  - Replacement price sizes now follow the slot rules (e.g. ICC2 plastic 8–32 in 4s, then 38; MCC 8–48 in 8s, then
+    54; Pro-C 4 / 7 / 10 / 13 / 16 / 23).
+- **Where**: Controllers tab (product line, Version, module list); Price sheet → Replace controller
+- **Check**: Hunter → Pro-HC shows 6 / 12 / 24. Pro-C with a PCM-900 and no PCM-300 shows the slot 1 warning.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Hunter controllers from sheet
+
 ### Controller replacement prices by brand, product line and stations
 - **What**: Replace controller is now priced like faceplates: Standard → Brand → Product line → Station count
   (e.g. Hunter → X2 → 8-station). The most specific price you've set wins; blanks use the level above. The
