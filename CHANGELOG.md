@@ -41,6 +41,10 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Stations, with sizes worked out from the base and the modules that fit: ACC2 decoder 75 / 150 / 225, ESP-LXD
   50 / 125 / 200, LXIVM 60, LXIVM Pro 240, MCC two-wire 54 / 108, SmartWire 48 / 96, ICC2 metal 8–54, etc. Replacing a
   controller asks the new one's **Version** when the line has several.
+- **Fix 2 (Dec 1)**, from Bradley's earlier controller info: Tempus Pro / Outdoor is 4–16 with 4-station expansion
+  modules (4 / 8 / 12 / 16; its controller card now also has a 4-station base, 3 module slots, max 16). Wireless (WVOM)
+  and MCC hybrid versions get one price per version (wireless valves count toward the total, so no size list).
+  SmartLink is left off the replacement prices (it's a cellular add-on, not a controller).
 - **Check**: Set Hunter → X2 → 8-station to a price. On a job, Replace controller with a new Hunter X2 8-station:
   the estimate shows that price.
 - **Status**: Not checked yet
