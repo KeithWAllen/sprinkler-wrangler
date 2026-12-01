@@ -640,6 +640,17 @@ function copyZone(j,src,withRepairs){const z=JSON.parse(JSON.stringify(src));z.i
   j.zones.push(z);return z}
 function comp(){return {present:"",pos:"",size:"",type:"",condition:"",action:"none"}}
 /* Backflow test is due when there's no tag/record, or the last test is over 12 months old */
+/* Backflow test after work that opens the line upstream of it (plumbing side) or on the backflow itself
+   (Bradley, Dec 1 2026; TCEQ: test after installation or repair). Returns why, or "". */
+function bfTestAfter(m){const bf=m.bf||{};if(bf.present!=="yes")return "";
+  if(bf.action==="repair"||bf.action==="replace")return bf.action==="repair"?"after backflow repair":"after backflow replacement";
+  const up=[];if(pipeLeak(m)&&((m.leak.list||[]).length?m.leak.list:[{}]).some(r=>r.pos==="upstream"))up.push("mainline");
+  const mv=m.mv||{},iso=m.iso||{},prv=m.prv||{};
+  if(mv.present==="yes"&&mv.pos==="upstream")up.push("master valve");
+  if(iso.present==="yes"&&iso.pos==="upstream"&&iso.action==="replace")up.push("isolation valve");
+  if(iso.present==="no"&&compInstall("iso",iso))up.push("isolation valve");
+  if(prv.present==="yes"&&prv.pos==="upstream"&&(prv.action==="repair"||prv.action==="replace"))up.push("PRV");
+  return up.length?"after "+up.join(", ")+" work upstream of the backflow":""}
 function bfTestDue(m){const bf=m.bf||{};if(bf.present!=="yes")return false;if(bf.testRec==="unknown")return true;if(bf.testRec==="tag"&&bf.lastTest){return addMonths(new Date(bf.lastTest+"T12:00"),12)<new Date()}return false}
 function newMainline(n){return {id:uid("m"),name:"Mainline "+(n||1),meters:[{src:"city",num:"",reading:"",flow:"",side:""}],bf:{present:"",size:"",type:"",insulated:"",condition:"",action:"none"},prv:comp(),iso:comp(),mv:comp(),leak:{visible:"",location:"",atZoneValve:"",repairs:1},custom:[],notes:""}}
 function newController(n){return {id:uid("c"),name:"Controller "+String.fromCharCode(64+(n||1)),brand:"",model:"",location:"",wiring:"conventional",modular:"no",modules:[],rain:"",zones:5,power:"yes",powerIssue:"",programs:[{id:uid("p"),name:"A",starts:"",days:[],seasonal:100,runtimes:{}}],ohms:{},overcurrent:"",ocZones:"",badDecoders:"",act:{},notes:""}}
@@ -895,7 +906,7 @@ function buildEstimate(j){
     const sec=m.name||"Mainline";
     if(pipeLeak(m,j))((m.leak.list||[]).length?m.leak.list:[{}]).forEach(r=>{const sk=sizedKey("main_rep",r.size);const fk=sizedKey("main_ft",r.size).k;const ft=num(r.ft);
       addX(sec,sk.k,fk,ft-3,`Mainline leak repair${sk.given?", "+sizeLabel(sk.code)+" pipe":""}${ft?`, ${ft} ft`:""}${m.leak.location?" — "+m.leak.location:""}`)});
-    if(bfTestDue(m))add(sec,"bf_test",1);
+    if(bfTestDue(m))add(sec,"bf_test",1);else if(bfTestAfter(m))add(sec,"bf_test",1,bfTestAfter(m));
     if(m.bf.present==="no"){if(m.bf.noneAction!=="note"){add(sec,"bf_install",1,m.bf.newType||"");add(sec,"bf_test",1,"installation test");if(m.bf.permit==="required")add(sec,"bf_permit",1)}}else{const a=m.bf.action;if(a==="repair"||a==="replace")addBf(sec,a,m.bf);const notIns=m.bf.insulated==="no";if((m.bf.insulated!=="yes"&&m.bf.insulate==="yes")||a==="insulate"||(a==="replace"&&notIns&&m.bf.insulate!=="no"))add(sec,"bf_insulate",1);if(notIns&&m.bf.insPipe==="yes")add(sec,"bf_ins_pipe",1)}
     [["prv","prv"],["iso","iso"],["mv","mv"]].forEach(([k,p])=>{const c=m[k]||{};
       const vdesc=o=>[bn(o),realLine(o.line)].filter(Boolean).join(" ");
@@ -1968,7 +1979,7 @@ function mainlineTab(){const j=job();
     ${(()=>{const pz=passingZones(j);return pz.length?`<p class="note small" style="margin:0">Zone valve passing water: ${pz.map(z=>esc(zoneTag(j,z))).join(", ")} (marked on the Zones page).</p>`:`<p class="small muted" style="margin:0">A zone valve passing water shows up when you check the zones: mark it there under Zone valve → Passing water.</p>`})()}
     ${!lc.includes("pipe")?"":`<h4 style="margin-top:8px">Mainline break</h4>${seg("Leak visible?",b+".leak.visible",YN)}
     ${m.leak.visible==="yes"?fld("Leak location",b+".leak.location","text",'placeholder="e.g. 6 ft left of backflow, under walk"'):`<p class="small muted">Not visible yet. Plan to locate the leak; add a repair below for each one.</p>`}
-    <div class="q"><span class="ql">Mainline repairs</span>${(m.leak.list||[]).map((r,ri)=>`<div class="grid3" style="align-items:end">${sizeSel("Pipe size *",`${b}.leak.list.${ri}.size`)}${fld("Feet of pipe *",`${b}.leak.list.${ri}.ft`,"number",'data-rr="1"')}<div>${(m.leak.list||[]).length>1?delBtn("mlr:"+mi+":"+ri,"Remove"):""}</div></div>${!r.size||!num(r.ft)?`<p class="small" style="margin:0;color:var(--bad)">Pick the pipe size and feet for this repair.</p>`:""}`).join("")}
+    <div class="q"><span class="ql">Mainline repairs</span>${(m.leak.list||[]).map((r,ri)=>`<div class="grid3" style="align-items:end">${sizeSel("Pipe size *",`${b}.leak.list.${ri}.size`)}${fld("Feet of pipe *",`${b}.leak.list.${ri}.ft`,"number",'data-rr="1"')}<div>${(m.leak.list||[]).length>1?delBtn("mlr:"+mi+":"+ri,"Remove"):""}</div></div>${seg("Where is it?",`${b}.leak.list.${ri}.pos`,[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]])}${r.pos==="upstream"?`<p class="small muted" style="margin:0">Upstream of the backflow: a backflow test is added after the repair.</p>`:""}${!r.size||!num(r.ft)?`<p class="small" style="margin:0;color:var(--bad)">Pick the pipe size and feet for this repair.</p>`:""}`).join("")}
       <p class="small muted" style="margin:0">A repair covers the first 3 ft; longer runs add pipe by the foot, on the same line.</p><div><button class="btn ghost sm" data-add="${b}.leak.list" data-tpl="mainrep">+ Add mainline repair</button></div></div>`}</div>`})():""}
   <div class="combo ${m.bf.present==="no"?"bad":""}"><h4>Backflow preventer</h4>
     ${seg("Backflow preventer present?",b+".bf.present",[["yes","Yes"],["no","Not present"]])}

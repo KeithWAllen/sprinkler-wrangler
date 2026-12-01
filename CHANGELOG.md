@@ -30,6 +30,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Backflow test after work upstream of the backflow
+- **What**: A backflow test is added to the estimate after work that opens the line on the plumbing side of the
+  backflow, or on the backflow itself: mainline repair marked **Upstream of backflow** (new "Where is it?" question on
+  each mainline repair), master valve upstream (relocate), isolation valve upstream marked Replace, installing an
+  isolation valve, PRV work on the plumbing side, and backflow repair or replace. The line says why, e.g.
+  "Backflow test — after mainline work upstream of the backflow". Only one test per mainline (none added twice if the
+  test is already due).
+- **Where**: Mainline tab → mainline repair → Where is it?; Estimate
+- **Check**: Mainline repair → Upstream of backflow: the estimate gets a backflow test. Downstream: it doesn't.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Backflow test after upstream work
+
 ### Flow at the meter: pick what's causing it
 - **What**: When water flows at the meter with the system off, the mainline page now asks **What's causing it?**
   (pick all that apply): Mainline break, Master valve not closing. Only **Mainline break** adds a mainline leak
