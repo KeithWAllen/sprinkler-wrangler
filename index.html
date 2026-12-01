@@ -2082,7 +2082,8 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
     if(ed&&opts.plus&&opts.plus[0]===li&&P[opts.plus[1]]){const k=opts.plus[1];const px=X(P[k].c),py=Y(P[k].r);const pr=10;
       const pb=(x,y,dir,t)=>`<g data-tplus="${li}|${k}|${dir}" class="tn"><title>${t}</title><circle cx="${x}" cy="${y}" r="${pr+9}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${pr}" fill="#1D6B47"/><text x="${x}" y="${y+5.5}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff" pointer-events="none">+</text></g>`;
       nodes+=pb(px-CW*0.52,py,"L","Branch left from here")+pb(px,py+RH*0.5,"D","Next decoder down the wire")+pb(px+CW*0.52,py,"R","Branch right from here")}
-    if(ed&&!(opts.plus&&opts.plus[0]===li&&opts.plus[1]===ds.length-1&&ds.length)){const g=start[li].end;const last=ds.length?[X(P[ds.length-1].c),Y(P[ds.length-1].r)]:o;const gx=X(g.c),gy=Y(g.r);
+    /* the dashed + only on a leg with no decoders yet; otherwise the three + bubbles do the adding */
+    if(ed&&!ds.length){const g=start[li].end;const last=ds.length?[X(P[ds.length-1].c),Y(P[ds.length-1].r)]:o;const gx=X(g.c),gy=Y(g.r);
       lines+=seg(last[0],last[1],gx,gy,"ghost");
       nodes+=`<g data-tadd="${li}" class="tn"><title>Add the next decoder on Leg ${li+1}</title><circle cx="${gx}" cy="${gy}" r="${R-3}" fill="var(--surface,#fff)" stroke="#1D6B47" stroke-width="2" stroke-dasharray="4 3"/><text x="${gx}" y="${gy+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#1D6B47" pointer-events="none">+</text><circle cx="${gx}" cy="${gy}" r="${R+8}" fill="transparent"/></g>`}});
   const W=X(maxC)+PAD+(ed?40:0)+(ed&&minC<0?0:0),H=Y(maxR)+PAD+10;
