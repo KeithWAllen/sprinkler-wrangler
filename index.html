@@ -2086,7 +2086,11 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
     const br=tw.breaks.find(x=>x.li===li);const oc=c.overcurrent==="yes"&&L.oc==="yes"?splitRange(L):null;const cut=br&&!(oc&&oc.done)?br.reach+1:-1;
     const kind=i=>i===cut||(oc&&oc.done&&oc.single&&i===oc.lo)?"cut":oc&&i>=oc.lo&&i<=oc.hi?"oc":"";
     let o;if(L.from&&roots.indexOf(li)<0){const [pl,k]=L.from.split(":").map(Number);const pp=(pos[pl]||[])[k-1];o=pp?[X(pp.c),Y(pp.r)]:[X(0),Y(0)]}else o=[X(0),Y(0)];
-    ds.forEach((d,k)=>{const from=k===0?o:[X(P[k-1].c),Y(P[k-1].r)];lines+=seg(from[0],from[1],X(P[k].c),Y(P[k].r),kind(k))});
+    /* decoders in the same valve box sit in one ellipse (Bradley, Dec 1 2026); the wire runs to the box, not between its decoders */
+    ds.forEach((d,k)=>{if(k>0&&d.box)return;let j=k-1;while(j>0&&ds[j].box)j--;const from=k===0?o:[X(P[j].c),Y(P[j].r)];lines+=seg(from[0],from[1],X(P[k].c),Y(P[k].r),kind(k))});
+    {let g=null;const flush=()=>{if(g&&g.length>1){const xs=g.map(k=>X(P[k].c));const y=Y(P[g[0]].r);const x0=Math.min(...xs)-R-7,x1=Math.max(...xs)+R+7,h=2*R+14;
+        lines+=`<rect x="${x0}" y="${y-h/2}" width="${x1-x0}" height="${h}" rx="${h/2}" fill="rgba(46,158,91,.08)" stroke="#7a8288" stroke-width="2"/>`}g=null};
+      ds.forEach((d,k)=>{if(k>0&&d.box&&g)g.push(k);else{flush();g=[k]}});flush()}
     if(oc&&oc.hi>=ds.length&&ds.length){const l=P[ds.length-1];lines+=seg(X(l.c),Y(l.r),X(l.c),Y(l.r)+RH*0.6,kind(ds.length))}
     ds.forEach((d,k)=>{const p=P[k];const cl=dstCls(d.st);const fill=COL[cl]||"#fff";const lab=d.zones||("D"+(k+1));const fs=lab.length>4?9:lab.length>2?12:14;
       const dupA=d.addr&&zoneList(d).some(z=>dz.includes(z));const isSel=sel&&sel[0]===li&&sel[1]===k;
