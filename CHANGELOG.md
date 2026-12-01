@@ -37,8 +37,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   instead of just the old model's name. PRV, isolation valve, master valve and zone valve already said "with …".
 - **Where**: Estimate, Report, customer link, Status and Invoice (all use the same line)
 - **Check**: DCVA marked Replace with the new type RPZ: the estimate line says "with RPZ" and shows your RPZ price.
-- **Status**: **Not checked yet** (passed Claude's test copy). Jobs already issued keep the old wording until you issue
-  a new revision.
+- **Status**: **Works ✓** (Bradley, Dec 1: "Replace DCVA backflow preventer with Watts 009 / 909 RPZ", RPZ price)
 - **Who**: Bradley · **Code**: see "Replacements name the new unit" commit, Dec 1
 
 ### Removing a controller no longer leaves duplicate zones
@@ -224,7 +223,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   mixed sources, with Replace with an RPZ selected automatically.
 - **Where**: Mainline tab
 - **Check**: Add a well source with a DCVA: flagged "code violation and health hazard" and Replace with RPZ picked.
-- **Status**: **Not checked yet**
+- **Status**: RPZ rule: **Works ✓** (Bradley, Dec 1: Mainline 2 DCVA set to Replace with RPZ). Rest **Not checked yet**
 - **Who**: Bradley · **Code**: 01efe0e, 5069180, c63471b
 
 ### Controller modules, base parts and faceplates
