@@ -2134,7 +2134,7 @@ function twEditor(c,b,ci){const dz=dupZones(c);const t=(c.legs||[]).length?twSvg
 const TE={open:false,ci:0,vb:{x:0,y:0,w:400,h:600},sel:null,mode:"status",ptrs:new Map(),g:null,raf:0,W:400,H:600};
 function teCtl(){const j=job();return j&&j.controllers[TE.ci]}
 function openTree(ci){const j=job();if(!j)return;const c=j.controllers[ci];if(!c)return;TE.last=null;c.legs=c.legs||[];twPrune(c);
-  Object.assign(TE,{open:true,ci,sel:null,mode:c.legs.some(L=>(L.decoders||[]).length)?"status":"edit",g:null});TE.ptrs=new Map();
+  Object.assign(TE,{open:true,ci,sel:null,mode:"edit",g:null});TE.ptrs=new Map();
   const el=document.createElement("div");el.id="te";el.className="me";el.setAttribute("role","dialog");el.setAttribute("aria-label","2-wire tree editor");
   el.innerHTML=`<div class="me-top" id="te-top"></div><div class="me-stage" id="te-stage"><svg id="te-svg" preserveAspectRatio="xMidYMin meet"></svg></div><div class="me-bottom" id="te-bottom"></div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";
@@ -2153,7 +2153,8 @@ function teSelDec(){const c=teCtl();if(!c||!TE.sel)return null;const L=c.legs[TE
 function teChrome(){const c=teCtl();if(!c)return;
   document.getElementById("te-top").innerHTML=`<div class="me-title">2-wire tree · ${esc(c.name)}</div><button class="me-btn" data-te="zout" aria-label="Zoom out">−</button><button class="me-btn" data-te="zin" aria-label="Zoom in">+</button><button class="me-btn" data-te="fit">Fit</button><button class="me-btn strong" data-te="done">Done</button>`;
   const d=teSelDec();const [li,k]=TE.sel||[];const L=TE.sel?c.legs[li]:null;const ds=L?L.decoders:[];const dz=dupZones(c);
-  const modeRow=`<div class="chips te-mode"><button type="button" class="chip" data-temode="status" aria-pressed="${TE.mode==="status"}">Tap = change color</button><button type="button" class="chip" data-temode="edit" aria-pressed="${TE.mode==="edit"}">Tap = open (zone, branch)</button></div>`;
+  /* One way of tapping (Bradley, Dec 1 2026): first tap selects / opens a decoder, a second tap on it changes its color. */
+  const modeRow="";
   let body;
   if(TE.mode==="edit"&&d){const dup=zoneList(d).some(z=>dz.includes(z));
     body=`<div class="row" style="flex-wrap:nowrap"><b style="flex:1">Leg ${li+1} · D${k+1}${d.zones?` · zone ${esc(d.zones)}`:""}</b>${k>0?`<button class="btn quiet sm" data-te="prev">‹</button>`:""}${k<ds.length-1?`<button class="btn quiet sm" data-te="next">›</button>`:""}<button class="btn quiet sm" data-te="desel">Close</button></div>
@@ -2164,7 +2165,7 @@ function teChrome(){const c=teCtl();if(!c)return;
       <div class="row" style="gap:6px"><button class="btn ghost sm" data-te="after">+ Next decoder</button><button class="btn ghost sm" data-te="box">+ Same valve box</button><button class="btn ghost sm" data-te="branchL">⑂ Branch left</button><button class="btn ghost sm" data-te="branch">Branch right ⑂</button><span style="flex:1"></span><button class="btn quiet sm" data-te="del">Remove</button></div>
       <div class="row" style="gap:6px;align-items:center"><button class="btn ghost sm" data-te="pin">📍 Pin here</button>${d.gps?`<span class="small muted">Pinned ±${d.gps.acc} ft</span>`:""}<button class="btn ghost sm" data-te="swap">↻ Swap decoder (same spot)</button><span class="small muted">Numbers can be changed any time; the spot on the tree stays.</span></div>
       ${(d.hist||[]).length?`<div class="small muted">${d.hist.map(h=>`Replaced ${esc(h.date)}: was ${h.addr?"#"+esc(h.addr):"no address"}${h.zones?", zone "+esc(h.zones):""}${h.st?", "+esc((DST.find(q=>q[0]===h.st)||[0,""])[1].toLowerCase()):""}`).join("<br>")}</div>`:""}`}
-  else body=`<div class="small muted">${TE.mode==="status"?"Tap a bubble to cycle its color: green good → orange shorted solenoid → red shorted decoder → grey no communication → not checked. Tap <b>+</b> to add the next decoder.":"Tap a bubble to open it: set its zone, put it in the same valve box, or branch off it. Tap <b>+</b> to add the next decoder."} Drag to move around, pinch to zoom.</div>${twLegend()}`;
+  else body=`<div class="small muted">Tap a bubble to open it (zone, address, same valve box). Tap it again to change its color: green good → orange shorted solenoid → red shorted decoder → grey no communication → not checked. Tap a <b>+</b> to add a decoder or start a wire run. Drag to move around, pinch to zoom.</div>${twLegend()}`;
   document.getElementById("te-bottom").innerHTML=`<div class="te-sheet">${modeRow}${body}</div>`}
 function teSave(){const c=teCtl();if(c)twPrune(c);scheduleSave(S.cur);teDraw()}
 /* keep the bubble being worked on (or the leg's + bubble) on screen */
@@ -2259,7 +2260,7 @@ function teUp(ev){TE.ptrs.delete(ev.pointerId);const g=TE.g;if(g&&g.type==="pinc
   if(g.el.tc){TE.sel=null;TE.last=null;teDraw();teChrome();teFit();return}
   if(g.el.tadd!=null){teAdd(+g.el.tadd);return}
   const [li,k]=g.el.tn.split("|").map(Number);const d=c.legs[li].decoders[k];
-  if(TE.mode==="status"){d.st=DST_NEXT[d.st||""];TE.last=[li,k];teSave();return}
+  if(TE.sel&&TE.sel[0]===li&&TE.sel[1]===k){d.st=DST_NEXT[d.st||""];teSave();teChrome();return}
   TE.sel=[li,k];TE.last=[li,k];teDraw();teChrome()}
 function ctlRecs(c){const R=[];const f=ctlFlags(c);const add=(k,label,why,pk,def,qty,detail)=>R.push({k,label,why,pk,def:!!def,qty:qty||1,detail:detail||""});
   const tier=gradeFor("controller",ctlBrand(c),c.line);
