@@ -30,6 +30,20 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Orbit and Hydro-Rain controllers from Bradley's sheet
+- **What**: Loaded "Orbit Irrigation Controllers and Modules" (Bradley, Dec 1):
+  - Orbit: new line **Easy Dial / Super Dial** 4 / 6 / 9. B-hyve, Easy-Set Logic and the battery timer already matched.
+  - New controller brand **Hydro-Rain** (Orbit's commercial B-hyve Pro line):
+    - **HSC (High Station Count)**: conventional 16–48 (2 factory HSC-800-MD + up to 4 more, 8 each), or with the
+      **HSC-6300-DM** 2-wire module up to 63.
+    - **HRC 400** 8 / 16, **HRC 100-C** 4 / 6 / 9 / 12, **HRC 990 / 900** battery 4.
+    - **CMS** battery / cellular: CMS-1VDC-MD (1) or CMS-4VDC-MD (4) valve pods, up to 2, max 8.
+- **Where**: Controllers tab → Brand (Hydro-Rain is new); Price sheet → Replace controller
+- **Check**: Brand Hydro-Rain → HSC → conventional shows the module list with 2 factory HSC-800-MD.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Orbit and Hydro-Rain controllers from sheet
+
 ### Irritrol controllers updated from Bradley's sheet
 - **What**: Loaded "Irritrol Irrigation Controllers and Modules" (Bradley, Dec 1): new lines **Life Series (Wi-Fi)**
   6 / 9 / 12 and **Junior Max** 4 / 6 / 8. Junior DC / IBOC Plus now asks the Version: Junior DC 1 / 2 / 4 or
