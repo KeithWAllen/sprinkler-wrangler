@@ -47,7 +47,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Hunter → Pro-HC shows 6 / 12 / 24. Pro-C with a PCM-900 and no PCM-300 shows the slot 1 warning.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Hunter controllers from sheet
+- **Code**: 14f4495
 
 ### Controller replacement prices by brand, product line and stations
 - **What**: Replace controller is now priced like faceplates: Standard → Brand → Product line → Station count
