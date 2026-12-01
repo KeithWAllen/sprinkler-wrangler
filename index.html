@@ -874,7 +874,7 @@ function buildEstimate(j){
     if(a==="repair"){const desc=[brandName(bf.brand,bf.brandOther),realLine(bf.line)||bf.model].filter(Boolean).join(" ");const showT=t&&!desc.toUpperCase().includes(t.toUpperCase());
       addS(sec,f,bf.size,1,"",`Repair ${desc?desc+" ":""}${showT?t+" ":""}backflow preventer`,bn(bf));return}
     /* Replace names both units and is priced by the NEW one (Bradley, Dec 1 2026): "Replace DCVA backflow preventer with RPZ, 1"" */
-    const n=bf.newAsm||{};const nt=bfTypeShown(n.type);const nd=[brandName(n.brand,n.brandOther),realLine(n.line)||n.model,nt].filter(Boolean).join(" ");
+    const n=bf.newAsm||{};const nt=bfTypeShown(n.type);const nb=[brandName(n.brand,n.brandOther),realLine(n.line)||n.model].filter(Boolean).join(" ");const nd=[nb,nt&&!new RegExp("\\b"+nt+"\\b","i").test(nb)?nt:""].filter(Boolean).join(" ");
     addS(sec,nt?bfFam(a,nt):f,n.size||bf.size,1,"",`Replace ${t?t+" ":""}backflow preventer${nd?" with "+nd:""}`,bn(n)||bn(bf))};
   /* one line = base price + extra feet (Bradley wants a single line on the estimate and invoice) */
   const addX=(sec,key,xkey,xq,lbl,brand)=>{const d=PRICE_DEFAULTS[key];if(!d)return;xq=Math.max(0,num(xq));const p=price(key,j,brand)+(xq&&xkey?xq*price(xkey,j):0);push({sec,key,label:lbl||d.l,qty:1,unit:d.u,price:p,total:p,m:d.m})};
