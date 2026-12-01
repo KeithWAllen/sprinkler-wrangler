@@ -286,7 +286,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Install and Replace pick size, brand and line. Isolation valve Replace picks the new valve's size and type.
 - **Where**: Controllers tab (rain sensor); Mainline tab (valves)
 - **Check**: Rain sensor "Not working": Recommend is on, with Wired / Wireless.
-- **Status**: **Not checked yet**
+- **Status**: Master valve: **Works ✓** (Bradley, Dec 1). Rain sensor and isolation valve: **Not checked yet**
 - **Who**: Bradley · **Code**: f500f69, f3ad745, d4d94ae, f60ae92
 
 ---
@@ -309,14 +309,14 @@ If something breaks, the Code numbers show exactly which change to look at or un
 ### Master valve failure from meter flow
 - **What**: Flow at the meter (irrigation side) with a master valve present marks it failed and selects Replace.
 - **Where**: Mainline tab
-- **Status**: **Not checked yet**
+- **Status**: **Works ✓** (Bradley, Dec 1)
 - **Who**: Keith · **Code**: 51a8342
 
 ### Master valve position wording; typing fix
 - **What**: Master valve position says Upstream / Downstream of backflow preventer. Typing no longer kicks you out
   of text boxes.
 - **Where**: Mainline tab
-- **Status**: **Not checked yet**
+- **Status**: Master valve wording: **Works ✓** (Bradley, Dec 1). Typing fix: **Not checked yet**
 - **Who**: Keith · **Code**: 3afd6fb
 
 ### Handover to Bradley
