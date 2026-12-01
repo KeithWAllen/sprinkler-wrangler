@@ -34,8 +34,9 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **What**: When an isolation valve is a Ball valve, it asks **Material**: PVC, Brass or Stainless steel. Asked for the
   existing valve, the **New isolation valve** on Replace, and when installing one (install now also asks Type). The
   estimate reads e.g. "Replace isolation valve with brass ball valve, 1"" and the report lists the material.
-  Prices can be set per material on the Price sheet (Replace / Install isolation valve → PVC / Brass / Stainless steel);
-  a blank one uses the standard price.
+  Prices per size and type on the Price sheet (Replace / Install isolation valve → PVC ball valve, Brass ball valve,
+  Stainless steel ball valve, Gate valve, each with all 6 sizes); a blank one uses the standard price. (Fixed Dec 1:
+  the type sections didn't show on the Price sheet at first.)
 - **Where**: Mainline tab → Isolation valve; Estimate; Price sheet
 - **Check**: Ball valve → Material shows. Replace with a brass ball valve: the estimate says "brass ball valve".
 - **Status**: Not checked yet
