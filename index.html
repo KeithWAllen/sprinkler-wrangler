@@ -780,6 +780,7 @@ async function boot(){
   db.doc("settings/pricing").onSnapshot(s=>{S.pricingReady=true;const first=!S.pricingLoaded;S.pricingLoaded=true;
     if(s.exists&&(!pTimer||first)){const srv=(s.data()||{}).prices||{};S.pricing=first?Object.assign({},srv,S.pricing):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.pricingLoaded=true;bizMigrate()});
   db.doc("settings/business").onSnapshot(s=>{const first=!S.bizLoaded;S.bizLoaded=true;if(s.exists&&(!bTimer||first)){const srv=(s.data()||{}).biz||{};S.biz=first?Object.assign({},srv,S.biz||{}):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.bizLoaded=true});
+  invSubscribe();
   setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},6000);
 }
 /* Saved-job updates from the server: redraw only when something actually changed, and never while
@@ -1063,6 +1064,101 @@ async function dataBackup(){toast("Preparing backup…");const out={app:"Sprinkl
   const n=Object.entries(out.tables).map(([k,v])=>`${v.length} ${k}`).join(", ");
   dlFile(`Sprinkler-Wrangler-data-backup-${today()}.json`,JSON.stringify(out,null,1),"application/json");
   S.pricing._lastBackup=String(Date.now());savePricing();toast("Backup saved: "+n+(Object.keys(out.errors).length?" (some tables skipped)":""))}
+/* ===================== Inventory (Bradley, Dec 1 2026) =====================
+   Locations: the Shop and each truck. Stock moves (receive, move between locations, counts) are kept in the
+   shared settings doc "inventory", edited by admins. Parts used on jobs come off by themselves: a repair marked
+   Done on the Status tab uses its "parts per repair" recipe, plus any parts the tech adds or takes off on the job,
+   all from the job's truck. Counts = moves in − moves out − parts used on jobs at that location. */
+const INV0=()=>({parts:[],locs:[{id:"shop",name:"Shop",kind:"shop"},{id:"t1",name:"Truck 1",kind:"truck"}],moves:[],recipes:{}});
+function inv(){if(S.inv===undefined&&S.mode!=="db")S.inv=LS.get(KP()+"inventory")||null;if(!S.inv)S.inv=INV0();const v=S.inv;
+  v.parts=v.parts||[];v.locs=v.locs&&v.locs.length?v.locs:INV0().locs;v.moves=v.moves||[];v.recipes=v.recipes||{};return v}
+function canInv(){return S.mode!=="db"||isAdmin()}
+let invTimer=null;
+function saveInv(){if(!canInv())return;clearTimeout(invTimer);invTimer=setTimeout(async()=>{
+  if(S.mode!=="db")LS.set(KP()+"inventory",S.inv);
+  else if(!S.ro){try{await db.doc("settings/inventory").set({inv:S.inv})}catch(e){handleWriteErr(e)}}
+  invTimer=null},600)}
+function invSubscribe(){try{db.doc("settings/inventory").onSnapshot(s=>{if(S.training)return;if(s.exists&&!invTimer)S.inv=(s.data()||{}).inv||INV0();S.invLoaded=true;if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.invLoaded=true})}catch(e){}}
+const invPart=id=>inv().parts.find(p=>p.id===id);
+const invLocName=id=>(inv().locs.find(l=>l.id===id)||{name:"?"}).name;
+function jobLoc(j){const L=inv().locs;return (j.invLoc&&L.some(l=>l.id===j.invLoc))?j.invLoc:((L.find(l=>l.kind==="truck")||L[0]||{}).id)}
+/* parts a job used: {partId: qty}; auto = from Done repairs, plus the tech's adjustments */
+function jobParts(j,split){const auto={},man={};const R=inv().recipes;
+  ((j.completion||{}).items||[]).forEach(i=>{if(i.status!=="done")return;(R[keyOf(i.k)]||[]).forEach(x=>{auto[x.part]=(auto[x.part]||0)+num(x.qty)*(num(i.qty)||1)})});
+  (j.partsAdj||[]).forEach(a=>{man[a.part]=(man[a.part]||0)+num(a.qty)});
+  if(split)return {auto,man};const out=Object.assign({},auto);Object.entries(man).forEach(([p,q])=>out[p]=(out[p]||0)+q);return out}
+function stockMap(){const m={};const v=inv();v.locs.forEach(l=>m[l.id]={});
+  const add=(l,p,q)=>{if(!l)return;m[l]=m[l]||{};m[l][p]=(m[l][p]||0)+q};
+  v.moves.forEach(x=>{add(x.to,x.part,num(x.qty));add(x.from,x.part,-num(x.qty))});
+  Object.values(S.jobs||{}).forEach(j=>{if(!j||j.training&&!S.training)return;const u=jobParts(j);const l=jobLoc(j);Object.entries(u).forEach(([p,q])=>add(l,p,-q))});
+  return m}
+function invMin(p,l){return l.kind==="shop"?num(p.minS):num(p.minT)}
+function invTgt(p,l){return l.kind==="shop"?num(p.tgtS):num(p.tgtT)}
+function lowStock(){const m=stockMap();const out=[];inv().locs.forEach(l=>inv().parts.forEach(p=>{const c=(m[l.id]||{})[p.id]||0;const mn=invMin(p,l);if(mn>0&&c<mn)out.push({l,p,c,mn})}));return out}
+function restockRows(locId){const m=stockMap();const v=inv();const rows=[];v.locs.filter(l=>!locId||locId==="all"||l.id===locId).forEach(l=>v.parts.forEach(p=>{const c=(m[l.id]||{})[p.id]||0;const t=invTgt(p,l);if(t>0&&c<t)rows.push({l,p,c,need:t-c,shop:l.kind==="shop"?0:Math.max(0,((m.shop||{})[p.id]||0))})}));return rows}
+function jobPartsCost(j){const u=jobParts(j);return Object.entries(u).reduce((a,[p,q])=>a+q*num((invPart(p)||{}).cost),0)}
+function repairOptions(){return Object.entries(PRICE_DEFAULTS).filter(([k])=>!PRICE_HIDDEN_KEYS.has(k)&&k!=="trip"&&!k.startsWith("_")).sort((a,b)=>String(a[1].g).localeCompare(String(b[1].g))||String(a[1].l).localeCompare(String(b[1].l)))}
+function inventoryView(){const v=inv();const sel=S.invLoc||"all";const adm=canInv();const m=stockMap();const F=S.invForm;
+  if(S.mode==="db"&&!S.invLoaded)return `<div class="card"><p class="muted">Loading inventory…</p></div>`;
+  const locChips=`<div class="chips">${[["all","All"]].concat(v.locs.map(l=>[l.id,l.name])).map(([id,n])=>`<button class="chip" data-invloc="${esc(id)}" aria-pressed="${sel===id}">${esc(n)}</button>`).join("")}</div>`;
+  const opt=(arr,cur)=>arr.map(([id,n])=>`<option value="${esc(id)}" ${cur===id?"selected":""}>${esc(n)}</option>`).join("");
+  const partOpts=cur=>opt(v.parts.map(p=>[p.id,p.name+(p.sku?" ("+p.sku+")":"")]),cur);
+  const locOpts=cur=>opt(v.locs.map(l=>[l.id,l.name]),cur);
+  const fld2=(id,label,val,type,extra)=>`<label class="f"><span>${label}</span><input id="${id}" type="${type||"text"}" ${type==="number"?'inputmode="decimal"':""} value="${esc(val==null?"":String(val))}" ${extra||""}></label>`;
+  let form="";
+  if(F==="part"){const p=S.invEdit&&S.invEdit!=="new"?invPart(S.invEdit)||{}:{};
+    form=`<div class="card"><h3 style="margin-top:0">${p.id?"Edit part":"New part"}</h3><div class="grid2">${fld2("ip-name","Part name *",p.name)}${fld2("ip-sku","Part number",p.sku)}${fld2("ip-unit","Unit",p.unit||"each",'placeholder="each, ft, box"')}${fld2("ip-cost","Your cost each ($)",p.cost,"number")}</div>
+      <div class="grid2">${fld2("ip-minT","Truck: low below",p.minT,"number")}${fld2("ip-tgtT","Truck: restock to",p.tgtT,"number")}${fld2("ip-minS","Shop: low below",p.minS,"number")}${fld2("ip-tgtS","Shop: restock to",p.tgtS,"number")}</div>
+      <div class="row"><button class="btn" data-invsave="part">Save part</button><button class="btn quiet" data-invform="">Cancel</button>${p.id?delBtn("invpart:"+p.id,"Delete part"):""}</div></div>`}
+  else if(F==="receive")form=`<div class="card"><h3 style="margin-top:0">Receive stock</h3><p class="small muted" style="margin:0">Parts you bought, added to a location.</p><div class="grid2"><label class="f"><span>Part</span><select id="ir-part">${partOpts(S.invPick)}</select></label>${fld2("ir-qty","Quantity","","number")}<label class="f"><span>To</span><select id="ir-loc">${locOpts(sel!=="all"?sel:"shop")}</select></label>${fld2("ir-cost","Cost each ($, optional)","","number")}</div>${fld2("ir-note","Note (supplier, PO)","")}<div class="row"><button class="btn" data-invsave="receive">Add to stock</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`;
+  else if(F==="move")form=`<div class="card"><h3 style="margin-top:0">Move parts</h3><div class="grid2"><label class="f"><span>Part</span><select id="im-part">${partOpts(S.invPick)}</select></label>${fld2("im-qty","Quantity","","number")}<label class="f"><span>From</span><select id="im-from">${locOpts("shop")}</select></label><label class="f"><span>To</span><select id="im-to">${locOpts(sel!=="all"&&sel!=="shop"?sel:(v.locs.find(l=>l.kind==="truck")||{}).id)}</select></label></div><div class="row"><button class="btn" data-invsave="move">Move</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`;
+  else if(F==="count"){const l=v.locs.find(x=>x.id===sel);form=!l?`<div class="card"><p>Pick a location above (Shop or a truck), then tap Count.</p></div>`:`<div class="card"><h3 style="margin-top:0">Count: ${esc(l.name)}</h3><p class="small muted" style="margin:0">Type what's actually there. Only changed counts are saved, as count adjustments.</p>
+      ${v.parts.map(p=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><span class="spacer small">${esc(p.name)}</span><input type="number" inputmode="numeric" data-invcount="${esc(p.id)}" value="${(m[l.id]||{})[p.id]||0}" style="max-width:90px"></div>`).join("")}
+      <div class="row"><button class="btn" data-invsave="count">Save count</button><button class="btn quiet" data-invform="">Cancel</button></div></div>`}
+  else if(F==="loc")form=`<div class="card"><h3 style="margin-top:0">Locations</h3>${v.locs.map(l=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><span class="spacer small"><b>${esc(l.name)}</b> · ${l.kind==="shop"?"shop":"truck"}</span>${l.id==="shop"?"":delBtn("invloc:"+l.id,"Remove")}</div>`).join("")}
+      <div class="grid2">${fld2("il-name","New location name","",'text','placeholder="Truck 2"')}<label class="f"><span>Kind</span><select id="il-kind"><option value="truck">Truck</option><option value="shop">Shop / storage</option></select></label></div><div class="row"><button class="btn" data-invsave="loc">Add location</button><button class="btn quiet" data-invform="">Done</button></div></div>`;
+  else if(F==="recipes"){const k=S.invRec||"";const R=v.recipes[k]||[];const ro=repairOptions();
+    form=`<div class="card"><h3 style="margin-top:0">Parts per repair</h3><p class="small muted" style="margin:0">What each repair uses. When the tech marks that repair Done, these come off the job's truck (× the repair's quantity).</p>
+      <label class="f"><span>Repair</span><select data-invrec="1"><option value="">Choose a repair…</option>${ro.map(([key,d])=>`<option value="${esc(key)}" ${k===key?"selected":""}>${esc(d.g+": "+d.l)}${v.recipes[key]&&v.recipes[key].length?" ✓":""}</option>`).join("")}</select></label>
+      ${k?`${R.map((x,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:center"><span class="spacer small">${num(x.qty)} × ${esc((invPart(x.part)||{name:"(deleted part)"}).name)}</span><button class="btn quiet sm" data-invrecdel="${i}">✕</button></div>`).join("")||`<p class="small muted" style="margin:0">No parts yet for this repair.</p>`}
+        ${v.parts.length?`<div class="grid2"><label class="f"><span>Part</span><select id="irc-part">${partOpts()}</select></label>${fld2("irc-qty","Quantity per repair","1","number")}</div><div class="row"><button class="btn sm" data-invsave="recipe">+ Add part to this repair</button></div>`:`<p class="small">Add parts first.</p>`}`:""}
+      <div class="small muted">${Object.entries(v.recipes).filter(([,r])=>r.length).map(([key,r])=>`${esc((PRICE_DEFAULTS[key]||{l:key}).l)}: ${r.map(x=>num(x.qty)+"× "+esc((invPart(x.part)||{name:"?"}).name)).join(", ")}`).join("<br>")}</div>
+      <div class="row"><button class="btn quiet" data-invform="">Done</button></div></div>`}
+  else if(F==="restock"){const rows=restockRows(sel);const cost=rows.reduce((a,r)=>a+r.need*num(r.p.cost),0);
+    form=`<div class="card"><h3 style="margin-top:0">Restock list${sel!=="all"?": "+esc(invLocName(sel)):""}</h3>${rows.length?`<div class="tbl"><table><thead><tr><th>Where</th><th>Part</th><th class="r">Have</th><th class="r">Need</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.l.name)}</td><td>${esc(r.p.name)}${r.l.kind!=="shop"&&r.shop>0?`<div class="small muted">can move ${Math.min(r.shop,r.need)} from the shop</div>`:""}</td><td class="r">${r.c}</td><td class="r"><b>${r.need}</b></td></tr>`).join("")}</tbody></table></div><p class="small" style="margin:0">Cost if all bought new: <b>${money(cost)}</b>. Trucks can often be filled from the shop instead.</p><div class="row"><button class="btn ghost sm" data-invcopy="1">Copy list</button><button class="btn quiet" data-invform="">Done</button></div>`:`<p class="small">Everything is at or above its restock level.</p><div class="row"><button class="btn quiet" data-invform="">Done</button></div>`}</div>`}
+  else if(F==="history")form=`<div class="card"><h3 style="margin-top:0">Stock history</h3>${v.moves.slice(-60).reverse().map(x=>`<div class="small">${esc(fmtDT(x.at))} · ${esc({receive:"Received",move:"Moved",count:"Count adjust"}[x.kind]||x.kind)} ${num(x.qty)} × ${esc((invPart(x.part)||{name:"?"}).name)}${x.from?" from "+esc(invLocName(x.from)):""}${x.to?" to "+esc(invLocName(x.to)):""}${x.by?" · "+esc(x.by):""}${x.note?" · "+esc(x.note):""}</div>`).join("")||`<p class="small muted">Nothing yet.</p>`}<div class="row"><button class="btn quiet" data-invform="">Done</button></div></div>`;
+  const low=lowStock();
+  const cols=sel==="all"?v.locs:v.locs.filter(l=>l.id===sel);
+  const table=v.parts.length?`<div class="tbl"><table><thead><tr><th>Part</th>${cols.map(l=>`<th class="r">${esc(l.name)}</th>`).join("")}<th class="r">Cost</th></tr></thead><tbody>${v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td>${adm?`<button class="linkbtn" data-invedit="${esc(p.id)}">${esc(p.name)}</button>`:esc(p.name)}${p.sku?`<div class="small muted">${esc(p.sku)}</div>`:""}</td>${cols.map(l=>{const c=(m[l.id]||{})[p.id]||0;const isLow=invMin(p,l)>0&&c<invMin(p,l);return `<td class="r" ${isLow?'style="color:var(--bad);font-weight:700"':""}>${c}${isLow?" ⚠":""}</td>`}).join("")}<td class="r">${p.cost!=null&&p.cost!==""?money(num(p.cost)):"—"}</td></tr>`).join("")}</tbody></table></div>`
+    :`<p class="muted">No parts yet.${adm?" Tap <b>+ Add part</b> to start your list.":""}</p>`;
+  return `<div class="card"><div class="cardhead"><h2>Inventory</h2>${low.length?`<span class="pill bad">${low.length} low</span>`:""}</div>${locChips}
+    ${adm?`<div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn sm" data-invedit="new">+ Add part</button><button class="btn ghost sm" data-invform="receive">Receive</button><button class="btn ghost sm" data-invform="move">Move</button><button class="btn ghost sm" data-invform="count">Count</button><button class="btn ghost sm" data-invform="restock">Restock list</button><button class="btn ghost sm" data-invform="recipes">Parts per repair</button><button class="btn quiet sm" data-invform="loc">Locations</button><button class="btn quiet sm" data-invform="history">History</button></div>`
+      :`<div class="row"><button class="btn ghost sm" data-invform="restock">Restock list</button></div><p class="small muted" style="margin:0">Only admins change stock. Parts used on your jobs come off your truck by themselves.</p>`}</div>
+    ${form}<div class="card">${table}</div>`}
+function invSave(kind){if(!canInv())return;const v=inv();const g=id=>(document.getElementById(id)||{}).value||"";const by=(S.me||{}).name||"";
+  const mv=(o)=>v.moves.push(Object.assign({id:uid("mv"),at:Date.now(),by},o));
+  if(kind==="part"){const name=g("ip-name").trim();if(!name){toast("Give the part a name");return}
+    let p=S.invEdit&&S.invEdit!=="new"?invPart(S.invEdit):null;if(!p){p={id:uid("pt")};v.parts.push(p)}
+    Object.assign(p,{name,sku:g("ip-sku").trim(),unit:g("ip-unit").trim()||"each",cost:g("ip-cost"),minT:g("ip-minT"),tgtT:g("ip-tgtT"),minS:g("ip-minS"),tgtS:g("ip-tgtS")});
+    S.invForm=null;S.invEdit=null;saveInv();rr();toast("Part saved");return}
+  if(kind==="receive"){const part=g("ir-part"),q=num(g("ir-qty"));if(!part||!(q>0)){toast("Pick a part and a quantity");return}
+    const c=g("ir-cost");if(c!==""){const p=invPart(part);if(p)p.cost=c}const to=g("ir-loc");mv({kind:"receive",part,qty:q,to,note:g("ir-note").trim()});S.invForm=null;saveInv();rr();toast(`${q} added to ${invLocName(to)}`);return}
+  if(kind==="move"){const part=g("im-part"),q=num(g("im-qty")),from=g("im-from"),to=g("im-to");if(!part||!(q>0)||from===to){toast("Pick a part, a quantity and two different locations");return}
+    mv({kind:"move",part,qty:q,from,to});S.invForm=null;saveInv();rr();toast(`Moved ${q} to ${invLocName(to)}`);return}
+  if(kind==="count"){const l=S.invLoc;const m=stockMap();let n=0;document.querySelectorAll("[data-invcount]").forEach(x=>{const p=x.dataset.invcount;const now=(m[l]||{})[p]||0;const want=num(x.value);if(x.value!==""&&want!==now){mv({kind:"count",part:p,qty:want-now,to:l});n++}});
+    S.invForm=null;saveInv();rr();toast(n?`${n} count${n===1?"":"s"} adjusted`:"No changes");return}
+  if(kind==="loc"){const name=g("il-name").trim();if(!name){toast("Name the location");return}v.locs.push({id:uid("loc"),name,kind:g("il-kind")||"truck"});saveInv();rr();toast(name+" added");return}
+  if(kind==="recipe"){const k=S.invRec;const part=g("irc-part"),q=num(g("irc-qty"));if(!k||!part||!(q>0)){toast("Pick a part and a quantity");return}(v.recipes[k]=v.recipes[k]||[]).push({part,qty:q});saveInv();rr();return}}
+/* Status tab: parts used on this job, and profit before labor */
+function jobPartsCard(j){const v=inv();const {auto,man}=jobParts(j,true);const all=jobParts(j);const ids=Object.keys(all).filter(p=>all[p]);
+  const cost=jobPartsCost(j);const e=invoiceEstimateLive(j);const rev=Math.max(0,num(e.sub)-num(e.disc));
+  return `<div class="card"><div class="cardhead"><h2>Parts used</h2><span class="muted small">from ${esc(invLocName(jobLoc(j)))}</span></div>
+    <label class="f"><span>Parts come off</span><select data-f="invLoc">${v.locs.map(l=>`<option value="${esc(l.id)}" ${jobLoc(j)===l.id?"selected":""}>${esc(l.name)}</option>`).join("")}</select></label>
+    ${ids.length?`<div class="tbl"><table><thead><tr><th>Part</th><th class="r">Qty</th><th class="r">Cost</th></tr></thead><tbody>${ids.map(p=>{const pt=invPart(p)||{name:"(deleted part)"};return `<tr><td>${esc(pt.name)}<div class="small muted">${auto[p]?`${auto[p]} from finished repairs`:""}${auto[p]&&man[p]?" · ":""}${man[p]?`${man[p]>0?"+":""}${man[p]} added by tech`:""}</div></td><td class="r">${all[p]}</td><td class="r">${money(all[p]*num(pt.cost))}</td></tr>`}).join("")}</tbody></table></div>`:`<p class="small muted" style="margin:0">No parts yet. Repairs marked Done use their parts (set them in Inventory → Parts per repair).</p>`}
+    ${(j.partsAdj||[]).length?`<div class="small">${j.partsAdj.map((a,i)=>`<span style="display:inline-flex;gap:4px;align-items:center;margin-right:8px">${num(a.qty)>0?"+":""}${num(a.qty)} ${esc((invPart(a.part)||{name:"?"}).name)} <button class="btn quiet sm" data-jpdel="${i}" aria-label="Remove">✕</button></span>`).join("")}</div>`:""}
+    ${v.parts.length?`<div class="grid2"><label class="f"><span>Add or take off a part</span><select id="jp-part">${v.parts.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label><label class="f"><span>Qty (− to take off)</span><input id="jp-qty" type="number" inputmode="numeric" value="1"></label></div><div class="row"><button class="btn ghost sm" data-jpadd="1">Save part change</button></div>`:`<p class="small">No parts in Inventory yet.</p>`}
+    <div class="invsum" style="grid-template-columns:repeat(3,1fr)"><div><div class="eyebrow">Work billed</div><b class="num">${money(rev)}</b></div><div><div class="eyebrow">Parts cost</div><b class="num">${money(cost)}</b></div><div><div class="eyebrow">Profit before labor</div><b class="num">${money(rev-cost)}</b></div></div></div>`}
+
 /* Connect with Stripe (Bradley, Nov 30 2026): like Zoho Invoice. The admin taps Connect, signs in to Stripe and approves;
    customer payments then go straight to the company's own Stripe account. Status comes from the stripe-connect function. */
 function loadStripeSt(force){if(!sb||S.mode!=="db"||S.training)return;if(S.stripeSt!==undefined&&!force)return;S.stripeSt=null;
@@ -1114,10 +1210,10 @@ function invoicesView(){const jobs=Object.values(S.jobs).filter(Boolean);const i
 function homeView(){
   if(S.me&&!isOffice()&&(S.home==="reminders"||S.home==="customers"||S.home==="invoices"))S.home="jobs";
   if(S.home==="invoices"&&!homeView._imp){homeView._imp=1;setTimeout(()=>{homeView._imp=0;importStripePayments()},50)}
-  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch docket"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
+  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch docket"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
   let body="";
   if(S.mode==="loading"||(S.mode==="db"&&!S.loaded))body=`<div class="card empty"><h2>Loading jobs…</h2><p class="muted">Your saved jobs will appear here.</p></div>`;
-  else if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
+  else if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="inventory")body=inventoryView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
   if(S.home==="prices"&&!canSettings())S.home="jobs";
   const side=S.home==="team"||S.home==="import"||S.home==="prices"||S.home==="clients";
   return `<div class="top"><header class="bar"><div class="wrap">${side?`<button class="iconbtn" data-home="jobs" aria-label="Back to jobs">‹ Jobs</button>`:""}<div style="flex:1;min-width:0"><div class="sub">Sprinkler Wrangler</div><h1>${S.home==="prices"?"Admin settings":S.home==="docket"?"Dispatch docket":S.home==="upsells"?"Upgrades":S.home==="reminders"?"Reminders":S.home==="customers"?(S.custPick?"New job":"Customers"):S.home==="team"?(isAdmin()?"Team & account":"Your account"):S.home==="import"?"Review saved jobs":S.home==="clients"?"Clients":"Jobs"}</h1></div>
@@ -3193,11 +3289,11 @@ async function syncPortalLock(j){if(!sb||!j)return;const lk=workLocked(j);S.port
 function auditSnapshot(j){const e=buildEstimate(j);return {at:Date.now(),lines:e.lines.filter(l=>lineColor(j,l)).map(l=>({k:lineKey(l),label:l.label,sec:l.sec,c:lineColor(j,l),total:l.total,qty:l.qty,unit:l.unit}))}}
 function latestAudit(j){return [...(j.revs||[])].reverse().find(r=>r.audit)||null}
 function syncCompletion(j){const rv=latestAudit(j);
-  const src=rv?rv.audit.lines.slice():buildEstimate(j).lines.filter(l=>l.key!=="trip"&&l.total>0).map(l=>({k:lineKey(l),label:l.label,sec:l.sec,c:lineColor(j,l)||"y",total:l.total}));
+  const src=rv?rv.audit.lines.slice():buildEstimate(j).lines.filter(l=>l.key!=="trip"&&l.total>0).map(l=>({k:lineKey(l),label:l.label,sec:l.sec,c:lineColor(j,l)||"y",total:l.total,qty:l.qty}));
   if(!src.length&&!rv)return null;
   {const m={};const out=[];src.forEach(l=>{if(m[l.k]){m[l.k].total+=num(l.total);m[l.k].qty=(m[l.k].qty||1)+(l.qty||1)}else{m[l.k]=Object.assign({},l);out.push(m[l.k])}});src.length=0;out.forEach(x=>src.push(x))}
   const old=j.completion||{};const prev={};(old.items||[]).forEach(i=>prev[i.k]=i);const rn=rv?rv.n:null;
-  const items=src.map(l=>Object.assign({k:l.k,label:l.label,sec:l.sec,c:l.c,total:l.total,status:"",note:"",cust:""},prev[l.k]?{status:prev[l.k].status,note:prev[l.k].note||"",pic_ph:prev[l.k].pic_ph,cust:prev[l.k].cust||""}:{}));
+  const items=src.map(l=>Object.assign({k:l.k,label:l.label,sec:l.sec,c:l.c,total:l.total,qty:l.qty||1,status:"",note:"",cust:""},prev[l.k]?{status:prev[l.k].status,note:prev[l.k].note||"",pic_ph:prev[l.k].pic_ph,cust:prev[l.k].cust||""}:{}));
   const changed=old.rev!==rn||JSON.stringify((old.items||[]).map(i=>[i.k,i.status,i.cust||"",i.total]))!==JSON.stringify(items.map(i=>[i.k,i.status,i.cust||"",i.total]));
   if(changed||!j.completion){j.completion=Object.assign({},old,{rev:rn,items});}
   return {rv,changed:changed&&old.rev!==undefined&&old.rev!==rn}}
@@ -3343,6 +3439,7 @@ function completionTab(){const j=job();if(bfHold(j))return bfHoldPage(j);const s
       ${i.status?fld("Note (optional)",`completion.items.${ix}.note`):""}
       ${i.status==="done"?`<div class="q"><span class="ql">After photo (optional)</span>${photoStrip(`completion.items.${ix}.pic`).replace("Photo required","Add photo").replace('class="phadd req"','class="phadd"')}</div>`:""}</div>`).join("")
     :`<div class="card"><p class="muted">${c.items.length?"The customer declined every item.":"The audit had no red or yellow items to complete."}</p></div>`}
+  ${jobPartsCard(j)}
   <div class="card">${issued?`<div class="note info">Completion report issued ${esc(fmtDT(c.issuedAt))}.</div>`:c.issuedAt?`<div class="note bad">Items changed after the completion report was issued. Issue it again.</div>`:""}
     <div class="row"><button class="btn" data-compissue="1" ${ansS===shown.length?"":"disabled"}>${c.issuedAt?"Issue again":"Issue completion report"}</button>
     ${issued&&CAN_PRINT?`<button class="btn ghost" data-compprint="1">Print</button>`:""}${issued?`<button class="btn ghost" data-compcopy="1">Copy as text</button>`:""}</div>
@@ -3896,6 +3993,7 @@ function startDb(d){
   db.doc("settings/pricing").onSnapshot(s=>{S.pricingReady=true;const first=!S.pricingLoaded;S.pricingLoaded=true;
     if(s.exists&&(!pTimer||first)){const srv=(s.data()||{}).prices||{};S.pricing=first?Object.assign({},srv,S.pricing):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.pricingLoaded=true;bizMigrate()});
   db.doc("settings/business").onSnapshot(s=>{const first=!S.bizLoaded;S.bizLoaded=true;if(s.exists&&(!bTimer||first)){const srv=(s.data()||{}).biz||{};S.biz=first?Object.assign({},srv,S.biz||{}):Object.assign({},srv)}bizMigrate();if(!ME.open){render.keep=true;renderKeepFocus()}},()=>{S.bizLoaded=true});
+  invSubscribe();
   db.collection("customers").onSnapshot(snap=>{if(S.training)return;S.custsErr=false;
     for(const ch of snap.docChanges()){const id=ch.doc.id;if(ch.type==="removed"){delete S.custs[id];continue}const d=ch.doc.data();const prev=S.custs[id];if(prev&&d&&d.custNo&&prev.custNo!==d.custNo)prev.custNo=d.custNo;if(custTimers[id]&&prev)continue;if(prev&&prev.updatedAt>=d.updatedAt&&ch.type!=="added")continue;S.custs[id]=JSON.parse(JSON.stringify(d))}
     S.custsLoaded=true;if(S.loaded){ensureCustNos();migrateLegacyCusts()}
@@ -4067,6 +4165,7 @@ function notifList(){const L=[];if(!sb||!S.me||S.training||S.mode!=="db")return 
     if(pd.length)L.push({t:`${pd.length} invoice${pd.length===1?"":"s"} past due: ${money(pd.reduce((a,j)=>a+invBalance(j),0))} owed`,s:pd.slice(0,3).map(j=>j.info.customer||"Customer").join(", ")+(pd.length>3?"…":""),b:`<button class="btn ghost sm" data-notgo="jobs:unpaid">Open</button>`});
     const seenE=seenMap();JS.forEach(j=>{const st=invState(j);const e=(j.inv||{}).ended;if(!e||!["closed","baddebt","void"].includes(st)||!(e.amt>0.004)||(j.inv.sentAt||0)===0)return;const key=`end:${j.id}:${e.at}`;if(seenE[key])return;
       L.push({t:`${j.info.customer||"Customer"}: invoice ${j.inv.no} ${st==="void"?"voided":st==="baddebt"?"written off":"closed"} without payment (${money(e.amt)})`,s:`By ${e.by||"someone"} · ${fmtDT(e.at)}`,b:`<button class="btn sm" data-open="${j.id}" data-opentab="invoice">Open</button><button class="btn quiet sm" data-notseen="${esc(key)}">OK</button>`})});
+    {const low=lowStock();if(low.length)L.push({t:`${low.length} part${low.length===1?"":"s"} low on stock`,s:low.slice(0,3).map(x=>`${x.p.name} (${x.l.name}: ${x.c})`).join(", ")+(low.length>3?"…":""),b:`<button class="btn ghost sm" data-notgo="inventory">Open</button>`})}
     const nc=Object.values(S.jobs).filter(j=>j.info&&!j.info.customer&&!j.info.address).length;
     if(nc)L.push({t:`${nc} job${nc===1?"":"s"} missing customer details`,s:"Shown on the Customers tab",b:`<button class="btn ghost sm" data-notgo="customers">Open</button>`})}
   {const seen=seenMap();const latest={};(S.responses||[]).forEach(r=>{if(!latest[r.job_id])latest[r.job_id]=r});
@@ -4086,7 +4185,7 @@ function acctChip(){if(!sb||!S.me)return "";const n=S.me.name||S.me.email;const 
 function trainingSample(){const j=withDefaults(newJob());j.training=true;delete j.intake;
   Object.assign(j.info,{customer:"Practice Customer",address:"123 Training Ln",city:"Frisco, TX",phone:"555-0100",email:"practice@example.com",propType:"residential",notes:"Practice job: customer says zone 3 isn't watering."});
   j.mainline[0].meters[0]={num:"00000000",reading:"1000",flow:"",side:""};return j}
-function enterTraining(){S.acctOpen=false;S.training=true;document.body.classList.add("training");
+function enterTraining(){S.acctOpen=false;S.training=true;S.inv=undefined;document.body.classList.add("training");
   S.cur=null;S.home=isOffice()?"customers":"jobs";S.custOpen=null;S.custEdit=null;S.mode="local";S.jobs=LS.get(KP()+"jobs")||{};Object.values(S.jobs).forEach(normalizeJob);S.custs=LS.get(KP()+"custs")||{};
   if(!Object.keys(S.jobs).length){const j=trainingSample();S.jobs[j.id]=j;LS.set(KP()+"jobs",S.jobs)}
   Object.values(S.jobs).forEach(j=>{if(!j.custId&&(j.info.customer||j.info.address)){const c=custFromJob(j);j.custId=c.id;S.custs[c.id]=c}});ensureCustNos();LS.set(KP()+"custs",S.custs);LS.set(KP()+"jobs",S.jobs);
@@ -4275,6 +4374,7 @@ app.addEventListener("input",ev=>{
 app.addEventListener("change",ev=>{
   if(ev.target.dataset&&ev.target.dataset.setrole){if(isChief())setRole(ev.target.dataset.setrole,ev.target.value);return}
   const t=ev.target;
+  if(t.dataset.invrec){S.invRec=t.value;rr();return}
   if(t.dataset.csmodm!=null&&S.ctlDraft){const mo=S.ctlDraft.modules[+t.dataset.csmodm];mo.model=t.value;const x=(CTL_MODULES[S.ctlDraft.brand]||[]).find(y=>y[0]===t.value);mo.size=x?String(x[1]):"";rr();return}
   if(t.dataset.csmods!=null&&S.ctlDraft){S.ctlDraft.modules[+t.dataset.csmods].size=t.value;rr();return}
   if(t.dataset.csbase!=null&&S.ctlDraft){const d=S.ctlDraft;d.baseMods=d.baseMods||[];d.baseMods[+t.dataset.csbase]={status:t.value};rr();return}
@@ -4353,6 +4453,14 @@ app.addEventListener("click",ev=>{
   if(d.emailsend!=null){if(!isAdmin())return;S.pricing._emailSend=d.emailsend==="1";savePricing();rr();return}
   if(d.invseq){if(!isAdmin())return;const v=parseInt((document.getElementById("inv-seq")||{}).value,10);if(!(v>=1&&v<=9999)){toast("Pick a number from 1 to 9999");return}
     Promise.resolve(sb.rpc("set_next_invoice_seq",{p_next:v})).then(r=>{if(r&&r.error){toast(r.error.message.replace(/^.*?:\s*/,""));return}S.invSeqPeek=v;rr();toast("Next invoice will end in "+String(v).padStart(4,"0"))});return}
+  if(d.invloc){S.invLoc=d.invloc;rr();return}
+  if(d.invform!=null){S.invForm=d.invform||null;S.invEdit=null;rr();return}
+  if(d.invedit){S.invForm="part";S.invEdit=d.invedit;rr();window.scrollTo(0,0);return}
+  if(d.invsave){invSave(d.invsave);return}
+  if(d.invrecdel!=null){const R=inv().recipes[S.invRec]||[];R.splice(+d.invrecdel,1);saveInv();rr();return}
+  if(d.invcopy){const t=restockRows(S.invLoc||"all").map(r=>`${r.l.name}: ${r.need} × ${r.p.name}${r.p.sku?" ("+r.p.sku+")":""}`).join("\n");try{navigator.clipboard.writeText(t);toast("Restock list copied")}catch(e){toast("Couldn't copy")}return}
+  if(d.jpadd&&j){const pid=(document.getElementById("jp-part")||{}).value;const q=Math.round(num((document.getElementById("jp-qty")||{}).value));if(!pid||!q){toast("Pick a part and a quantity");return}j.partsAdj=(j.partsAdj||[]).concat([{part:pid,qty:q,at:Date.now(),by:(S.me||{}).name||""}]);scheduleSave(S.cur);rr();toast("Parts updated");return}
+  if(d.jpdel!=null&&j){(j.partsAdj||[]).splice(+d.jpdel,1);scheduleSave(S.cur);rr();return}
   if(d.stconnect){if(!isAdmin())return;const b=t;b.disabled=true;Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"start"}})).then(r=>{if(r&&r.data&&r.data.url){location.href=r.data.url;return}b.disabled=false;toast((r&&r.data&&r.data.error)||"Couldn't start the Stripe connection")}).catch(()=>{b.disabled=false;toast("Couldn't start the Stripe connection")});return}
   if(d.payonline!=null){if(!isAdmin())return;S.pricing._payOnline=d.payonline==="1";savePricing();rr();return}
   if(d.open){ev.preventDefault();markSeen(d.open);(S.responses||[]).filter(r=>r.job_id===d.open).forEach(r=>markSeen("resp:"+r.id));S.bellOpen=false;S.cur=d.open;S.mlOpen=0;S.tab=d.opentab||"mainline";S.showDetails=false;S.mapSel=null;S.drawLine=null;S.zoneOpen=null;render();window.scrollTo(0,0);return}
@@ -4635,6 +4743,8 @@ function doRemove(key){
   const j=job();const [k,a,b]=key.split(":");
   if(k==="impdiscard"){discardLocal();return}
   if(k==="prop"){const c=S.custs[a];if(!c)return;if(Object.values(S.jobs).some(x=>x.custId===a&&x.propId===b)){toast("This property has jobs, so it can't be removed");return}c.props=(c.props||[]).filter(x=>x.id!==b);saveCust(c);S.propEdit=null;S.custOpen="c:"+c.id;render();toast("Property removed");return}
+  if(k==="invpart"){const v=inv();v.parts=v.parts.filter(p=>p.id!==a);Object.keys(v.recipes).forEach(r=>v.recipes[r]=v.recipes[r].filter(x=>x.part!==a));S.invForm=null;saveInv();rr();toast("Part deleted");return}
+  if(k==="invloc"){const v=inv();v.locs=v.locs.filter(l=>l.id!==a);saveInv();rr();toast("Location removed");return}
   if(k==="stripedisc"){Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"disconnect"}})).then(r=>{toast(r&&r.data&&r.data.ok?"Stripe disconnected":"Couldn't disconnect Stripe");loadStripeSt(true)});return}
   if(k==="pay"&&j&&j.inv){const x=j.inv.payments[+a];if(x&&x.source!=="stripe"){j.inv.payments.splice(+a,1);invLog(j,`Payment removed: ${money(num(x.amount))} ${x.method||""}`);scheduleSave(S.cur);rr()}return}
   if(k==="invvoid"&&j&&j.inv){invEnd(j);j.inv.status="void";invLog(j,"Voided");scheduleSave(S.cur);rr();return}
