@@ -66,7 +66,7 @@ const SCHEMA = {
 const SYSTEM = `You read receipts and invoices from irrigation parts suppliers (SiteOne, Ewing, Horizon, Home Depot and similar) for a Texas irrigation contractor's inventory.
 Return every product line. Leave out tax, totals, subtotals, payments and discounts that are not products. Include freight or delivery only if it is listed as a line item.
 qty is the number of individual units received. If a line is a pack or box (for example "10 PK" or "BX/25") and the unit cost is per pack, convert to individual units and per-unit cost.
-unit_cost is per individual unit, before tax. Read numbers exactly as printed; if a value is unreadable use 0 rather than guessing.
+unit_cost is per individual unit, before tax. Some suppliers (Ewing, for example) price pipe and wire per 100 ("$76.70 /per 100"): divide to get the cost of one foot or one piece. Read numbers exactly as printed; if a value is unreadable use 0 rather than guessing.
 match: the id of the item in the company's parts list that this line is the same product as, judged by part number first, then by a clear name match (same product, same size). Leave it empty when unsure: a wrong match puts stock on the wrong part.`;
 
 Deno.serve(async (req) => {
