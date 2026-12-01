@@ -599,7 +599,7 @@ function bfTypeShown(type){return String(type||"").trim()}
 function commPct(){const v=S.pricing._commercial;return v==null||v===""?25:num(v)}
 /* Brand + size pricing (Bradley): a price typed for a brand and size (key "<item>_<size>@<Brand>") wins;
    left blank, that brand uses the item's standard price for the size. */
-function famBrandCat(f){return /^bf_(repair|replace)_/.test(f)?"backflow":/^prv_/.test(f)?"prv":/^(mv|zv)_/.test(f)?"valve":""}
+function famBrandCat(f){return /^iso_(replace|install)_/.test(f)?"isomat":/^bf_(repair|replace)_/.test(f)?"backflow":/^prv_/.test(f)?"prv":/^(mv|zv)_/.test(f)?"valve":""}
 /* Price for a part by brand, and for valves by brand and product line ("Brand|Line").
    Most specific price that is set wins: product line, then brand, then the standard price. */
 function brandBase(k,brand){if(brand){const parts=String(brand).split("|");const cands=parts.map((_,i)=>parts.slice(0,parts.length-i).join("|"));
@@ -910,12 +910,12 @@ function buildEstimate(j){
     if(m.bf.present==="no"){if(m.bf.noneAction!=="note"){add(sec,"bf_install",1,m.bf.newType||"");add(sec,"bf_test",1,"installation test");if(m.bf.permit==="required")add(sec,"bf_permit",1)}}else{const a=m.bf.action;if(a==="repair"||a==="replace")addBf(sec,a,m.bf);const notIns=m.bf.insulated==="no";if((m.bf.insulated!=="yes"&&m.bf.insulate==="yes")||a==="insulate"||(a==="replace"&&notIns&&m.bf.insulate!=="no"))add(sec,"bf_insulate",1);if(notIns&&m.bf.insPipe==="yes")add(sec,"bf_ins_pipe",1)}
     [["prv","prv"],["iso","iso"],["mv","mv"]].forEach(([k,p])=>{const c=m[k]||{};
       const vdesc=o=>[bn(o),realLine(o.line)].filter(Boolean).join(" ");
-      if(c.present==="no"){if(compInstall(k,c)){if(k==="mv"){const nv={brand:c.newBrand,brandOther:c.newBrandOther,line:c.newLine};const d=vdesc(nv);addS(sec,"mv_install",c.newSize,1,"",`Install master valve${d?" ("+d+")":""}`,bnl(nv))}else addS(sec,p+"_install",c.newSize,1)}return}
+      if(c.present==="no"){if(compInstall(k,c)){if(k==="mv"){const nv={brand:c.newBrand,brandOther:c.newBrandOther,line:c.newLine};const d=vdesc(nv);addS(sec,"mv_install",c.newSize,1,"",`Install master valve${d?" ("+d+")":""}`,bnl(nv))}else if(k==="iso"){const n=c.newAsm||{};const t=n.type&&n.type!=="Other"?n.type.toLowerCase():"";const mt=isoTag(n);addS(sec,"iso_install",c.newSize,1,"",t?`Install isolation valve (${mt?mt.toLowerCase()+" ":""}${t})`:"",mt)}else addS(sec,p+"_install",c.newSize,1)}return}
       if(c.present!=="yes")return;
       if(k==="mv"&&c.pos==="upstream")addS(sec,"mv_relocate",c.size,1,"","",bnl(c));
       if(k==="prv"&&c.pos==="upstream")return;
       if(c.action==="repair")addS(sec,p+"_repair",c.size,1,"","",k==="mv"?bnl(c):bn(c));
-      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else if(k==="iso"){const n=c.newAsm||{};const t=n.type&&n.type!=="Other"?n.type.toLowerCase():"";addS(sec,"iso_replace",n.size||c.size,1,"",`Replace isolation valve${t?" with "+t:""}`)}else if(k==="mv"){const n=c.newAsm||{};const d=vdesc(n);addS(sec,"mv_replace",n.size||c.size,1,"",`Replace master valve${d?" with "+d:""}`,bnl(n)||bnl(c))}else addS(sec,p+"_replace",c.size,1,"","",bn(c))}});
+      if(c.action==="replace"){if(k==="prv"){const n=c.newAsm||{};const desc=[brandName(n.brand,n.brandOther),n.model].filter(Boolean).join(" ");addS(sec,"prv_replace",n.size||c.size,1,"",`Replace pressure reducing valve (PRV)${desc?" with "+desc:""}`,bn(n)||bn(c))}else if(k==="iso"){const n=c.newAsm||{};const t=n.type&&n.type!=="Other"?n.type.toLowerCase():"";const mt=isoTag(n);addS(sec,"iso_replace",n.size||c.size,1,"",`Replace isolation valve${t?" with "+(mt?mt.toLowerCase()+" ":"")+t:""}`,mt)}else if(k==="mv"){const n=c.newAsm||{};const d=vdesc(n);addS(sec,"mv_replace",n.size||c.size,1,"",`Replace master valve${d?" with "+d:""}`,bnl(n)||bnl(c))}else addS(sec,p+"_replace",c.size,1,"","",bn(c))}});
     (m.custom||[]).forEach(x=>addC(sec,x.desc,x.qty||1,x.price));
   });
   (j.controllers||[]).forEach(c=>{
@@ -1479,7 +1479,7 @@ function priceRows(list){const out=[];const seen=new Set();
     if(!d.fam){out.push(priceRow(k,d));return}if(seen.has(d.fam)||PRICE_HIDDEN_FAMS.has(d.fam))return;seen.add(d.fam);
     const F=SIZED_FAMS[d.fam];const ks=F.codes.map(c=>`${d.fam}_${c}`);const ps=ks.map(basePrice);const lo=Math.min(...ps),hi=Math.max(...ps);
     out.push(`<details class="pfam" data-pfam="${d.fam}" ${(S.famOpen||{})[d.fam]?"open":""}><summary><span class="al">${esc(F.base)}<span class="ap">per ${esc(F.u)} · ${F.codes.length} sizes · ${lo===hi?money(lo):money(lo)+"–"+money(hi)}</span></span></summary>
-      <div class="pfsizes"><div class="small muted" style="padding:6px 0 0"><b>Standard price</b> (any brand${famBrandCat(d.fam)==="valve"?" or product line":""} without its own price)</div>${ks.map((k2,i)=>priceRow(k2,PRICE_DEFAULTS[k2],sizeLabel(F.codes[i]))).join("")}
+      <div class="pfsizes"><div class="small muted" style="padding:6px 0 0"><b>Standard price</b> (any ${famBrandCat(d.fam)==="isomat"?"material":"brand"}${famBrandCat(d.fam)==="valve"?" or product line":""} without its own price)</div>${ks.map((k2,i)=>priceRow(k2,PRICE_DEFAULTS[k2],sizeLabel(F.codes[i]))).join("")}
       ${(BRANDS[famBrandCat(d.fam)]||[]).map(br=>priceBrandBlock(d.fam,F,ks,br)).join("")}</div></details>`)});
   return out.join("")}
 function pricesView(){
@@ -1935,15 +1935,15 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
   const brandV=brandName(c.brand,c.brandOther);
   return `<div class="combo ${isMv&&up?"bad":""}"><h4>${label}</h4>${seg("Present?",base+".present",YN)}
   ${c.present==="no"?`${seg("Recommend",base+".noneAction",[["install",`Install one (recommended)`],["none","Not needed"]])}<p class="small muted" style="margin:0">${isIso?"An isolation valve lets the irrigation be shut off without shutting off the house water.":isPrv?"A pressure reducing valve keeps water pressure in a safe range, which stops misting, blowouts and broken heads and fittings.":"A master valve stops water to the system when no zone is running, which limits leak damage."}</p>
-  ${compInstall(k,c)?`<div class="grid3">${sizeSel("Size to install",base+".newSize",k==="mv")}${isMv?brandSel("Brand",base+".newBrand","valve")+lineSel("Product line",base+".newLine","valve",brandName(c.newBrand,c.newBrandOther)):""}</div>`:""}`:""}
+  ${compInstall(k,c)?`<div class="grid3">${sizeSel("Size to install",base+".newSize",k==="mv")}${isMv?brandSel("Brand",base+".newBrand","valve")+lineSel("Product line",base+".newLine","valve",brandName(c.newBrand,c.newBrandOther)):""}${isIso?sel("Type",base+".newAsm.type",["","Ball valve","Gate valve","Other"])+isoMatSel(base+".newAsm",c.newAsm):""}</div>`:""}`:""}
   ${c.present==="yes"?`${hasPos?seg("Position",base+".pos",(isIso?[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]]:isMv?[["upstream","Upstream of backflow preventer"],["downstream","Downstream of backflow preventer"]]:[["upstream","Plumbing side"],["downstream","Irrigation side"]])):""}
   ${isMv&&up?`<div class="note bad small"><b>Code violation:</b> the master valve must be downstream of the backflow preventer. A relocation line is added to the estimate as Urgent.</div>`:""}
   ${isPrv&&up?`<div class="note warn small"><b>Plumbing side of the backflow:</b> work here needs a licensed plumber.</div>`:""}
   ${isMv&&c.present==="yes"&&mvFail(getP(job(),base.replace(/\.mv$/,""))||{})?`<div class="note bad small"><b>Master valve failed:</b> water is flowing at the meter with the system off, so the master valve isn't closing.${c.action==="replace"?" Replacement is selected.":""}</div>`:""}
-  ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
+  ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}${isoMatSel(base,c)}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
   ${isPrv&&up?seg("Recommend",base+".action",[["none","No work"],["plumber","Refer to a plumber"]]):seg("Recommend",base+".action",(isPrv||isIso)?[["none","No work"],["replace","Replace"]].concat(c.action==="repair"?[["repair","Repair (older job)"]]:[]):[["none","No work"],["repair","Repair"],["replace","Replace"]])}
   ${isMv&&c.action==="replace"?(()=>{const n=c.newAsm||{};return `<div class="combo"><h4>New master valve</h4><div class="grid3">${sizeSel("Size",base+".newAsm.size",true)}${brandSel("Brand",base+".newAsm.brand","valve")}${lineSel("Product line",base+".newAsm.line","valve",brandName(n.brand,n.brandOther))}</div></div>`})():""}
-  ${isIso&&c.action==="replace"?`<div class="combo"><h4>New isolation valve</h4><div class="grid3">${sizeSel("Size",base+".newAsm.size")}${sel("Type",base+".newAsm.type",["","Ball valve","Gate valve","Other"])}</div></div>`:""}
+  ${isIso&&c.action==="replace"?`<div class="combo"><h4>New isolation valve</h4><div class="grid3">${sizeSel("Size",base+".newAsm.size")}${sel("Type",base+".newAsm.type",["","Ball valve","Gate valve","Other"])}${isoMatSel(base+".newAsm",c.newAsm)}</div></div>`:""}
   ${isPrv&&!up&&c.action==="replace"?(()=>{const nb=base+".newAsm";const ml=getP(job(),base.replace(/\.prv$/,""))||{};
     return `<div class="combo"><h4>New PRV</h4><div class="grid3">${sizeSel("Size",nb+".size")}${brandSel("Brand",nb+".brand","prv")}${fld("Model",nb+".model")}</div>
 </div>`})():""}
@@ -2463,7 +2463,7 @@ function findings(j,tech){
     if(bf.present!=="no"&&bf.insulated==="no")it.push("Backflow preventer is not insulated (freeze risk)");
     if(rpzBad(j,m))it.push(`<span class="flag">Code violation and health hazard:</span> ${esc(rpzWhy(j,m))} requires a reduced pressure (RPZ) backflow preventer; a ${esc(bf.type)} is installed.`);
     if(bfTestDue(m))it.push(`<span class="flag">Backflow test due:</span> ${bf.testRec==="unknown"?"no test tag or record was found":"last tested "+esc(new Date(bf.lastTest+"T12:00").toLocaleDateString("en-US"))+", more than 12 months ago"}.`);
-    [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
+    [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${k==="iso"&&c.type&&c.type!=="Other"?", "+esc((isoTag(c)?isoTag(c).toLowerCase()+" ":"")+c.type.toLowerCase()):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
       if(c.present==="yes"&&k==="mv"&&mvFail(m,j))it.push(`<span class="flag">Master valve failed:</span> water flows at the meter with the system off, so the master valve isn't closing.`);
       if(c.present==="yes"&&k==="mv"&&c.pos==="upstream")it.push(`<span class="flag">Code violation:</span> the master valve is upstream of the backflow preventer. It must be downstream of it.`);
       if(c.present==="yes"&&k==="prv"&&c.pos==="upstream"&&c.action==="plumber")it.push("Recommended: have a licensed plumber service the pressure reducing valve (it is on the house side of the backflow).")});
@@ -3649,6 +3649,10 @@ function invoiceEstimate0(j){const e=buildEstimate(j);const c=j.completion;
 /* ---------------- Equipment brands & company quality ratings ----------------
    Brand lists per part. Ratings are the company's own call, set by an admin on the Price sheet,
    and shown to the customer in an "Equipment on your property" section of the report. */
+/* Isolation ball valve material (Bradley, Dec 1 2026); priced like a brand: iso_replace_1@Brass */
+const ISO_MAT=["PVC","Brass","Stainless steel"];
+const isoMatSel=(b,o)=>o&&o.type==="Ball valve"?sel("Material",b+".material",[""].concat(ISO_MAT)):"";
+const isoTag=o=>o&&o.type==="Ball valve"&&o.material?o.material:"";
 const BRANDS={
   backflow:["Febco","Watts","Zurn Wilkins","Ames","Apollo"],
   prv:["Watts","Zurn Wilkins","Honeywell","Cash Acme","Apollo"],
@@ -3656,6 +3660,7 @@ const BRANDS={
   valve:["Hunter","Rain Bird","Toro","Irritrol","Weathermatic","Orbit"],
   heads:["Hunter","Rain Bird","Toro","K-Rain","Weathermatic","Orbit"],
   controller:["Hunter","Rain Bird","Toro","Weathermatic","Irritrol","Orbit","Rachio"]};
+BRANDS.isomat=ISO_MAT;
 const TIERS=[["pro","Professional grade","Built for long service life"],["std","Standard grade","Average service life"],["eco","Economy grade","Shorter expected service life"]];
 const BRAND_NOTE_DEFAULT="Better-built irrigation parts usually last longer and fail less often. We recorded the brand of the main equipment on your system and our rating of each, so you know what you have. When parts are replaced, the choice of brand is yours; higher-grade parts generally cost more up front and last longer.";
 function brandName(v,other){return v==="Other"?String(other||"").trim():v==="Not sure"?"":String(v||"").trim()}

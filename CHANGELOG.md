@@ -30,6 +30,18 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Isolation ball valve material
+- **What**: When an isolation valve is a Ball valve, it asks **Material**: PVC, Brass or Stainless steel. Asked for the
+  existing valve, the **New isolation valve** on Replace, and when installing one (install now also asks Type). The
+  estimate reads e.g. "Replace isolation valve with brass ball valve, 1"" and the report lists the material.
+  Prices can be set per material on the Price sheet (Replace / Install isolation valve → PVC / Brass / Stainless steel);
+  a blank one uses the standard price.
+- **Where**: Mainline tab → Isolation valve; Estimate; Price sheet
+- **Check**: Ball valve → Material shows. Replace with a brass ball valve: the estimate says "brass ball valve".
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Isolation ball valve material
+
 ### Backflow test after work upstream of the backflow
 - **What**: A backflow test is added to the estimate after work that opens the line on the plumbing side of the
   backflow, or on the backflow itself: mainline repair marked **Upstream of backflow** (new "Where is it?" question on
