@@ -206,7 +206,7 @@ tr.sec td{background:var(--sunk);font-family:var(--display);font-weight:700;font
 .me-pal{display:flex;gap:6px;overflow-x:auto;align-items:center;padding-bottom:2px;scrollbar-width:thin}
 .me-sep{flex:none;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px 0 6px}
 .me-pal .tool{min-height:44px}
-.camfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+.camfab{touch-action:none;user-select:none;-webkit-user-select:none;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 @media print{.camfab{display:none!important}}
 .phstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-2px}
 .phthumb{position:relative}
@@ -2004,7 +2004,7 @@ function controllersTab(){const j=job();
     ${modRoomLeft(sp,c.modules)?`<div><button class="btn ghost sm" data-add="${b}.modules" data-tpl="module">+ Add module</button></div>`:""}</div>`})():""}
   ${faceplateBlock(c,b,ci)}
   ${rainBlock(c,b)}
-  ${c.wiring==="conventional"?ohmBlock(c,b,zn):`<div class="combo"><h4>2-wire path</h4><p class="small muted" style="margin:0">The path, decoders and overcurrent checks are on the 2-Wire page.</p><div><button class="btn sm" data-tab="twowire">Open the 2-Wire page</button></div></div>`}
+  ${c.wiring==="conventional"?ohmBlock(c,b,zn):""}
   <details class="combo" ${c.programs.length?"open":""}><summary>Programming · ${c.programs.length} program${c.programs.length===1?"":"s"}</summary>
   ${c.programs.map((p,pi)=>{const pb=`${b}.programs.${pi}`;const tot=Object.values(p.runtimes||{}).reduce((s,v)=>s+num(v),0);return `<div style="display:grid;gap:8px;padding-block:10px;border-bottom:1px dashed var(--line)">
     <div class="row"><h4 style="margin:0;font-family:var(--display);flex:1">Program ${esc(p.name)} <span class="small muted num">· ${tot} min total</span></h4>${delBtn("prog:"+ci+":"+pi,"✕")}</div>
@@ -3947,7 +3947,17 @@ function photoStrip(path){const ids=getP(job(),path+"_ph")||[];
 const CAM_TABS={mainline:"Mainline",controllers:"Controllers",zones:"Zones",map:"Map",estimate:"Estimate",report:"Report",completion:"Status",invoice:"Invoice",upsells:"Upgrades",score:"Score"};
 /* Only on the audit pages: Mainline, Controllers, Zones (add the 2-wire page here when it is built). */
 const CAM_ON=["mainline","controllers","twowire","zones"];
-function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" aria-label="Take a photo">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
+/* The camera button can be dragged anywhere (Bradley, Dec 1 2026); its spot is remembered on this phone. A tap still opens the camera. */
+let CAMPOS=null;try{CAMPOS=JSON.parse(localStorage.getItem("sw.camPos")||"null")}catch(e){}
+function camPosStyle(){if(!CAMPOS)return "";const x=Math.max(4,Math.min(innerWidth-64,CAMPOS.x*innerWidth)),y=Math.max(60,Math.min(innerHeight-64,CAMPOS.y*innerHeight));return `style="left:${Math.round(x)}px;top:${Math.round(y)}px;right:auto;bottom:auto"`}
+(function(){let st=null,moved=false;
+  document.addEventListener("pointerdown",ev=>{const f=ev.target.closest&&ev.target.closest(".camfab");if(!f)return;const r=f.getBoundingClientRect();st={f,dx:ev.clientX-r.left,dy:ev.clientY-r.top,sx:ev.clientX,sy:ev.clientY,id:ev.pointerId};moved=false},true);
+  document.addEventListener("pointermove",ev=>{if(!st||ev.pointerId!==st.id)return;if(!moved&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)<8)return;moved=true;ev.preventDefault();
+    const x=Math.max(4,Math.min(innerWidth-64,ev.clientX-st.dx)),y=Math.max(60,Math.min(innerHeight-64,ev.clientY-st.dy));Object.assign(st.f.style,{left:x+"px",top:y+"px",right:"auto",bottom:"auto"})},{passive:false,capture:true});
+  const end=ev=>{if(!st||ev.pointerId!==st.id)return;if(moved){const r=st.f.getBoundingClientRect();CAMPOS={x:r.left/innerWidth,y:r.top/innerHeight};try{localStorage.setItem("sw.camPos",JSON.stringify(CAMPOS))}catch(e){}}st=null};
+  document.addEventListener("pointerup",end,true);document.addEventListener("pointercancel",end,true);
+  document.addEventListener("click",ev=>{if(moved&&ev.target.closest&&ev.target.closest(".camfab")){ev.preventDefault();ev.stopPropagation();moved=false}},true)})();
+function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" ${camPosStyle()} aria-label="Take a photo (drag to move)">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
   return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
 /* The card in the middle of the screen wins; else the first card on screen; else the tab. */
