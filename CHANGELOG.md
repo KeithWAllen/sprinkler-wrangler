@@ -30,6 +30,15 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Removing a controller no longer leaves duplicate zones
+- **What**: Found in the Dec 1 status check. Removing a controller moved all its zones onto Controller A, so A ended up
+  with two Zone 1s, two Zone 2s, and so on. Now zones with nothing recorded are removed with the controller; only zones
+  with something recorded move to Controller A.
+- **Where**: Controllers tab → Remove controller
+- **Check**: Add Controller B with 4 zones, remove it: the Zones count drops by 4.
+- **Status**: **Not checked yet** (passed Claude's test copy)
+- **Who**: Bradley (status check) · **Code**: see "Removing a controller" commit, Dec 1
+
 ### 2-wire tree: valve boxes act as one stop
 - **What**: Decoders marked *Same valve box* sit inside one oval. The box's three + bubbles sit centered under it,
   like a single decoder's, and branches and the next decoder come off the middle of the oval. Each decoder in the box
