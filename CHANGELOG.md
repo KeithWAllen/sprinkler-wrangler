@@ -32,14 +32,15 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ### Flow at the meter: pick what's causing it
 - **What**: When water flows at the meter with the system off, the mainline page now asks **What's causing it?**
-  (pick all that apply): Mainline break, Master valve not closing, Zone valve passing water. Only **Mainline break**
-  adds a mainline leak repair. Master valve picks Replace on the master valve. Zone valve says to mark the
-  rebuild / replace on that zone (with a "Which zone(s)?" box). Untouched: master valve if one is present, otherwise
-  mainline break. The report says what caused the flow. Before, a failed master valve also added a mainline repair
+  (pick all that apply): Mainline break, Master valve not closing. Only **Mainline break** adds a mainline leak
+  repair. Master valve picks Replace on the master valve. A leaking zone valve is marked on the **Zones page**
+  (Zone valve → **Passing water?** Yes, which picks Rebuild by itself; you can change it), since you only find it
+  when you check the zones; the mainline box then lists those zones. Untouched: master valve if one is present;
+  otherwise mainline break, unless a zone valve is marked passing. The report says what caused the flow. Before, a failed master valve also added a mainline repair
   that wasn't needed.
 - **Where**: Mainline tab → the red "Flow at the meter with the system off" box; Estimate; Report
 - **Check**: Master valve present + flow at the meter (irrigation side): no "Mainline leak repair" on the estimate,
-  just "Replace master valve". Tap Mainline break: the repair comes back.
+  just "Replace master valve". Zone 1 → Zone valve → Passing water Yes: Rebuild is picked and the report names Zone 1.
 - **Status**: Not checked yet
 - **Who**: Bradley
 - **Code**: 450984f
