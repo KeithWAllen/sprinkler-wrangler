@@ -30,6 +30,17 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Replacements name the new unit and are priced by it
+- **What**: Backflow replacement now reads "Replace DCVA backflow preventer with RPZ, 1"" (brand / model too when
+  picked) and is priced as the new type. Before, it said "Replace DCVA backflow preventer" at the DCVA price, which read
+  like a DCVA was going back in. Controller replacement with no new model picked now says "replaces Hunter Pro-C"
+  instead of just the old model's name. PRV, isolation valve, master valve and zone valve already said "with …".
+- **Where**: Estimate, Report, customer link, Status and Invoice (all use the same line)
+- **Check**: DCVA marked Replace with the new type RPZ: the estimate line says "with RPZ" and shows your RPZ price.
+- **Status**: **Not checked yet** (passed Claude's test copy). Jobs already issued keep the old wording until you issue
+  a new revision.
+- **Who**: Bradley · **Code**: see "Replacements name the new unit" commit, Dec 1
+
 ### Removing a controller no longer leaves duplicate zones
 - **What**: Found in the Dec 1 status check. Removing a controller moved all its zones onto Controller A, so A ended up
   with two Zone 1s, two Zone 2s, and so on. Now zones with nothing recorded are removed with the controller; only zones
