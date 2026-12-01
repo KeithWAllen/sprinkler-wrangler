@@ -2071,12 +2071,15 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   if(ed){const taken=new Set(["0:0"]);Object.values(pos).forEach(a=>(a||[]).forEach(q=>taken.add(q.r+":"+q.c)));
     const put=(dir,r,cc,t,li,k,from)=>{if(taken.has(r+":"+cc))return;taken.add(r+":"+cc);plusCells.push({dir,r,c:cc,t,li,k,from});minC=Math.min(minC,cc);maxC=Math.max(maxC,cc);maxR=Math.max(maxR,r)};
     const sel=opts.plus&&pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]?opts.plus:null;
-    if(sel){const [pl,pk]=sel;const p0=pos[pl][pk];const isLast=pk===(legs[pl].decoders||[]).length-1;
-      put("L",p0.r+1,p0.c-1,"Branch left from here",pl,pk,p0);if(isLast)put("D",p0.r+1,p0.c,"Next decoder down the wire",pl,pk,p0);put("R",p0.r+1,p0.c+1,"Branch right from here",pl,pk,p0)}
+    if(sel){const [pl,pk]=sel;const dl=legs[pl].decoders||[];const [a,b]=boxOf(dl,pk);const cs=[];for(let k=a;k<=b;k++)cs.push(pos[pl][k].c);const r0=pos[pl][a].r;const isLast=b===dl.length-1;
+      put("L",r0+1,Math.min(...cs)-1,"Branch left from here",pl,a,null);if(isLast)put("D",r0+1,pos[pl][a].c,"Next decoder down the wire",pl,a,null);put("R",r0+1,Math.max(...cs)+1,"Branch right from here",pl,a,null)}
     const row1=[];Object.values(pos).forEach(a=>(a||[]).forEach(q=>{if(q.r===1)row1.push(q.c)}));const C0={r:0,c:0};
     if(!row1.length)put("D",1,0,"Start the wire run",-1,0,C0);
     else{put("L",1,Math.min(0,...row1)-1,"New wire run to the left",-1,0,C0);put("D",1,0,"Wire run straight down",-1,0,C0);put("R",1,Math.max(0,...row1)+1,"New wire run to the right",-1,0,C0)}}
-  const X=cc=>PAD+(cc-minC)*CW,Y=rr=>PAD+rr*RH;const COL={g:"#2E9E5B",o:"#E8860C",r:"#D23B32",x:"#8E959C"};
+  const X=cc=>PAD+(cc-minC)*CW,Y=rr=>PAD+rr*RH;
+  /* where wires leave a stop: a single decoder's centre, or the bottom middle of a valve box oval */
+  const anchor=(li,k)=>{const dl=(legs[li]||{}).decoders||[];const P=pos[li]||[];if(!P[k])return [X(0),Y(0)];const [a,b]=boxOf(dl,k);if(a===b)return [X(P[k].c),Y(P[k].r)];const xs=[];for(let i=a;i<=b;i++)xs.push(X(P[i].c));return [(Math.min(...xs)+Math.max(...xs))/2,Y(P[a].r)+R+7]};
+  const COL={g:"#2E9E5B",o:"#E8860C",r:"#D23B32",x:"#8E959C"};
   let lines="",nodes="";
   const seg=(x1,y1,x2,y2,kind)=>{if(kind==="cut"){const mx=(x1+x2)/2,my=(y1+y2)/2;return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D23B32" stroke-width="2.5" stroke-dasharray="5 4"/><text x="${mx+8}" y="${my+5}" font-size="15" font-weight="800" fill="#D23B32">✕</text>`}
     if(kind==="ghost")return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7a8288" stroke-width="1.5" stroke-dasharray="3 4"/>`;
@@ -2085,9 +2088,9 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   legs.forEach((L,li)=>{const ds=L.decoders||[];const P=pos[li];if(!P)return;
     const br=tw.breaks.find(x=>x.li===li);const oc=c.overcurrent==="yes"&&L.oc==="yes"?splitRange(L):null;const cut=br&&!(oc&&oc.done)?br.reach+1:-1;
     const kind=i=>i===cut||(oc&&oc.done&&oc.single&&i===oc.lo)?"cut":oc&&i>=oc.lo&&i<=oc.hi?"oc":"";
-    let o;if(L.from&&roots.indexOf(li)<0){const [pl,k]=L.from.split(":").map(Number);const pp=(pos[pl]||[])[k-1];o=pp?[X(pp.c),Y(pp.r)]:[X(0),Y(0)]}else o=[X(0),Y(0)];
+    let o;if(L.from&&roots.indexOf(li)<0){const [pl,k]=L.from.split(":").map(Number);o=(pos[pl]||[])[k-1]?anchor(pl,k-1):[X(0),Y(0)]}else o=[X(0),Y(0)];
     /* decoders in the same valve box sit in one ellipse (Bradley, Dec 1 2026); the wire runs to the box, not between its decoders */
-    ds.forEach((d,k)=>{if(k>0&&d.box)return;let j=k-1;while(j>0&&ds[j].box)j--;const from=k===0?o:[X(P[j].c),Y(P[j].r)];lines+=seg(from[0],from[1],X(P[k].c),Y(P[k].r),kind(k))});
+    ds.forEach((d,k)=>{if(k>0&&d.box)return;const from=k===0?o:anchor(li,k-1);lines+=seg(from[0],from[1],X(P[k].c),Y(P[k].r),kind(k))});
     {let g=null;const flush=()=>{if(g&&g.length>1){const xs=g.map(k=>X(P[k].c));const y=Y(P[g[0]].r);const x0=Math.min(...xs)-R-7,x1=Math.max(...xs)+R+7,h=2*R+14;
         lines+=`<rect x="${x0}" y="${y-h/2}" width="${x1-x0}" height="${h}" rx="${h/2}" fill="rgba(46,158,91,.08)" stroke="#7a8288" stroke-width="2"/>`}g=null};
       ds.forEach((d,k)=>{if(k>0&&d.box&&g)g.push(k);else{flush();g=[k]}});flush()}
@@ -2099,7 +2102,7 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
     if(ed&&!ds.length){const g=start[li].end;const last=ds.length?[X(P[ds.length-1].c),Y(P[ds.length-1].r)]:o;const gx=X(g.c),gy=Y(g.r);
       lines+=seg(last[0],last[1],gx,gy,"ghost");
       nodes+=`<g data-tadd="${li}" class="tn"><title>Add the next decoder on Leg ${li+1}</title><circle cx="${gx}" cy="${gy}" r="${R-3}" fill="var(--surface,#fff)" stroke="#1D6B47" stroke-width="2" stroke-dasharray="4 3"/><text x="${gx}" y="${gy+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#1D6B47" pointer-events="none">+</text><circle cx="${gx}" cy="${gy}" r="${R+8}" fill="transparent"/></g>`}});
-  plusCells.forEach(q=>{const fx=X(q.from.c),fy=Y(q.from.r),gx=X(q.c),gy=Y(q.r);lines+=seg(fx,fy,gx,gy,"ghost");
+  plusCells.forEach(q=>{const [fx,fy]=q.li<0?[X(0),Y(0)]:anchor(q.li,q.k);const gx=X(q.c),gy=Y(q.r);lines+=seg(fx,fy,gx,gy,"ghost");
     nodes+=`<g data-tplus="${q.li}|${q.k}|${q.dir}" class="tn"><title>${q.t}</title><circle cx="${gx}" cy="${gy}" r="${R-3}" fill="var(--surface,#fff)" stroke="#1D6B47" stroke-width="2" stroke-dasharray="4 3"/><text x="${gx}" y="${gy+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#1D6B47" pointer-events="none">+</text><circle cx="${gx}" cy="${gy}" r="${R+8}" fill="transparent"/></g>`});
   const W=X(maxC)+PAD+(ed?40:0)+(ed&&minC<0?0:0),H=Y(maxR)+PAD+10;
   const ctl=(ed?`<g data-tc="1" class="tn"><title>Start a wire run from the controller</title>`:"")+`<rect x="${X(0)-R}" y="${Y(0)-R}" width="${2*R}" height="${2*R}" rx="6" fill="#1f2a24"/><text x="${X(0)}" y="${Y(0)+6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">C</text>`+(ed?`</g>`:"");
@@ -2217,13 +2220,15 @@ function pinDecoder(d,move){const j=job();if(!j||!d)return;if(!navigator.geoloca
     toast(!j.map.geo?"📍 Location saved. Pins show once the map's satellite photo is set up":!zoneList(d).length?"📍 Location saved. The pin appears when you enter its zone":n?`📍 Pinned on the map (±${d.gps.acc} ft)`:"📍 Location saved")},
   ()=>toast("Couldn't get your location. Check location is allowed for this site"),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
 /* Wire runs with no decoders are removed (Bradley, Dec 1 2026): the controller's + bubbles start a run with its first decoder. */
+/* A valve box = a decoder plus the ones after it marked "same valve box"; it is one stop on the wire (Bradley, Dec 1 2026). */
+function boxOf(ds,k){let a=k,b=k;while(a>0&&ds[a]&&ds[a].box)a--;while(b+1<ds.length&&ds[b+1].box)b++;return [a,b]}
 function twPrune(c){const L=c.legs||[];const keep=L.map(x=>(x.decoders||[]).length>0);if(keep.every(Boolean))return;const map={};let n=0;L.forEach((x,i)=>{if(keep[i])map[i]=n++});
   c.legs=L.filter((x,i)=>keep[i]).map(x=>{if(x.from){const [a,b]=String(x.from).split(":");x.from=map[a]!=null?map[a]+":"+b:""}return x});
   const fix=t=>t&&map[t[0]]!=null?[map[t[0]],t[1]]:null;TE.sel=fix(TE.sel);TE.last=fix(TE.last)}
 function twNextZone(c){let m=0;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>zoneList(d).forEach(z=>{if(/^\d+$/.test(z))m=Math.max(m,+z)})));return String(m+1)}
 function tePlus(li,k,dir){const c=teCtl();const nd={addr:"",zones:twNextZone(c),st:""};
   if(li<0){c.legs.push({oc:"",from:"",side:dir==="D"?"":dir,decoders:[nd]});TE.sel=[c.legs.length-1,0];pinDecoder(nd);TE.last=TE.sel.slice();TE.mode="edit";teSave();teChrome();teEnsure(`[data-tn="${TE.sel[0]}|0"]`);return}
-  const L=c.legs[li];
+  const L=c.legs[li];{const [a,b]=boxOf(L.decoders,k);k=dir==="D"?b:a}
   if(dir==="D"){L.decoders.splice(k+1,0,nd);TE.sel=[li,k+1]}
   else{c.legs.push({oc:"",from:li+":"+(k+1),side:dir,decoders:[nd]});TE.sel=[c.legs.length-1,0];toast(`Branch ${dir==="L"?"left":"right"} off ${(L.decoders[k]||{}).zones?"zone "+L.decoders[k].zones:"D"+(k+1)}`)}
   pinDecoder(nd);TE.last=TE.sel.slice();TE.mode="edit";teSave();teChrome();teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
@@ -2241,11 +2246,11 @@ function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-te
   if(a==="desel"){TE.sel=null;teDraw();teChrome();return}
   if(!TE.sel)return;const [li,k]=TE.sel;const L=c.legs[li];
   if(a==="prev"&&k>0)TE.sel=[li,k-1];if(a==="next"&&k<L.decoders.length-1)TE.sel=[li,k+1];
-  if(a==="after"||a==="box"){const nd={addr:"",zones:twNextZone(c),st:""};if(a==="box")nd.box=true;L.decoders.splice(k+1,0,nd);pinDecoder(nd);TE.sel=[li,k+1];TE.last=[li,k+1];teSave()}
+  if(a==="after"||a==="box"){const nd={addr:"",zones:twNextZone(c),st:""};if(a==="box")nd.box=true;const at=a==="box"?k:boxOf(L.decoders,k)[1];L.decoders.splice(at+1,0,nd);pinDecoder(nd);TE.sel=[li,at+1];TE.last=[li,at+1];teSave()}
   if(a==="pin"&&d){pinDecoder(d,true);return}
   if(a==="side"){L.side=b.dataset.v;teSave()}
   if(a==="swap"){d.hist=d.hist||[];d.hist.push({addr:d.addr||"",zones:d.zones||"",st:d.st||"",date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"})});d.addr="";d.st="";d.swapped=true;teSave();teChrome();setTimeout(()=>{const i=document.querySelector('#te [data-tel="addr"]');if(i)i.focus()},50);toast("New decoder in the same spot. Enter its address and test it.");return}
-  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(k+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:twNextZone(c),st:""}]});pinDecoder(c.legs[c.legs.length-1].decoders[0]);TE.sel=[c.legs.length-1,0];TE.last=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
+  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(boxOf(L.decoders,k)[0]+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:twNextZone(c),st:""}]});pinDecoder(c.legs[c.legs.length-1].decoders[0]);TE.sel=[c.legs.length-1,0];TE.last=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
   if(a==="del"){{const jj=job();Object.values(d.pins||{}).forEach(id=>{jj.map.items=jj.map.items.filter(i=>!(i.id===id&&i.fromTree))})}L.decoders.splice(k,1);c.legs.forEach(M=>{if(M.from&&M.from.startsWith(li+":")){const kk=+M.from.split(":")[1];if(kk===k+1)M.from=k>0?li+":"+k:"";else if(kk>k+1)M.from=li+":"+(kk-1)}});TE.sel=L.decoders.length?[li,Math.min(k,L.decoders.length-1)]:null;TE.last=TE.sel;teSave()}
   teDraw();teChrome();if(TE.sel)teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
 function teInput(ev){const t=ev.target;if(!t.dataset.tel)return;const d=teSelDec();if(!d)return;d[t.dataset.tel]=t.value;if(ev.type==="change"&&t.dataset.tel==="zones"&&d.gps&&zoneList(d).length){const jj=job();if(!jj.map.geo)toast("📍 Spot saved. Set up the satellite view on the Map tab and the pin will appear");else if((placeTwPins(jj),zoneList(d).every(z=>(d.pins||{})[z])))toast("📍 Pinned on the map");else toast("📍 This spot is outside the satellite view. Re-center the map on the property")}scheduleSave(S.cur);teDraw();if(ev.type==="change")teChrome()}
