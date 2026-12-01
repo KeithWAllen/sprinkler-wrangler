@@ -830,7 +830,14 @@ function rpzAuto(j){(j.mainline||[]).forEach(m=>{const bf=m.bf;if(!bf)return;con
 function rpzNote(j,m,t){const why=rpzWhy(j,m);if(!why)return "";
   return t&&t!=="RPZ"?`<div class="note bad small"><b>Must be an RPZ:</b> ${esc(why)}. A ${esc(t)} here is a code violation and a health hazard.</div>`
     :`<p class="small muted" style="margin:0">RPZ required: ${esc(why)}.</p>`}
-function mvAutoFail(m){const mv=m&&m.mv;if(!mv)return;const fail=hasLeak(m)&&mv.present==="yes";
+/* What's causing flow at the meter with the system off (Bradley, Dec 1 2026): mainline break, master valve not closing,
+   zone valve passing water; any mix. Untouched = master valve if one is present, else a mainline break.
+   Only a mainline break adds a mainline repair; the master valve gets Replace; a zone valve is repaired on its zone. */
+function leakCause(m){const c=m&&m.leak&&m.leak.cause;if(Array.isArray(c))return c;if(m&&m.leak&&m.leak.atZoneValve==="yes")return ["zv"];return m&&m.mv&&m.mv.present==="yes"?["mv"]:["pipe"]}
+const pipeLeak=m=>hasLeak(m)&&leakCause(m).includes("pipe");
+const mvFail=m=>hasLeak(m)&&m.mv&&m.mv.present==="yes"&&leakCause(m).includes("mv");
+const LEAK_CAUSES=[["pipe","Mainline break"],["mv","Master valve not closing"],["zv","Zone valve passing water"]];
+function mvAutoFail(m){const mv=m&&m.mv;if(!mv)return;const fail=mvFail(m);
   if(fail){if(mv.action!=="replace"&&!mv.actionManual){mv.prevAction=mv.action||"";mv.action="replace";mv.actionAuto=true}}
   else if(mv.actionAuto){mv.action=mv.prevAction||"";mv.actionAuto=false;delete mv.prevAction}}
 function hasLeak(m){return (m.meters||[]).some(x=>x.src!=="well"&&x.flow==="yes"&&x.side==="irrigation")}
@@ -882,7 +889,7 @@ function buildEstimate(j){
   if(j.est.trip!==false)add("Service","trip",1);
   (j.mainline||[]).forEach(m=>{
     const sec=m.name||"Mainline";
-    if(hasLeak(m)&&m.leak.atZoneValve!=="yes")((m.leak.list||[]).length?m.leak.list:[{}]).forEach(r=>{const sk=sizedKey("main_rep",r.size);const fk=sizedKey("main_ft",r.size).k;const ft=num(r.ft);
+    if(pipeLeak(m))((m.leak.list||[]).length?m.leak.list:[{}]).forEach(r=>{const sk=sizedKey("main_rep",r.size);const fk=sizedKey("main_ft",r.size).k;const ft=num(r.ft);
       addX(sec,sk.k,fk,ft-3,`Mainline leak repair${sk.given?", "+sizeLabel(sk.code)+" pipe":""}${ft?`, ${ft} ft`:""}${m.leak.location?" — "+m.leak.location:""}`)});
     if(bfTestDue(m))add(sec,"bf_test",1);
     if(m.bf.present==="no"){if(m.bf.noneAction!=="note"){add(sec,"bf_install",1,m.bf.newType||"");add(sec,"bf_test",1,"installation test");if(m.bf.permit==="required")add(sec,"bf_permit",1)}}else{const a=m.bf.action;if(a==="repair"||a==="replace")addBf(sec,a,m.bf);const notIns=m.bf.insulated==="no";if((m.bf.insulated!=="yes"&&m.bf.insulate==="yes")||a==="insulate"||(a==="replace"&&notIns&&m.bf.insulate!=="no"))add(sec,"bf_insulate",1);if(notIns&&m.bf.insPipe==="yes")add(sec,"bf_ins_pipe",1)}
@@ -1917,7 +1924,7 @@ function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv
   ${c.present==="yes"?`${hasPos?seg("Position",base+".pos",(isIso?[["upstream","Upstream of backflow"],["downstream","Downstream of backflow"]]:isMv?[["upstream","Upstream of backflow preventer"],["downstream","Downstream of backflow preventer"]]:[["upstream","Plumbing side"],["downstream","Irrigation side"]])):""}
   ${isMv&&up?`<div class="note bad small"><b>Code violation:</b> the master valve must be downstream of the backflow preventer. A relocation line is added to the estimate as Urgent.</div>`:""}
   ${isPrv&&up?`<div class="note warn small"><b>Plumbing side of the backflow:</b> work here needs a licensed plumber.</div>`:""}
-  ${isMv&&c.present==="yes"&&hasLeak(getP(job(),base.replace(/\.mv$/,""))||{})?`<div class="note bad small"><b>Master valve failed:</b> water is flowing at the meter with the system off, so the master valve isn't closing.${c.action==="replace"?" Replacement is selected.":""}</div>`:""}
+  ${isMv&&c.present==="yes"&&mvFail(getP(job(),base.replace(/\.mv$/,""))||{})?`<div class="note bad small"><b>Master valve failed:</b> water is flowing at the meter with the system off, so the master valve isn't closing.${c.action==="replace"?" Replacement is selected.":""}</div>`:""}
   ${isIso?`<div class="grid3">${sizeSel("Size",base+".size")}${sel("Type",base+".type",["","Ball valve","Gate valve","Other"])}</div>`:`<div class="grid3">${sizeSel("Size",base+".size",k==="mv")}${brandSel("Brand",base+".brand",isPrv?"prv":"valve")}${isMv?lineSel("Product line",base+".line","valve",brandV):fld("Model",base+".model")}${sel("Condition",base+".condition",["","Good","Fair","Poor","Failed"])}</div>`}
   ${isPrv&&up?seg("Recommend",base+".action",[["none","No work"],["plumber","Refer to a plumber"]]):seg("Recommend",base+".action",(isPrv||isIso)?[["none","No work"],["replace","Replace"]].concat(c.action==="repair"?[["repair","Repair (older job)"]]:[]):[["none","No work"],["repair","Repair"],["replace","Replace"]])}
   ${isMv&&c.action==="replace"?(()=>{const n=c.newAsm||{};return `<div class="combo"><h4>New master valve</h4><div class="grid3">${sizeSel("Size",base+".newAsm.size",true)}${brandSel("Brand",base+".newAsm.brand","valve")}${lineSel("Product line",base+".newAsm.line","valve",brandName(n.brand,n.brandOther))}</div></div>`})():""}
@@ -1950,11 +1957,15 @@ function mainlineTab(){const j=job();
     ${w.flow==="yes"?seg("Where is the flow?",wb+".side",[["plumbing","Plumbing side"],["irrigation","Irrigation side"]]):""}
     ${w.flow==="yes"&&w.side==="plumbing"?`<p class="note small">Flow is on the house plumbing side. Note it for the customer; it's outside the irrigation repair.</p>`:""}
     ${m.meters.length>1?`<div>${delBtn("meter:"+mi+":"+wi,"Remove meter")}</div>`:""}</div>`}).join("")}</div>
-  ${leak?`<div class="combo" style="border-color:var(--bad)"><h4>Mainline leak</h4>
-    ${seg("Leak visible?",b+".leak.visible",YN)}
-    ${m.leak.visible==="yes"?`${fld("Leak location",b+".leak.location","text",'placeholder="e.g. 6 ft left of backflow, under walk"')}${seg("Is it at a zone valve?",b+".leak.atZoneValve",YN)}`:`<p class="small muted">Not visible yet. Plan to locate the leak; add a repair below for each one.</p>`}
-    ${m.leak.atZoneValve==="yes"?`<p class="note small">Leak is at a zone valve. Record it under that zone's valve instead.</p>`:`<div class="q"><span class="ql">Mainline repairs</span>${(m.leak.list||[]).map((r,ri)=>`<div class="grid3" style="align-items:end">${sizeSel("Pipe size *",`${b}.leak.list.${ri}.size`)}${fld("Feet of pipe *",`${b}.leak.list.${ri}.ft`,"number",'data-rr="1"')}<div>${(m.leak.list||[]).length>1?delBtn("mlr:"+mi+":"+ri,"Remove"):""}</div></div>${!r.size||!num(r.ft)?`<p class="small" style="margin:0;color:var(--bad)">Pick the pipe size and feet for this repair.</p>`:""}`).join("")}
-      <p class="small muted" style="margin:0">A repair covers the first 3 ft; longer runs add pipe by the foot, on the same line.</p><div><button class="btn ghost sm" data-add="${b}.leak.list" data-tpl="mainrep">+ Add mainline repair</button></div></div>`}</div>`:""}
+  ${leak?(()=>{const lc=leakCause(m);const mvOn=m.mv&&m.mv.present==="yes";return `<div class="combo" style="border-color:var(--bad)"><h4>Flow at the meter with the system off</h4>
+    <div class="q"><span class="ql">What's causing it? <span class="small muted">(pick all that apply)</span></span><div class="chips">${LEAK_CAUSES.filter(([v])=>v!=="mv"||mvOn||lc.includes("mv")).map(([v,l])=>`<button type="button" class="chip" data-lcause="${mi}" data-v="${v}" aria-pressed="${lc.includes(v)}">${l}</button>`).join("")}</div></div>
+    ${!lc.length?`<p class="small" style="margin:0;color:var(--bad)">Pick what's causing the flow.</p>`:""}
+    ${lc.includes("mv")?`<p class="note small" style="margin:0">Master valve isn't closing: Replace is picked on the master valve below.</p>`:""}
+    ${lc.includes("zv")?`<div class="note small" style="margin:0">Zone valve passing water: mark the repair (Rebuild / Replace) on that zone's valve on the Zones page.${fld("Which zone(s)?",b+".leak.zones","text",'placeholder="e.g. Zone 1"')}</div>`:""}
+    ${!lc.includes("pipe")?"":`<h4 style="margin-top:8px">Mainline break</h4>${seg("Leak visible?",b+".leak.visible",YN)}
+    ${m.leak.visible==="yes"?fld("Leak location",b+".leak.location","text",'placeholder="e.g. 6 ft left of backflow, under walk"'):`<p class="small muted">Not visible yet. Plan to locate the leak; add a repair below for each one.</p>`}
+    <div class="q"><span class="ql">Mainline repairs</span>${(m.leak.list||[]).map((r,ri)=>`<div class="grid3" style="align-items:end">${sizeSel("Pipe size *",`${b}.leak.list.${ri}.size`)}${fld("Feet of pipe *",`${b}.leak.list.${ri}.ft`,"number",'data-rr="1"')}<div>${(m.leak.list||[]).length>1?delBtn("mlr:"+mi+":"+ri,"Remove"):""}</div></div>${!r.size||!num(r.ft)?`<p class="small" style="margin:0;color:var(--bad)">Pick the pipe size and feet for this repair.</p>`:""}`).join("")}
+      <p class="small muted" style="margin:0">A repair covers the first 3 ft; longer runs add pipe by the foot, on the same line.</p><div><button class="btn ghost sm" data-add="${b}.leak.list" data-tpl="mainrep">+ Add mainline repair</button></div></div>`}</div>`})():""}
   <div class="combo ${m.bf.present==="no"?"bad":""}"><h4>Backflow preventer</h4>
     ${seg("Backflow preventer present?",b+".bf.present",[["yes","Yes"],["no","Not present"]])}
     ${m.bf.present==="no"?`${(()=>{const blocked=buildEstimate(j).lines.filter(l=>bfMajorKey(l.key));return `<div class="note bad small bfrule"><b>⛔ No backflow preventer: mainline and valve work is on hold.</b> ${BF_RULE} requires an approved backflow preventer to be installed <b>before</b> any major maintenance, alteration, repair or service on a system connected to drinking water. Major work means anything that opens the mainline before the zone valves: mainline leaks, replacing or rebuilding zone valves, solenoids, master valve or PRV work.
@@ -2426,14 +2437,17 @@ function findings(j,tech){
     (m.meters||[]).forEach(w=>{if(!w.num&&!w.reading&&!w.flow&&!(w.src&&w.src!=="city"))return;let s=`${srcName(w)}${w.num?" #"+w.num:""}${w.reading?", reading "+w.reading:""}`;
       if(w.flow==="yes")s+=w.side==="irrigation"?`: <span class="flag">water flowing with the system off — leak on the irrigation side</span>`:w.side==="plumbing"?": flow on the house plumbing side (not part of irrigation)":": flow detected";else if(w.flow==="no")s+=": no flow with the system off";it.push(s)});
     if(m.waterOn==="no")it.push("Water was off at the time of the audit.");
-    if(hasLeak(m)){if(m.leak.visible==="yes")it.push(`Leak found${m.leak.location?" at "+esc(m.leak.location):""}${m.leak.atZoneValve==="yes"?" (at a zone valve, see zone repairs)":""}.`);else it.push("Leak not visible at the surface; locating is included in the repair.")}
+    if(hasLeak(m)){const lc=leakCause(m);const why=[lc.includes("pipe")?"a mainline break":"",lc.includes("mv")&&m.mv&&m.mv.present==="yes"?"the master valve not closing":"",lc.includes("zv")?`a zone valve passing water${m.leak.zones?" ("+esc(m.leak.zones)+")":""}`:""].filter(Boolean);
+      it.push(`Water flows at the meter with the system off${why.length?": caused by "+why.join(" and ").replace(/ and (?=.* and )/g,", "):""}.`);
+      if(lc.includes("pipe")){if(m.leak.visible==="yes")it.push(`Mainline leak found${m.leak.location?" at "+esc(m.leak.location):""}.`);else it.push("Mainline leak not visible at the surface; locating is included in the repair.")}
+      if(lc.includes("zv"))it.push("The zone valve repair is listed with that zone.")}
     const bf=m.bf;if(bf.present==="no"&&j.bfHold&&j.bfHold.declined)it.push(`<span class="flag">Customer declined backflow installation</span> on ${esc(new Date(j.bfHold.declined.at).toLocaleDateString("en-US"))} after being informed that ${BF_RULE} requires it before repairs that open the mainline. Those repairs were not performed.`);
     if(bf.present==="no")it.push(`<span class="flag">No backflow preventer found.</span> Texas (TCEQ) requires backflow prevention on irrigation connected to drinking water.${bf.noneAction==="note"?" Technician noted protection may be installed elsewhere.":` Under ${BF_RULE}, an approved backflow preventer must be installed before any repair that opens the mainline (mainline leaks, zone valves, master valve or pressure regulator). Repairs to heads, nozzles, lateral lines and the controller can still be done.`}`);else if(bf.size||bf.type||bf.condition||bf.brand){let s=`Backflow preventer${bf.size?" "+esc(bf.size):""}${bf.type?" "+esc(bf.type):""}${brandName(bf.brand,bf.brandOther)?" · "+esc(brandName(bf.brand,bf.brandOther)):""}${bf.model?" "+esc(bf.model):""}${bf.serial?" (serial "+esc(bf.serial)+")":""}${bf.condition?", condition "+esc(bf.condition.toLowerCase()):""}`;if(bf.insulated==="yes")s+=", insulated";it.push(s)}
     if(bf.present!=="no"&&bf.insulated==="no")it.push("Backflow preventer is not insulated (freeze risk)");
     if(rpzBad(j,m))it.push(`<span class="flag">Code violation and health hazard:</span> ${esc(rpzWhy(j,m))} requires a reduced pressure (RPZ) backflow preventer; a ${esc(bf.type)} is installed.`);
     if(bfTestDue(m))it.push(`<span class="flag">Backflow test due:</span> ${bf.testRec==="unknown"?"no test tag or record was found":"last tested "+esc(new Date(bf.lastTest+"T12:00").toLocaleDateString("en-US"))+", more than 12 months ago"}.`);
     [["prv","Pressure reducing valve"],["iso","Isolation valve"],["mv","Master valve"]].forEach(([k,l])=>{const c=m[k];if(c.present==="yes")it.push(`${l}${c.pos?` (${c.pos} of backflow${k==="mv"?" preventer":""})`:""}${c.size?", "+esc(c.size):""}${c.condition?", condition "+esc(c.condition.toLowerCase()):""}`);else if(c.present==="no"&&(k==="iso"||k==="mv"||compInstall(k,c)))it.push(`No ${l.toLowerCase()} installed.${compInstall(k,c)?` Installing ${c.newSize?"a "+esc(c.newSize)+" one":"one"} is recommended.`:""}`);else if(c.present==="no"&&tech)it.push(`No ${l.toLowerCase()}`);
-      if(c.present==="yes"&&k==="mv"&&hasLeak(m))it.push(`<span class="flag">Master valve failed:</span> water flows at the meter with the system off, so the master valve isn't closing.`);
+      if(c.present==="yes"&&k==="mv"&&mvFail(m))it.push(`<span class="flag">Master valve failed:</span> water flows at the meter with the system off, so the master valve isn't closing.`);
       if(c.present==="yes"&&k==="mv"&&c.pos==="upstream")it.push(`<span class="flag">Code violation:</span> the master valve is upstream of the backflow preventer. It must be downstream of it.`);
       if(c.present==="yes"&&k==="prv"&&c.pos==="upstream"&&c.action==="plumber")it.push("Recommended: have a licensed plumber service the pressure reducing valve (it is on the house side of the backflow).")});
     if(m.notes)it.push(esc(m.notes));
@@ -4724,6 +4738,7 @@ app.addEventListener("click",ev=>{
     if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
     if(d.set==="inv.kind"&&d.v==="invoice"&&j.inv.no&&!j.inv.issued){j.inv.issued=today();j.inv.terms=j.inv.terms||defTerms();j.inv.payments=j.inv.payments||[];invLog(j,`Invoice ${j.inv.no} created (${money(invLive(j))})`)}
     scheduleSave(S.cur);rr();return}
+  if(d.lcause!=null){const m=j.mainline[+d.lcause];const arr=leakCause(m).slice();const i=arr.indexOf(d.v);i<0?arr.push(d.v):arr.splice(i,1);m.leak.cause=arr;m.leak.atZoneValve="";mvAutoFail(m);scheduleSave(S.cur);rr();return}
   if(d.tog){const arr=getP(j,d.tog)||[];const i=arr.indexOf(d.v);i<0?arr.push(d.v):arr.splice(i,1);setP(j,d.tog,arr);scheduleSave(S.cur);rr();return}
   if(d.step){const old=num(getP(j,d.step));const v=Math.max(0,old+num(d.d));setP(j,d.step,v);
     {const mm=/^zones\.(\d+)\.acts\.(.+)$/.exec(d.step);if(mm&&v!==old){const z=j.zones[+mm[1]];z.actPins=z.actPins||{};const L=z.actPins[mm[2]]=z.actPins[mm[2]]||[];
