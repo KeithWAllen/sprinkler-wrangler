@@ -1466,7 +1466,7 @@ function priceTagged(k,d,groups,what){const id=k;const n=groups.reduce((a,g)=>a+
   return `<details class="pfam" data-pfam="${esc(id)}" ${(S.famOpen||{})[id]?"open":""}><summary><span class="al">${esc(d.l)}<span class="ap">per ${esc(d.u)} · standard ${money(basePrice(k))}${n?` · ${n} brand/${what} price${n===1?"":"s"} set`:""}</span></span></summary>
     <div class="pfsizes"><div class="small muted" style="padding:6px 0 0"><b>Standard price</b> (any brand or ${what} without its own price)</div>${priceRow(k,d,"Standard")}
     ${groups.map(g=>{const bid=k+"@"+g.brand;return `<details class="pfam pbrand" data-pfam="${esc(bid)}" ${(S.famOpen||{})[bid]?"open":""}><summary><span class="al">${esc(g.brand)}<span class="ap">${(n=>`${n} ${what}${n===1?"":"s"}`)(g.items.filter(i=>k!=="ctl_replace"||!i.includes("|")).length)}</span></span></summary>
-      <div class="pfsizes">${priceTagBox(k,g.brand,g.brand+" (any "+what+" without its own price)")}${g.items.map(i=>priceTagBox(k,g.brand+"|"+i,i.includes("|")?(k==="ctl_fp_upgrade"?i.replace("|"," → "):"↳ "+i.split("|").slice(1).join(" ")):i)).join("")}</div></details>`}).join("")}</div></details>`}
+      <div class="pfsizes">${priceTagBox(k,g.brand,g.brand+" (any "+what+" without its own price)")}${g.items.map(i=>priceTagBox(k,g.brand+"|"+i,k==="ctl_replace"?(p=>p.length===1?p[0]:"\u2003".repeat(p.length-2)+"↳ "+p[p.length-1])(i.split("|")):i.includes("|")?(k==="ctl_fp_upgrade"?i.replace("|"," → "):"↳ "+i.split("|").slice(1).join(" ")):i)).join("")}</div></details>`}).join("")}</div></details>`}
 function faceplateGroups(){const g={};Object.entries(CTL_SPECS).forEach(([key,sp])=>{const [br,ln]=key.split("|");const types=sp.vars?sp.vars.map(v=>v[1]):[sp.t];if(types.some(t=>t==="modular"||t==="2wire")){(g[br]=g[br]||[]).push(ln);(FACEPLATES[key]||[]).forEach(fp=>g[br].push(ln+"|"+fp))}});
   return Object.entries(g).map(([brand,items])=>({brand,items}))}
 function priceRows(list){const out=[];const seen=new Set();
@@ -2305,7 +2305,7 @@ function teUp(ev){TE.ptrs.delete(ev.pointerId);const g=TE.g;if(g&&g.type==="pinc
 function ctlRecs(c){const R=[];const f=ctlFlags(c);const add=(k,label,why,pk,def,qty,detail)=>R.push({k,label,why,pk,def:!!def,qty:qty||1,detail:detail||""});
   const tier=gradeFor("controller",ctlBrand(c),c.line);
   const replaceWhy=[];if(tier&&tier[0]==="eco")replaceWhy.push(c.line&&lineInfo("controller",ctlBrand(c),c.line)?"economy-grade model with a shorter service life":"economy-grade brand with a shorter service life");if(f.failedMods>=2)replaceWhy.push(`${f.failedMods} failed modules`);if(c.power==="no"&&c.powerIssue==="controller")replaceWhy.push("controller won't power on");if((c.ctype==="modular"||c.ctype==="2wire")&&c.fpWorks==="no"&&(ctlSpec(ctlBrand(c),c.line,c.variant)||{}).noFaceplate)replaceWhy.push("faceplate failed and no replacement is made");
-  {const rp=c.repl||{};const rl=realLine(rp.line);const newOne=[rl&&rp.brand&&rl.toLowerCase().startsWith(rp.brand.toLowerCase())?"":rp.brand,rl,rp.stations?rp.stations+"-station":""].filter(Boolean).join(" ");
+  {const rp=c.repl||{};const rl0=realLine(rp.line);const vt=rp.variant&&ctlReplTag(rp).includes(rp.variant)?rp.variant.replace(/\s*\(.*$/,""):"";const rl=vt&&rl0&&vt.toLowerCase().includes(rl0.toLowerCase().split(" ")[0].toLowerCase())?vt:vt?rl0+" "+vt:rl0;const newOne=[rl&&rp.brand&&rl.toLowerCase().startsWith(rp.brand.toLowerCase())?"":rp.brand,rl,rp.stations?rp.stations+"-station":""].filter(Boolean).join(" ");
    if(replaceWhy.length)add("replace","Replace controller","Because of: "+replaceWhy.join(", ")+".","ctl_replace",c.power==="no"&&c.powerIssue==="controller",1,newOne?"new "+newOne:(o=>o?"replaces "+o:"")([ctlBrand(c),realLine(c.line)||c.model].filter(Boolean).join(" ")))}
   if(c.wiring==="2wire"&&(c.overcurrent==="yes"||f.breaks.length)){const loc=f.breaks.filter(x=>!f.legOc.some(o=>o.li===x.li&&o.r.done)).map(x=>x.where).concat(f.legOc.map(o=>o.where));
     add("trouble2w","Troubleshoot the 2-wire path",(c.overcurrent==="yes"?"Overcurrent on the path. ":"")+(loc.length?"Likely fault: "+loc.join("; ")+".":"Find the fault (wire, splice or decoder) before replacing parts."),"wire_trouble",true,1,loc.join("; "))}
@@ -2328,7 +2328,7 @@ function ctlRecs(c){const R=[];const f=ctlFlags(c);const add=(k,label,why,pk,def
 function recOn(c,r){const v=(c.act||{})[r.k];return v===undefined?r.def:!!v}
 function recsBlock(c,ci){const recs=ctlRecs(c);const cus=c.custom||[];
   return `<div class="combo recs"><h4>Recommendations</h4><p class="small muted" style="margin:0">Built from what you entered on this page. Tap Add to put one on the estimate. Prices are set on the Estimate tab.</p>
-  <div class="acts">${recs.map(r=>{const on=recOn(c,r);const rp=c.repl||{};return `<div class="act ${on?"on":""}"><div class="al">${esc(r.label)}<div class="ap">${esc(r.why)}${r.pk?"":" (advice on the report, no charge)"}</div></div><button type="button" class="chip recbtn" data-rec="${ci}|${r.k}" aria-pressed="${on}">${on?"✓ Added":"+ Add"}</button></div>${r.k==="replace"&&on?`<div class="grid2 replpick"><label class="f"><span>New controller brand</span><select data-f="controllers.${ci}.repl.brand" data-rr="1"><option value="">Choose…</option>${CTL_BRANDS.filter(x=>x!=="Other").map(x=>`<option ${rp.brand===x?"selected":""}>${esc(x)}</option>`).join("")}</select></label>${rp.brand&&((PRODUCT_LINES.controller||{})[rp.brand]||[]).length?`<label class="f"><span>New controller product line</span><select data-f="controllers.${ci}.repl.line" data-rr="1"><option value="">Choose…</option>${PRODUCT_LINES.controller[rp.brand].map(x=>`<option ${rp.line===x[0]?"selected":""}>${esc(x[0])}</option>`).join("")}</select></label>`:""}${rp.brand?`<label class="f"><span>Stations</span><select data-f="controllers.${ci}.repl.stations" data-rr="1"><option value="">Choose…</option>${(sts=>sts.map(n=>`<option value="${n}" ${String(rp.stations)===String(n)?"selected":""}>${n}-station${n>=num(c.zones)&&!sts.some(m=>m>=num(c.zones)&&m<n)?" (fits "+num(c.zones)+" zones)":""}</option>`).join(""))(rp.line?ctlStations(rp.brand,rp.line):CTL_ST_GEN)}</select></label>`:""}</div>`:""}`}).join("")||'<p class="small muted" style="margin:0">Nothing flagged from what you entered so far.</p>'}
+  <div class="acts">${recs.map(r=>{const on=recOn(c,r);const rp=c.repl||{};return `<div class="act ${on?"on":""}"><div class="al">${esc(r.label)}<div class="ap">${esc(r.why)}${r.pk?"":" (advice on the report, no charge)"}</div></div><button type="button" class="chip recbtn" data-rec="${ci}|${r.k}" aria-pressed="${on}">${on?"✓ Added":"+ Add"}</button></div>${r.k==="replace"&&on?`<div class="grid2 replpick"><label class="f"><span>New controller brand</span><select data-f="controllers.${ci}.repl.brand" data-rr="1"><option value="">Choose…</option>${CTL_BRANDS.filter(x=>x!=="Other").map(x=>`<option ${rp.brand===x?"selected":""}>${esc(x)}</option>`).join("")}</select></label>${rp.brand&&((PRODUCT_LINES.controller||{})[rp.brand]||[]).length?`<label class="f"><span>New controller product line</span><select data-f="controllers.${ci}.repl.line" data-rr="1"><option value="">Choose…</option>${PRODUCT_LINES.controller[rp.brand].map(x=>`<option ${rp.line===x[0]?"selected":""}>${esc(x[0])}</option>`).join("")}</select></label>`:""}${(vs=>vs&&vs.length>1?`<label class="f"><span>Version</span><select data-f="controllers.${ci}.repl.variant" data-rr="1"><option value="">Choose…</option>${vs.map(v=>`<option ${rp.variant===v.label?"selected":""}>${esc(v.label)}</option>`).join("")}</select></label>`:"")(rp.line?ctlVersions(rp.brand,rp.line):null)}${rp.brand?`<label class="f"><span>Stations</span><select data-f="controllers.${ci}.repl.stations" data-rr="1"><option value="">Choose…</option>${(sts=>sts.map(n=>`<option value="${n}" ${String(rp.stations)===String(n)?"selected":""}>${n}-station${n>=num(c.zones)&&!sts.some(m=>m>=num(c.zones)&&m<n)?" (fits "+num(c.zones)+" zones)":""}</option>`).join(""))(rp.line?ctlStations(rp.brand,rp.line,rp.variant):CTL_ST_GEN)}</select></label>`:""}</div>`:""}`}).join("")||'<p class="small muted" style="margin:0">Nothing flagged from what you entered so far.</p>'}
   ${cus.map((x,xi)=>`<div class="act on"><div class="al">${esc(x.desc)}<div class="ap">Your recommendation${num(x.price)?"":" · price it on the Estimate tab"}</div></div>${delBtn("ccus:"+ci+":"+xi,"✕")}</div>`).join("")}</div>
   <div class="row" style="flex-wrap:nowrap;gap:8px"><input type="text" id="ctlrec-${ci}" placeholder="Add your own recommendation" style="flex:1;min-width:0" data-ctlrecin="${ci}"><button type="button" class="btn sm" data-ctlrecadd="${ci}">Add</button></div></div>`}
 function ohmBlock(c,b,zn){const cut=ohmCuts();const f=ctlFlags(c);
@@ -3787,16 +3787,34 @@ const FACEPLATE_NOTE={"Rain Bird|ESP-Me3":"Fits ESP-ME (2013–2020) and ESP-ME3
   "Hunter|HPC / HCC (Hydrawise)":"Pro-C based units: fits PC-400 (2014–2023), P2C-400 and newer PCC cabinets."};
 const CTL_TYPE_NAME={fixed:"fixed",modular:"modular","2wire":"2-wire"};
 function ctlSpec(brand,line,variant){const s=CTL_SPECS[brand+"|"+line];if(!s)return null;if(!s.vars)return s;const v=s.vars.find(x=>x[0]===variant);return v?Object.assign({t:v[1],st:v[2],vars:s.vars},v[3]||{}):{vars:s.vars}}
-/* Station sizes a new controller of this line comes in (fixed lines: their real sizes; others: common sizes up to the line's max). */
+/* Station sizes a new controller comes in (Bradley, Dec 1 2026). Fixed: its real sizes. Modular / 2-wire: the base plus
+   every module combination that fits the slots, up to the max (ACC2 decoder 75 / 150 / 225, LXD 50 / 125 / 200…).
+   Versions with no module data use the numbers in their name ("ESP-LXIVM Pro (240 stations)"). */
 const CTL_ST_GEN=[4,6,8,9,12,16,24,32,48];
-function ctlStations(brand,line){const s=CTL_SPECS[brand+"|"+line];if(!s)return CTL_ST_GEN;
-  const vs=s.vars?s.vars.map(v=>({t:v[1],st:v[2],max:(v[3]||{}).max,base:(v[3]||{}).base})):[{t:s.t,st:s.st,max:s.max,base:s.base}];
-  if(vs.every(v=>v.t==="fixed"&&v.st))return [...new Set(vs.flatMap(v=>v.st))].sort((a,b)=>a-b);
-  const fx=vs.flatMap(v=>v.st||[]);const mx=Math.max(0,...vs.map(v=>v.max||0));const mns=vs.map(v=>v.st?Math.min(...v.st):v.base).filter(Boolean);const mn=mns.length?Math.min(...mns):1;
-  return [...new Set(fx.concat(CTL_ST_GEN.filter(n=>n>=mn&&(!mx||n<=mx))))].sort((a,b)=>a-b)}
-/* Replace controller price (Bradley, Dec 1 2026): standard → brand → product line → station count: ctl_replace@Hunter|X2|8-station */
-function ctlReplTag(rp){rp=rp||{};const rl=realLine(rp.line);if(!rp.brand)return "";return [rp.brand,rl,rl&&rp.stations?rp.stations+"-station":""].filter(Boolean).join("|")}
-function ctlReplaceGroups(){return CTL_BRANDS.filter(b=>b!=="Other").map(br=>({brand:br,items:((PRODUCT_LINES.controller||{})[br]||[]).map(x=>x[0]).filter(l=>realLine(l)).flatMap(l=>[l].concat(ctlStations(br,l).map(n=>l+"|"+n+"-station")))}))}
+function ctlVersions(brand,line){const s=CTL_SPECS[brand+"|"+line];if(!s)return null;
+  return s.vars?s.vars.map(v=>Object.assign({label:v[0],t:v[1],st:v[2]},v[3]||{})):[Object.assign({label:""},s)]}
+function verSizes(brand,v){if(v.st&&v.st.length)return v.st.slice().sort((a,b)=>a-b);
+  const mods=(v.mods||[]).map(m=>[m,((CTL_MODULES[brand]||[]).find(x=>x[0]===m)||[])[1]||0,(v.slotSize||{})[m]||1]).filter(m=>m[1]);
+  const base=num(v.base);const max=num(v.max);
+  if(mods.length&&max){const out=new Set([base].filter(Boolean));const slots=v.slots||20;
+    const go=(i,used,tot)=>{if(tot>max)return;if(tot)out.add(tot);if(i>=mods.length)return;for(let n=0;used+n*mods[i][2]<=slots&&tot+n*mods[i][1]<=max;n++)go(i+1,used+n*mods[i][2],tot+n*mods[i][1])};
+    go(0,0,base);let a=[...out].sort((x,y)=>x-y);
+    if(a.length>14){const keep=new Set([a[0],a[a.length-1]].concat(CTL_ST_GEN));a=a.filter(n=>keep.has(n)||n%12===0||n%8===0)}return a}
+  const t=String(v.label||"");const one=/\((\d+)\s*stations?\)/i.exec(t);if(one)return [+one[1]];
+  const upto=/up to (\d+)/i.exec(t);if(upto&&v.t==="2wire")return [+upto[1]];
+  const rg=/(\d+)\s*[–-]\s*(\d+)\)/.exec(t);const lo=rg?+rg[1]:base||4,hi=rg?+rg[2]:upto?+upto[1]:max||48;
+  return [...new Set(CTL_ST_GEN.filter(n=>n>=lo&&n<=hi).concat([lo,hi]))].sort((a,b)=>a-b)}
+function ctlStations(brand,line,variant){const vs=ctlVersions(brand,line);if(!vs)return CTL_ST_GEN;
+  const pick=variant?vs.filter(v=>v.label===variant):vs;return [...new Set((pick.length?pick:vs).flatMap(v=>verSizes(brand,v)))].sort((a,b)=>a-b)}
+/* Replace controller price (Bradley, Dec 1 2026): standard → brand → product line → version → station count,
+   e.g. ctl_replace@Hunter|ACC2|ACC2 decoder (2-wire, 75–225)|150-station */
+function ctlReplTag(rp){rp=rp||{};const rl=realLine(rp.line);if(!rp.brand)return "";const vs=rl?ctlVersions(rp.brand,rl):null;
+  const ver=vs&&vs.length>1&&vs.some(v=>v.label===rp.variant)?rp.variant:"";
+  return [rp.brand,rl,ver,rl&&rp.stations?rp.stations+"-station":""].filter(Boolean).join("|")}
+function ctlReplaceGroups(){return CTL_BRANDS.filter(b=>b!=="Other").map(br=>({brand:br,items:((PRODUCT_LINES.controller||{})[br]||[]).map(x=>x[0]).filter(l=>realLine(l)).flatMap(l=>{const vs=ctlVersions(br,l);
+  if(!vs)return [l].concat(CTL_ST_GEN.map(n=>l+"|"+n+"-station"));
+  if(vs.length===1)return [l].concat(verSizes(br,vs[0]).map(n=>l+"|"+n+"-station"));
+  return [l].concat(vs.flatMap(v=>[l+"|"+v.label].concat(verSizes(br,v).map(n=>l+"|"+v.label+"|"+n+"-station"))))})}))}
 /* Set the type from the product line (and version). o is the setup draft or a saved controller. */
 function applyCtlSpec(o,brand){const s=ctlSpec(brand,o.line,o.variant);
   if(s&&s.mods&&o.modules)o.modules=o.modules.filter(mo=>!mo.model||s.mods.includes(mo.model));

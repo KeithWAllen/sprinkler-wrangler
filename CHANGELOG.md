@@ -37,6 +37,10 @@ If something breaks, the Code numbers show exactly which change to look at or un
   modular lines show common sizes from their base up to their max.
 - **Where**: Admin settings → Prices → Replace controller (installed); Controllers tab → Replace controller → new
   brand / product line / stations; Estimate
+- **Fix (Dec 1)**: 2-wire and large controllers were missing their sizes. Now priced Brand → Line → **Version** →
+  Stations, with sizes worked out from the base and the modules that fit: ACC2 decoder 75 / 150 / 225, ESP-LXD
+  50 / 125 / 200, LXIVM 60, LXIVM Pro 240, MCC two-wire 54 / 108, SmartWire 48 / 96, ICC2 metal 8–54, etc. Replacing a
+  controller asks the new one's **Version** when the line has several.
 - **Check**: Set Hunter → X2 → 8-station to a price. On a job, Replace controller with a new Hunter X2 8-station:
   the estimate shows that price.
 - **Status**: Not checked yet
