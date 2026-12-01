@@ -30,6 +30,22 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Rain Bird controllers updated from Bradley's sheet
+- **What**: Loaded "Rain Bird Irrigation Controllers and Modules" (Bradley, Dec 1):
+  - New lines: **RC2** 4 / 6 / 8, **ARC8** 8, **TRU** 4 / 6 / 8, **Battery (ESP-9V / TBOS-BT / ESP-BAT-BT)** 1 / 2 / 4 / 6,
+    **ESP-2WIRE** (2-wire, 50 built in, no modules). ST8 is 8-station only (ST8I-2.0 / ST8O-2.0).
+  - **ESP-LXME2 / LXME2 Pro**: base module **BM2-LXME** gives stations 1–12, then 3 expansion slots of ESPLXMSM12
+    (or ESPLXMSM8), up to 48. Pro adds the PSM-LXME2 smart module.
+  - **Legacy LXME / LXMEF**: 4 module slots of ESPLXMSM12, ESPLXMSM8 or legacy **ESPLXMSM4**, 8–48.
+  - **ESP-LXIVM**: faceplate **Upgrade to LXIVM Pro** (LXIVMPro front panel, 60 → 240 stations), priced on the Price
+    sheet under Upgrade controller faceplate.
+  - ESP-LXD note: the 50-station base is double-wide (2 mounts), up to 2 ESPLXDSM75 (125 / 200), 4 paths.
+- **Where**: Controllers tab (product line, Version, module list, faceplate); Price sheet → Replace controller
+- **Check**: Rain Bird → RC2 shows 4 / 6 / 8. LXME2 module list starts with BM2-LXME (12 stations) and 3 slots.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Rain Bird controllers from sheet
+
 ### Hunter controllers updated from Bradley's sheet
 - **What**: Loaded "Hunter Irrigation Controllers and Modules" (Bradley, Dec 1):
   - New lines: **Pro-HC (PHC)** fixed 6 / 12 / 24, **HC (Hydrawise)** fixed 6 / 12, **ACC (legacy)**: conventional
