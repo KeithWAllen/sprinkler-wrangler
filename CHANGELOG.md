@@ -30,6 +30,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Controller replacement prices by brand, product line and stations
+- **What**: Replace controller is now priced like faceplates: Standard → Brand → Product line → Station count
+  (e.g. Hunter → X2 → 8-station). The most specific price you've set wins; blanks use the level above. The
+  **Stations** list when picking the new controller now shows the sizes that line really comes in (X2: 4 / 6 / 8 / 14);
+  modular lines show common sizes from their base up to their max.
+- **Where**: Admin settings → Prices → Replace controller (installed); Controllers tab → Replace controller → new
+  brand / product line / stations; Estimate
+- **Check**: Set Hunter → X2 → 8-station to a price. On a job, Replace controller with a new Hunter X2 8-station:
+  the estimate shows that price.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Controller replacement prices
+
 ### Isolation ball valve material
 - **What**: When an isolation valve is a Ball valve, it asks **Material**: PVC, Brass or Stainless steel. Asked for the
   existing valve, the **New isolation valve** on Replace, and when installing one (install now also asks Type). The
