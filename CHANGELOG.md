@@ -42,7 +42,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: SmartLine → SL1600 module list takes up to 3 modules; two SLM12-1600s show a warning.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Weathermatic controllers from sheet
+- **Code**: 01c36cb
 
 ### Rain Bird controllers updated from Bradley's sheet
 - **What**: Loaded "Rain Bird Irrigation Controllers and Modules" (Bradley, Dec 1):
