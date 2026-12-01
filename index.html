@@ -2078,7 +2078,11 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
     ds.forEach((d,k)=>{const p=P[k];const cl=dstCls(d.st);const fill=COL[cl]||"#fff";const lab=d.zones||("D"+(k+1));const fs=lab.length>4?9:lab.length>2?12:14;
       const dupA=d.addr&&zoneList(d).some(z=>dz.includes(z));const isSel=sel&&sel[0]===li&&sel[1]===k;
       nodes+=`<g ${ed?`data-tn="${li}|${k}" class="tn"`:""}><title>Leg ${li+1} · ${esc(decLabel(li,k,d).split(" · ")[1])}${d.st?" · "+esc(DST.find(q=>q[0]===d.st)[1]):""}</title>${isSel?`<circle cx="${X(p.c)}" cy="${Y(p.r)}" r="${R+6}" fill="none" stroke="#1D6B47" stroke-width="3"/>`:""}<circle cx="${X(p.c)}" cy="${Y(p.r)}" r="${R}" fill="${fill}" stroke="${cl==="n"?"#7a8288":fill}" stroke-width="2" ${cl==="n"?'stroke-dasharray="4 3"':""}/><text x="${X(p.c)}" y="${Y(p.r)+fs*0.36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${cl==="n"?"currentColor":"#fff"}" pointer-events="none">${esc(lab)}</text>${dupA?`<text x="${X(p.c)}" y="${Y(p.r)+R+11}" text-anchor="middle" font-size="9" fill="currentColor" pointer-events="none">#${esc(d.addr)}</text>`:""}${(d.hist||[]).length?`<text x="${X(p.c)+R-2}" y="${Y(p.r)-R+8}" font-size="12" font-weight="800" fill="#1D6B47" pointer-events="none">↻</text>`:""}${ed?`<circle cx="${X(p.c)}" cy="${Y(p.r)}" r="${R+8}" fill="transparent"/>`:""}</g>`});
-    if(ed){const g=start[li].end;const last=ds.length?[X(P[ds.length-1].c),Y(P[ds.length-1].r)]:o;const gx=X(g.c),gy=Y(g.r);
+    /* Three small + bubbles around the decoder being built from (Bradley, Dec 1 2026): left = branch left, down = next decoder, right = branch right */
+    if(ed&&opts.plus&&opts.plus[0]===li&&P[opts.plus[1]]){const k=opts.plus[1];const px=X(P[k].c),py=Y(P[k].r);const pr=10;
+      const pb=(x,y,dir,t)=>`<g data-tplus="${li}|${k}|${dir}" class="tn"><title>${t}</title><circle cx="${x}" cy="${y}" r="${pr+9}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${pr}" fill="#1D6B47"/><text x="${x}" y="${y+5.5}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff" pointer-events="none">+</text></g>`;
+      nodes+=pb(px-CW*0.52,py,"L","Branch left from here")+pb(px,py+RH*0.5,"D","Next decoder down the wire")+pb(px+CW*0.52,py,"R","Branch right from here")}
+    if(ed&&!(opts.plus&&opts.plus[0]===li&&opts.plus[1]===ds.length-1&&ds.length)){const g=start[li].end;const last=ds.length?[X(P[ds.length-1].c),Y(P[ds.length-1].r)]:o;const gx=X(g.c),gy=Y(g.r);
       lines+=seg(last[0],last[1],gx,gy,"ghost");
       nodes+=`<g data-tadd="${li}" class="tn"><title>Add the next decoder on Leg ${li+1}</title><circle cx="${gx}" cy="${gy}" r="${R-3}" fill="var(--surface,#fff)" stroke="#1D6B47" stroke-width="2" stroke-dasharray="4 3"/><text x="${gx}" y="${gy+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#1D6B47" pointer-events="none">+</text><circle cx="${gx}" cy="${gy}" r="${R+8}" fill="transparent"/></g>`}});
   const W=X(maxC)+PAD+(ed?40:0)+(ed&&minC<0?0:0),H=Y(maxR)+PAD+10;
@@ -2117,7 +2121,7 @@ function twEditor(c,b,ci){const dz=dupZones(c);const t=(c.legs||[]).length?twSvg
    Drag to pan, pinch / ctrl+scroll to zoom, tap a bubble to change its color (Status) or open it (Edit). */
 const TE={open:false,ci:0,vb:{x:0,y:0,w:400,h:600},sel:null,mode:"status",ptrs:new Map(),g:null,raf:0,W:400,H:600};
 function teCtl(){const j=job();return j&&j.controllers[TE.ci]}
-function openTree(ci){const j=job();if(!j)return;const c=j.controllers[ci];if(!c)return;c.legs=c.legs||[];if(!c.legs.length){c.legs.push(TPL.leg());scheduleSave(S.cur)}
+function openTree(ci){const j=job();if(!j)return;const c=j.controllers[ci];if(!c)return;TE.last=null;c.legs=c.legs||[];if(!c.legs.length){c.legs.push(TPL.leg());scheduleSave(S.cur)}
   Object.assign(TE,{open:true,ci,sel:null,mode:c.legs.some(L=>(L.decoders||[]).length)?"status":"edit",g:null});TE.ptrs=new Map();
   const el=document.createElement("div");el.id="te";el.className="me";el.setAttribute("role","dialog");el.setAttribute("aria-label","2-wire tree editor");
   el.innerHTML=`<div class="me-top" id="te-top"></div><div class="me-stage" id="te-stage"><svg id="te-svg" preserveAspectRatio="xMidYMin meet"></svg></div><div class="me-bottom" id="te-bottom"></div>`;
@@ -2132,7 +2136,7 @@ function teFit(){const r=teStage();if(!r.width)return;const w=Math.max(TE.W,Math
 function teApply(){const v=TE.vb;const svg=document.getElementById("te-svg");if(svg)svg.setAttribute("viewBox",`${v.x} ${v.y} ${v.w} ${v.h}`)}
 function teClamp(){const v=TE.vb;const r=teStage();const a=r.width?r.height/r.width:1.5;v.w=Math.max(120,Math.min(Math.max(TE.W,TE.H/a)*1.4,v.w));v.h=v.w*a;
   v.x=Math.max(-v.w*0.5,Math.min(TE.W-v.w*0.5,v.x));v.y=Math.max(-v.h*0.3,Math.min(TE.H-v.h*0.3,v.y))}
-function teDraw(){const c=teCtl();if(!c)return;const t=twSvgParts(c,{edit:true,sel:TE.mode==="edit"?TE.sel:null});TE.W=t.W;TE.H=t.H;const svg=document.getElementById("te-svg");if(svg)svg.innerHTML=t.inner;teApply()}
+function teDraw(){const c=teCtl();if(!c)return;const t=twSvgParts(c,{edit:true,sel:TE.mode==="edit"?TE.sel:null,plus:(TE.mode==="edit"&&TE.sel)||TE.last||null});TE.W=t.W;TE.H=t.H;const svg=document.getElementById("te-svg");if(svg)svg.innerHTML=t.inner;teApply()}
 function teSelDec(){const c=teCtl();if(!c||!TE.sel)return null;const L=c.legs[TE.sel[0]];return L&&(L.decoders||[])[TE.sel[1]]||null}
 function teChrome(){const c=teCtl();if(!c)return;
   document.getElementById("te-top").innerHTML=`<div class="me-title">2-wire tree · ${esc(c.name)}</div><button class="me-btn" data-te="zout" aria-label="Zoom out">−</button><button class="me-btn" data-te="zin" aria-label="Zoom in">+</button><button class="me-btn" data-te="fit">Fit</button><button class="me-btn strong" data-te="done">Done</button>`;
@@ -2195,7 +2199,12 @@ function pinDecoder(d,move){const j=job();if(!j||!d)return;if(!navigator.geoloca
     const n=placeTwPins(j,move);scheduleSave(S.cur);
     toast(!j.map.geo?"📍 Location saved. Pins show once the map's satellite photo is set up":!zoneList(d).length?"📍 Location saved. The pin appears when you enter its zone":n?`📍 Pinned on the map (±${d.gps.acc} ft)`:"📍 Location saved")},
   ()=>toast("Couldn't get your location. Check location is allowed for this site"),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
-function teAdd(li,box){const c=teCtl();const L=c.legs[li];L.decoders=L.decoders||[];const prev=L.decoders[L.decoders.length-1];const nd={addr:"",zones:prev&&/^\d+$/.test(prev.zones)?String(+prev.zones+1):"",st:""};if(box)nd.box=true;L.decoders.push(nd);pinDecoder(nd);if(TE.mode==="edit")TE.sel=[li,L.decoders.length-1];teSave();teChrome();teEnsure(`[data-tadd="${li}"]`)}
+function twNextZone(c){let m=0;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>zoneList(d).forEach(z=>{if(/^\d+$/.test(z))m=Math.max(m,+z)})));return String(m+1)}
+function tePlus(li,k,dir){const c=teCtl();const L=c.legs[li];const nd={addr:"",zones:twNextZone(c),st:""};
+  if(dir==="D"){L.decoders.splice(k+1,0,nd);TE.sel=[li,k+1]}
+  else{c.legs.push({oc:"",from:li+":"+(k+1),side:dir,decoders:[nd]});TE.sel=[c.legs.length-1,0];toast(`Branch ${dir==="L"?"left":"right"} off ${(L.decoders[k]||{}).zones?"zone "+L.decoders[k].zones:"D"+(k+1)}`)}
+  pinDecoder(nd);TE.last=TE.sel.slice();TE.mode="edit";teSave();teChrome();teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
+function teAdd(li,box){const c=teCtl();const L=c.legs[li];L.decoders=L.decoders||[];const nd={addr:"",zones:twNextZone(c),st:""};if(box)nd.box=true;L.decoders.push(nd);pinDecoder(nd);TE.last=[li,L.decoders.length-1];if(TE.mode==="edit")TE.sel=[li,L.decoders.length-1];teSave();teChrome();teEnsure(`[data-tadd="${li}"]`)}
 function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-test],[data-tebox]");if(!b)return;const c=teCtl();const d=teSelDec();
   if(b.dataset.temode){TE.mode=b.dataset.temode;if(TE.mode==="status")TE.sel=null;teDraw();teChrome();return}
   if(b.dataset.test&&d){d.st=d.st===b.dataset.test?"":b.dataset.test;const L=c.legs[TE.sel[0]];if(d.st&&TE.sel[1]<L.decoders.length-1)TE.sel=[TE.sel[0],TE.sel[1]+1];teSave();teChrome();return}
@@ -2208,29 +2217,30 @@ function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-te
   if(a==="desel"){TE.sel=null;teDraw();teChrome();return}
   if(!TE.sel)return;const [li,k]=TE.sel;const L=c.legs[li];
   if(a==="prev"&&k>0)TE.sel=[li,k-1];if(a==="next"&&k<L.decoders.length-1)TE.sel=[li,k+1];
-  if(a==="after"||a==="box"){const nd={addr:"",zones:/^\d+$/.test(d.zones)?String(+d.zones+1):"",st:""};if(a==="box")nd.box=true;L.decoders.splice(k+1,0,nd);pinDecoder(nd);TE.sel=[li,k+1];teSave()}
+  if(a==="after"||a==="box"){const nd={addr:"",zones:twNextZone(c),st:""};if(a==="box")nd.box=true;L.decoders.splice(k+1,0,nd);pinDecoder(nd);TE.sel=[li,k+1];TE.last=[li,k+1];teSave()}
   if(a==="pin"&&d){pinDecoder(d,true);return}
   if(a==="side"){L.side=b.dataset.v;teSave()}
   if(a==="swap"){d.hist=d.hist||[];d.hist.push({addr:d.addr||"",zones:d.zones||"",st:d.st||"",date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"})});d.addr="";d.st="";d.swapped=true;teSave();teChrome();setTimeout(()=>{const i=document.querySelector('#te [data-tel="addr"]');if(i)i.focus()},50);toast("New decoder in the same spot. Enter its address and test it.");return}
-  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(k+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:"",st:""}]});pinDecoder(c.legs[c.legs.length-1].decoders[0]);TE.sel=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
-  if(a==="del"){{const jj=job();Object.values(d.pins||{}).forEach(id=>{jj.map.items=jj.map.items.filter(i=>!(i.id===id&&i.fromTree))})}L.decoders.splice(k,1);c.legs.forEach(M=>{if(M.from&&M.from.startsWith(li+":")){const kk=+M.from.split(":")[1];if(kk===k+1)M.from=k>0?li+":"+k:"";else if(kk>k+1)M.from=li+":"+(kk-1)}});TE.sel=L.decoders.length?[li,Math.min(k,L.decoders.length-1)]:null;teSave()}
+  if(a==="branch"||a==="branchL"){c.legs.push({oc:"",from:li+":"+(k+1),side:a==="branchL"?"L":"R",decoders:[{addr:"",zones:twNextZone(c),st:""}]});pinDecoder(c.legs[c.legs.length-1].decoders[0]);TE.sel=[c.legs.length-1,0];TE.last=[c.legs.length-1,0];toast(`Leg ${c.legs.length} branches off D${k+1}`);teSave()}
+  if(a==="del"){{const jj=job();Object.values(d.pins||{}).forEach(id=>{jj.map.items=jj.map.items.filter(i=>!(i.id===id&&i.fromTree))})}L.decoders.splice(k,1);c.legs.forEach(M=>{if(M.from&&M.from.startsWith(li+":")){const kk=+M.from.split(":")[1];if(kk===k+1)M.from=k>0?li+":"+k:"";else if(kk>k+1)M.from=li+":"+(kk-1)}});TE.sel=L.decoders.length?[li,Math.min(k,L.decoders.length-1)]:null;TE.last=TE.sel;teSave()}
   teDraw();teChrome();if(TE.sel)teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
 function teInput(ev){const t=ev.target;if(!t.dataset.tel)return;const d=teSelDec();if(!d)return;d[t.dataset.tel]=t.value;if(ev.type==="change"&&t.dataset.tel==="zones"&&d.gps&&zoneList(d).length){const jj=job();if(!jj.map.geo)toast("📍 Spot saved. Set up the satellite view on the Map tab and the pin will appear");else if((placeTwPins(jj),zoneList(d).every(z=>(d.pins||{})[z])))toast("📍 Pinned on the map");else toast("📍 This spot is outside the satellite view. Re-center the map on the property")}scheduleSave(S.cur);teDraw();if(ev.type==="change")teChrome()}
 function tePt(x,y){const r=teStage();const v=TE.vb;return [v.x+(x-r.left)*v.w/r.width,v.y+(y-r.top)*v.h/r.height]}
 function teWheel(ev){ev.preventDefault();const v=TE.vb;if(ev.ctrlKey||ev.metaKey){const p=tePt(ev.clientX,ev.clientY);const f=Math.exp(ev.deltaY*0.01);v.x=p[0]-(p[0]-v.x)*f;v.y=p[1]-(p[1]-v.y)*f;v.w*=f;v.h*=f}else{const r=teStage();const k=v.w/r.width;v.x+=ev.deltaX*k;v.y+=ev.deltaY*k}teClamp();teApply()}
 function teDown(ev){const st=document.getElementById("te-stage");try{st.setPointerCapture(ev.pointerId)}catch(e){}TE.ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(TE.ptrs.size===2){const [a,b]=[...TE.ptrs.values()];TE.g={type:"pinch",d0:Math.hypot(a.x-b.x,a.y-b.y)||1,c0:tePt((a.x+b.x)/2,(a.y+b.y)/2),vb0:Object.assign({},TE.vb)};return}
-  if(TE.ptrs.size>2)return;const tEl=ev.target.closest("[data-tn],[data-tadd]");TE.g={type:"pending",sx:ev.clientX,sy:ev.clientY,vb0:Object.assign({},TE.vb),el:tEl?{tn:tEl.dataset.tn,tadd:tEl.dataset.tadd}:null}}
+  if(TE.ptrs.size>2)return;const tEl=ev.target.closest("[data-tplus],[data-tn],[data-tadd]");TE.g={type:"pending",sx:ev.clientX,sy:ev.clientY,vb0:Object.assign({},TE.vb),el:tEl?{tn:tEl.dataset.tn,tadd:tEl.dataset.tadd,tplus:tEl.dataset.tplus}:null}}
 function teMove(ev){if(!TE.ptrs.has(ev.pointerId))return;TE.ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});const g=TE.g;if(!g)return;const r=teStage();
   if(g.type==="pinch"&&TE.ptrs.size>=2){const [a,b]=[...TE.ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;const w=g.vb0.w*g.d0/d;const h=w*r.height/r.width;const cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;TE.vb={w,h,x:g.c0[0]-cx*w/r.width,y:g.c0[1]-cy*h/r.height};teClamp();teApply();return}
   if(g.type!=="pending"&&g.type!=="pan")return;if(g.type==="pending"&&Math.hypot(ev.clientX-g.sx,ev.clientY-g.sy)>7)g.type="pan";
   if(g.type==="pan"){TE.vb.x=g.vb0.x-(ev.clientX-g.sx)*g.vb0.w/r.width;TE.vb.y=g.vb0.y-(ev.clientY-g.sy)*g.vb0.h/r.height;teClamp();teApply()}}
 function teUp(ev){TE.ptrs.delete(ev.pointerId);const g=TE.g;if(g&&g.type==="pinch"){TE.g=TE.ptrs.size?{type:"done"}:null;return}if(TE.ptrs.size)return;TE.g=null;if(!g||g.type!=="pending"||ev.type==="pointercancel")return;
   const c=teCtl();if(!g.el){if(TE.sel){TE.sel=null;teDraw();teChrome()}return}
+  if(g.el.tplus){const [a,b,dir]=g.el.tplus.split("|");tePlus(+a,+b,dir);return}
   if(g.el.tadd!=null){teAdd(+g.el.tadd);return}
   const [li,k]=g.el.tn.split("|").map(Number);const d=c.legs[li].decoders[k];
-  if(TE.mode==="status"){d.st=DST_NEXT[d.st||""];teSave();return}
-  TE.sel=[li,k];teDraw();teChrome()}
+  if(TE.mode==="status"){d.st=DST_NEXT[d.st||""];TE.last=[li,k];teSave();return}
+  TE.sel=[li,k];TE.last=[li,k];teDraw();teChrome()}
 function ctlRecs(c){const R=[];const f=ctlFlags(c);const add=(k,label,why,pk,def,qty,detail)=>R.push({k,label,why,pk,def:!!def,qty:qty||1,detail:detail||""});
   const tier=gradeFor("controller",ctlBrand(c),c.line);
   const replaceWhy=[];if(tier&&tier[0]==="eco")replaceWhy.push(c.line&&lineInfo("controller",ctlBrand(c),c.line)?"economy-grade model with a shorter service life":"economy-grade brand with a shorter service life");if(f.failedMods>=2)replaceWhy.push(`${f.failedMods} failed modules`);if(c.power==="no"&&c.powerIssue==="controller")replaceWhy.push("controller won't power on");if((c.ctype==="modular"||c.ctype==="2wire")&&c.fpWorks==="no"&&(ctlSpec(ctlBrand(c),c.line,c.variant)||{}).noFaceplate)replaceWhy.push("faceplate failed and no replacement is made");
