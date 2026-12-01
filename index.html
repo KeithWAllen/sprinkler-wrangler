@@ -2051,7 +2051,8 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   const kids=li=>legs.map((M,lb)=>[M,lb]).filter(([M])=>M.from&&+String(M.from).split(":")[0]===li).sort((x,y)=>+x[0].from.split(":")[1]-+y[0].from.split(":")[1]).map(x=>x[1]);
   /* dir +1 = runs/branches to the right, -1 = to the left (Bradley can put the controller in the middle). */
   const layout=(li,edge,r0,dir)=>{const ds=legs[li].decoders||[];const rel=[];let r=0,cx=0,w=1;
-    ds.forEach((d,k)=>{if(k>0&&d.box){cx++;}else if(k>0){r++;cx=0}rel.push([r,cx]);w=Math.max(w,cx+1)});
+    /* a valve box spreads sideways; whatever comes next drops straight under the middle of the box */
+    let gS=0,gN=1;ds.forEach((d,k)=>{if(k>0&&d.box){cx++;gN++}else if(k>0){r++;cx=gS+Math.floor((gN-1)/2);gS=cx;gN=1}rel.push([r,cx]);w=Math.max(w,cx+1)});
     const rows=(ds.length?r+1:0)+(ed?1:0)||1;let col=edge;
     const cells=cc=>{const a=[];for(let q=0;q<w;q++)a.push(cc+dir*q);return a};
     const free=cc=>{for(let rr=r0;rr<r0+rows;rr++)for(const q of cells(cc))if(occ[rr+":"+q])return false;return true};
@@ -2060,7 +2061,8 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
     const span=cells(col);const lo=Math.min(...span),hi=Math.max(...span);
     start[li]={r:r0,c:col,end:{r:r0+(ds.length?r+1:0),c:col}};maxR=Math.max(maxR,r0+rows-1);maxC=Math.max(maxC,hi);minC=Math.min(minC,lo);
     pos[li]=rel.map(([rr,q])=>{maxR=Math.max(maxR,r0+rr);return {r:r0+rr,c:col+dir*q}});
-    kids(li).forEach(lb=>{const k=+legs[lb].from.split(":")[1]-1;const p=pos[li][k];if(!p)return;const d2=legs[lb].side==="L"?-1:1;layout(lb,d2>0?hi+1:lo-1,p.r+1,d2)})};
+    /* branches start just left / right of the middle of their decoder (or valve box), one row down */
+    kids(li).forEach(lb=>{const k=+legs[lb].from.split(":")[1]-1;const p=pos[li][k];if(!p)return;const d2=legs[lb].side==="L"?-1:1;const [ba,bb]=boxOf(ds,k);const pm=pos[li][ba+Math.floor((bb-ba)/2)]||p;layout(lb,pm.c+d2,p.r+1,d2)})};
   const roots=legs.map((L,li)=>{const pi=L.from?+String(L.from).split(":")[0]:-1;return pi<0||!legs[pi]||pi>=li?li:-1}).filter(v=>v>=0);
   let downUsed=false;roots.forEach(li=>{const sd=legs[li].side;if(sd==="L")layout(li,-1,1,-1);else if(sd==="R"||downUsed)layout(li,1,1,1);else{downUsed=true;layout(li,0,1,1)}});
   /* full-size + bubbles where the next decoder / a branch would go, skipping spots already taken */
@@ -2071,14 +2073,14 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   if(ed){const taken=new Set(["0:0"]);Object.values(pos).forEach(a=>(a||[]).forEach(q=>taken.add(q.r+":"+q.c)));
     const put=(dir,r,cc,t,li,k,from)=>{if(taken.has(r+":"+cc))return;taken.add(r+":"+cc);plusCells.push({dir,r,c:cc,t,li,k,from});minC=Math.min(minC,cc);maxC=Math.max(maxC,cc);maxR=Math.max(maxR,r)};
     const sel=opts.plus&&pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]?opts.plus:null;
-    if(sel){const [pl,pk]=sel;const dl=legs[pl].decoders||[];const [a,b]=boxOf(dl,pk);const cs=[];for(let k=a;k<=b;k++)cs.push(pos[pl][k].c);const r0=pos[pl][a].r;const isLast=b===dl.length-1;
-      put("L",r0+1,Math.min(...cs)-1,"Branch left from here",pl,a,null);if(isLast)put("D",r0+1,pos[pl][a].c,"Next decoder down the wire",pl,a,null);put("R",r0+1,Math.max(...cs)+1,"Branch right from here",pl,a,null)}
+    if(sel){const [pl,pk]=sel;const dl=legs[pl].decoders||[];const [a,b]=boxOf(dl,pk);const pm=pos[pl][a+Math.floor((b-a)/2)];const r0=pos[pl][a].r;const isLast=b===dl.length-1;
+      put("L",r0+1,pm.c-1,"Branch left from here",pl,a,null);if(isLast)put("D",r0+1,pm.c,"Next decoder down the wire",pl,a,null);put("R",r0+1,pm.c+1,"Branch right from here",pl,a,null)}
     const row1=[];Object.values(pos).forEach(a=>(a||[]).forEach(q=>{if(q.r===1)row1.push(q.c)}));const C0={r:0,c:0};
     if(!row1.length)put("D",1,0,"Start the wire run",-1,0,C0);
     else{put("L",1,Math.min(0,...row1)-1,"New wire run to the left",-1,0,C0);put("D",1,0,"Wire run straight down",-1,0,C0);put("R",1,Math.max(0,...row1)+1,"New wire run to the right",-1,0,C0)}}
   const X=cc=>PAD+(cc-minC)*CW,Y=rr=>PAD+rr*RH;
   /* where wires leave a stop: a single decoder's centre, or the bottom middle of a valve box oval */
-  const anchor=(li,k)=>{const dl=(legs[li]||{}).decoders||[];const P=pos[li]||[];if(!P[k])return [X(0),Y(0)];const [a,b]=boxOf(dl,k);if(a===b)return [X(P[k].c),Y(P[k].r)];const xs=[];for(let i=a;i<=b;i++)xs.push(X(P[i].c));return [(Math.min(...xs)+Math.max(...xs))/2,Y(P[a].r)+R+7]};
+  const anchor=(li,k)=>{const dl=(legs[li]||{}).decoders||[];const P=pos[li]||[];if(!P[k])return [X(0),Y(0)];const [a,b]=boxOf(dl,k);if(a===b)return [X(P[k].c),Y(P[k].r)];return [X(P[a+Math.floor((b-a)/2)].c),Y(P[a].r)+R+7]};
   const COL={g:"#2E9E5B",o:"#E8860C",r:"#D23B32",x:"#8E959C"};
   let lines="",nodes="";
   const seg=(x1,y1,x2,y2,kind)=>{if(kind==="cut"){const mx=(x1+x2)/2,my=(y1+y2)/2;return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D23B32" stroke-width="2.5" stroke-dasharray="5 4"/><text x="${mx+8}" y="${my+5}" font-size="15" font-weight="800" fill="#D23B32">✕</text>`}
