@@ -30,6 +30,20 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 1, 2026
 
+### Weathermatic controllers updated from Bradley's sheet
+- **What**: Loaded "Weathermatic Irrigation Controllers and Modules" (Bradley, Dec 1):
+  - **PL1600 / SL1600**: 3 slots, left to right: up to 3 SLM4 (16), or **one** SLM12-1600 with SLM4s (16 / 20 / 24). The
+    module list warns if two SLM12-1600s are entered.
+  - **2-wire 1600**: new PL1600 version and the SL1600 2-wire version now take one **SLM16DM / SLM24DM / SLM48DM**
+    decoder module (16 / 24 / 48 stations).
+  - New version **SmartLine Solar (SLSOLAR48)**: 12-station base + 3 SLM12-4800, 12–48.
+  - SmartWire notes: factory 2-wire board, no slots, 3 paths; SL9696TW zones 97–98 for master valves / pump.
+- **Where**: Controllers tab (Version, module list); Price sheet → Replace controller
+- **Check**: SmartLine → SL1600 module list takes up to 3 modules; two SLM12-1600s show a warning.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Weathermatic controllers from sheet
+
 ### Rain Bird controllers updated from Bradley's sheet
 - **What**: Loaded "Rain Bird Irrigation Controllers and Modules" (Bradley, Dec 1):
   - New lines: **RC2** 4 / 6 / 8, **ARC8** 8, **TRU** 4 / 6 / 8, **Battery (ESP-9V / TBOS-BT / ESP-BAT-BT)** 1 / 2 / 4 / 6,
