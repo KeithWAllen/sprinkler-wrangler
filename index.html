@@ -2064,8 +2064,9 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   const roots=legs.map((L,li)=>{const pi=L.from?+String(L.from).split(":")[0]:-1;return pi<0||!legs[pi]||pi>=li?li:-1}).filter(v=>v>=0);
   let downUsed=false;roots.forEach(li=>{const sd=legs[li].side;if(sd==="L")layout(li,-1,1,-1);else if(sd==="R"||downUsed)layout(li,1,1,1);else{downUsed=true;layout(li,0,1,1)}});
   /* full-size + bubbles where the next decoder / a branch would go, skipping spots already taken */
-  let plusCells=[];if(ed&&opts.plus&&pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]){const [pl,pk]=opts.plus;const p0=pos[pl][pk];const taken=new Set();Object.values(pos).forEach(a=>(a||[]).forEach(q=>taken.add(q.r+":"+q.c)));
-    const isLast=pk===(legs[pl].decoders||[]).length-1;
+  let plusCells=[];const isCtl=ed&&(!opts.plus||!(pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]));
+  if(ed&&(isCtl||(pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]))){const [pl,pk]=isCtl?[-1,0]:opts.plus;const p0=isCtl?{r:0,c:0}:pos[pl][pk];const taken=new Set(["0:0"]);Object.values(pos).forEach(a=>(a||[]).forEach(q=>taken.add(q.r+":"+q.c)));
+    const isLast=isCtl||pk===(legs[pl].decoders||[]).length-1;
     [["L",p0.r+1,p0.c-1,"Branch left from here"],["D",p0.r+1,p0.c,"Next decoder down the wire"],["R",p0.r+1,p0.c+1,"Branch right from here"]].forEach(([dir,r,cc,t])=>{if(dir==="D"&&!isLast)return;if(taken.has(r+":"+cc))return;plusCells.push({dir,r,c:cc,t,li:pl,k:pk,from:p0});minC=Math.min(minC,cc);maxC=Math.max(maxC,cc);maxR=Math.max(maxR,r)})}
   const X=cc=>PAD+(cc-minC)*CW,Y=rr=>PAD+rr*RH;const COL={g:"#2E9E5B",o:"#E8860C",r:"#D23B32",x:"#8E959C"};
   let lines="",nodes="";
@@ -2089,7 +2090,7 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   plusCells.forEach(q=>{const fx=X(q.from.c),fy=Y(q.from.r),gx=X(q.c),gy=Y(q.r);lines+=seg(fx,fy,gx,gy,"ghost");
     nodes+=`<g data-tplus="${q.li}|${q.k}|${q.dir}" class="tn"><title>${q.t}</title><circle cx="${gx}" cy="${gy}" r="${R-3}" fill="var(--surface,#fff)" stroke="#1D6B47" stroke-width="2" stroke-dasharray="4 3"/><text x="${gx}" y="${gy+7}" text-anchor="middle" font-size="20" font-weight="700" fill="#1D6B47" pointer-events="none">+</text><circle cx="${gx}" cy="${gy}" r="${R+8}" fill="transparent"/></g>`});
   const W=X(maxC)+PAD+(ed?40:0)+(ed&&minC<0?0:0),H=Y(maxR)+PAD+10;
-  const ctl=`<rect x="${X(0)-R}" y="${Y(0)-R}" width="${2*R}" height="${2*R}" rx="6" fill="#1f2a24"/><text x="${X(0)}" y="${Y(0)+6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">C</text>`;
+  const ctl=(ed?`<g data-tc="1" class="tn"><title>Start a wire run from the controller</title>`:"")+`<rect x="${X(0)-R}" y="${Y(0)-R}" width="${2*R}" height="${2*R}" rx="6" fill="#1f2a24"/><text x="${X(0)}" y="${Y(0)+6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">C</text>`+(ed?`</g>`:"");
   return {inner:lines+ctl+nodes,W,H}}
 function twLegend(){return `<div class="small muted twkey">${DST.map(([,l,k])=>`<span><span class="twn tw-${k}"></span> ${l.toLowerCase()}</span>`).join("")}<span><span class="twn tw-n"></span> not checked</span><span><b style="color:var(--bad)">✕</b> likely break</span><span><span class="tww oc"></span> fault in this stretch</span></div>`}
 function twoWireTree(c){const legs=c.legs||[];if(!legs.some(L=>(L.decoders||[]).length))return "";const t=twSvgParts(c);
@@ -2124,7 +2125,7 @@ function twEditor(c,b,ci){const dz=dupZones(c);const t=(c.legs||[]).length?twSvg
    Drag to pan, pinch / ctrl+scroll to zoom, tap a bubble to change its color (Status) or open it (Edit). */
 const TE={open:false,ci:0,vb:{x:0,y:0,w:400,h:600},sel:null,mode:"status",ptrs:new Map(),g:null,raf:0,W:400,H:600};
 function teCtl(){const j=job();return j&&j.controllers[TE.ci]}
-function openTree(ci){const j=job();if(!j)return;const c=j.controllers[ci];if(!c)return;TE.last=null;c.legs=c.legs||[];if(!c.legs.length){c.legs.push(TPL.leg());scheduleSave(S.cur)}
+function openTree(ci){const j=job();if(!j)return;const c=j.controllers[ci];if(!c)return;TE.last=null;c.legs=c.legs||[];twPrune(c);
   Object.assign(TE,{open:true,ci,sel:null,mode:c.legs.some(L=>(L.decoders||[]).length)?"status":"edit",g:null});TE.ptrs=new Map();
   const el=document.createElement("div");el.id="te";el.className="me";el.setAttribute("role","dialog");el.setAttribute("aria-label","2-wire tree editor");
   el.innerHTML=`<div class="me-top" id="te-top"></div><div class="me-stage" id="te-stage"><svg id="te-svg" preserveAspectRatio="xMidYMin meet"></svg></div><div class="me-bottom" id="te-bottom"></div>`;
@@ -2157,7 +2158,7 @@ function teChrome(){const c=teCtl();if(!c)return;
       ${(d.hist||[]).length?`<div class="small muted">${d.hist.map(h=>`Replaced ${esc(h.date)}: was ${h.addr?"#"+esc(h.addr):"no address"}${h.zones?", zone "+esc(h.zones):""}${h.st?", "+esc((DST.find(q=>q[0]===h.st)||[0,""])[1].toLowerCase()):""}`).join("<br>")}</div>`:""}`}
   else body=`<div class="small muted">${TE.mode==="status"?"Tap a bubble to cycle its color: green good → orange shorted solenoid → red shorted decoder → grey no communication → not checked. Tap <b>+</b> to add the next decoder.":"Tap a bubble to open it: set its zone, put it in the same valve box, or branch off it. Tap <b>+</b> to add the next decoder."} Drag to move around, pinch to zoom.</div>${twLegend()}`;
   document.getElementById("te-bottom").innerHTML=`<div class="te-sheet">${modeRow}${body}</div>`}
-function teSave(){scheduleSave(S.cur);teDraw()}
+function teSave(){const c=teCtl();if(c)twPrune(c);scheduleSave(S.cur);teDraw()}
 /* keep the bubble being worked on (or the leg's + bubble) on screen */
 function teEnsure(sel){const svg=document.getElementById("te-svg");const el=svg&&svg.querySelector(sel);if(!el)return;const b=el.getBBox();const v=TE.vb;const m=30;
   if(b.y+b.height+m>v.y+v.h)v.y=b.y+b.height+m-v.h*0.85;if(b.y-m<v.y)v.y=b.y-m-v.h*0.15;if(b.x+b.width+m>v.x+v.w)v.x=b.x+b.width+m-v.w;if(b.x-m<v.x)v.x=b.x-m;teApply()}
@@ -2202,8 +2203,14 @@ function pinDecoder(d,move){const j=job();if(!j||!d)return;if(!navigator.geoloca
     const n=placeTwPins(j,move);scheduleSave(S.cur);
     toast(!j.map.geo?"📍 Location saved. Pins show once the map's satellite photo is set up":!zoneList(d).length?"📍 Location saved. The pin appears when you enter its zone":n?`📍 Pinned on the map (±${d.gps.acc} ft)`:"📍 Location saved")},
   ()=>toast("Couldn't get your location. Check location is allowed for this site"),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
+/* Wire runs with no decoders are removed (Bradley, Dec 1 2026): the controller's + bubbles start a run with its first decoder. */
+function twPrune(c){const L=c.legs||[];const keep=L.map(x=>(x.decoders||[]).length>0);if(keep.every(Boolean))return;const map={};let n=0;L.forEach((x,i)=>{if(keep[i])map[i]=n++});
+  c.legs=L.filter((x,i)=>keep[i]).map(x=>{if(x.from){const [a,b]=String(x.from).split(":");x.from=map[a]!=null?map[a]+":"+b:""}return x});
+  const fix=t=>t&&map[t[0]]!=null?[map[t[0]],t[1]]:null;TE.sel=fix(TE.sel);TE.last=fix(TE.last)}
 function twNextZone(c){let m=0;(c.legs||[]).forEach(L=>(L.decoders||[]).forEach(d=>zoneList(d).forEach(z=>{if(/^\d+$/.test(z))m=Math.max(m,+z)})));return String(m+1)}
-function tePlus(li,k,dir){const c=teCtl();const L=c.legs[li];const nd={addr:"",zones:twNextZone(c),st:""};
+function tePlus(li,k,dir){const c=teCtl();const nd={addr:"",zones:twNextZone(c),st:""};
+  if(li<0){c.legs.push({oc:"",from:"",side:dir==="D"?"":dir,decoders:[nd]});TE.sel=[c.legs.length-1,0];pinDecoder(nd);TE.last=TE.sel.slice();TE.mode="edit";teSave();teChrome();teEnsure(`[data-tn="${TE.sel[0]}|0"]`);return}
+  const L=c.legs[li];
   if(dir==="D"){L.decoders.splice(k+1,0,nd);TE.sel=[li,k+1]}
   else{c.legs.push({oc:"",from:li+":"+(k+1),side:dir,decoders:[nd]});TE.sel=[c.legs.length-1,0];toast(`Branch ${dir==="L"?"left":"right"} off ${(L.decoders[k]||{}).zones?"zone "+L.decoders[k].zones:"D"+(k+1)}`)}
   pinDecoder(nd);TE.last=TE.sel.slice();TE.mode="edit";teSave();teChrome();teEnsure(`[data-tn="${TE.sel[0]}|${TE.sel[1]}"]`)}
@@ -2216,7 +2223,8 @@ function teClick(ev){const b=ev.target.closest("[data-te],[data-temode],[data-te
   if(a==="done"){closeTree();return}
   if(a==="zin"||a==="zout"){const v=TE.vb;const f=a==="zin"?0.75:1.33;const cx=v.x+v.w/2,cy=v.y+v.h/2;v.w*=f;v.h*=f;v.x=cx-v.w/2;v.y=cy-v.h/2;teClamp();teApply();return}
   if(a==="fit"){teFit();return}
-  if(a==="addleg"||a==="addlegL"){const nl=TPL.leg();nl.side=a==="addlegL"?"L":(c.legs.some(L=>!L.from&&(L.decoders||[]).length)?"R":"");c.legs.push(nl);TE.mode="edit";TE.sel=null;teSave();teChrome();toast(`Leg ${c.legs.length} added. Tap its + to add decoders.`);return}
+  if(a==="addleg"||a==="addlegL"){tePlus(-1,0,a==="addlegL"?"L":(c.legs.some(L=>!L.from&&!L.side)?"R":"D"));return}
+  if(false){const nl=TPL.leg();nl.side=a==="addlegL"?"L":(c.legs.some(L=>!L.from&&(L.decoders||[]).length)?"R":"");c.legs.push(nl);TE.mode="edit";TE.sel=null;teSave();teChrome();toast(`Leg ${c.legs.length} added. Tap its + to add decoders.`);return}
   if(a==="desel"){TE.sel=null;teDraw();teChrome();return}
   if(!TE.sel)return;const [li,k]=TE.sel;const L=c.legs[li];
   if(a==="prev"&&k>0)TE.sel=[li,k-1];if(a==="next"&&k<L.decoders.length-1)TE.sel=[li,k+1];
@@ -2232,7 +2240,7 @@ function tePt(x,y){const r=teStage();const v=TE.vb;return [v.x+(x-r.left)*v.w/r.
 function teWheel(ev){ev.preventDefault();const v=TE.vb;if(ev.ctrlKey||ev.metaKey){const p=tePt(ev.clientX,ev.clientY);const f=Math.exp(ev.deltaY*0.01);v.x=p[0]-(p[0]-v.x)*f;v.y=p[1]-(p[1]-v.y)*f;v.w*=f;v.h*=f}else{const r=teStage();const k=v.w/r.width;v.x+=ev.deltaX*k;v.y+=ev.deltaY*k}teClamp();teApply()}
 function teDown(ev){const st=document.getElementById("te-stage");try{st.setPointerCapture(ev.pointerId)}catch(e){}TE.ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
   if(TE.ptrs.size===2){const [a,b]=[...TE.ptrs.values()];TE.g={type:"pinch",d0:Math.hypot(a.x-b.x,a.y-b.y)||1,c0:tePt((a.x+b.x)/2,(a.y+b.y)/2),vb0:Object.assign({},TE.vb)};return}
-  if(TE.ptrs.size>2)return;const tEl=ev.target.closest("[data-tplus],[data-tn],[data-tadd]");TE.g={type:"pending",sx:ev.clientX,sy:ev.clientY,vb0:Object.assign({},TE.vb),el:tEl?{tn:tEl.dataset.tn,tadd:tEl.dataset.tadd,tplus:tEl.dataset.tplus}:null}}
+  if(TE.ptrs.size>2)return;const tEl=ev.target.closest("[data-tplus],[data-tn],[data-tadd],[data-tc]");TE.g={type:"pending",sx:ev.clientX,sy:ev.clientY,vb0:Object.assign({},TE.vb),el:tEl?{tn:tEl.dataset.tn,tadd:tEl.dataset.tadd,tplus:tEl.dataset.tplus,tc:tEl.dataset.tc}:null}}
 function teMove(ev){if(!TE.ptrs.has(ev.pointerId))return;TE.ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});const g=TE.g;if(!g)return;const r=teStage();
   if(g.type==="pinch"&&TE.ptrs.size>=2){const [a,b]=[...TE.ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y)||1;const w=g.vb0.w*g.d0/d;const h=w*r.height/r.width;const cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;TE.vb={w,h,x:g.c0[0]-cx*w/r.width,y:g.c0[1]-cy*h/r.height};teClamp();teApply();return}
   if(g.type!=="pending"&&g.type!=="pan")return;if(g.type==="pending"&&Math.hypot(ev.clientX-g.sx,ev.clientY-g.sy)>7)g.type="pan";
@@ -2240,6 +2248,7 @@ function teMove(ev){if(!TE.ptrs.has(ev.pointerId))return;TE.ptrs.set(ev.pointerI
 function teUp(ev){TE.ptrs.delete(ev.pointerId);const g=TE.g;if(g&&g.type==="pinch"){TE.g=TE.ptrs.size?{type:"done"}:null;return}if(TE.ptrs.size)return;TE.g=null;if(!g||g.type!=="pending"||ev.type==="pointercancel")return;
   const c=teCtl();if(!g.el){if(TE.sel){TE.sel=null;teDraw();teChrome()}return}
   if(g.el.tplus){const [a,b,dir]=g.el.tplus.split("|");tePlus(+a,+b,dir);return}
+  if(g.el.tc){TE.sel=null;TE.last=null;teDraw();teChrome();return}
   if(g.el.tadd!=null){teAdd(+g.el.tadd);return}
   const [li,k]=g.el.tn.split("|").map(Number);const d=c.legs[li].decoders[k];
   if(TE.mode==="status"){d.st=DST_NEXT[d.st||""];TE.last=[li,k];teSave();return}
