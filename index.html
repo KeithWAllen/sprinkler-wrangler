@@ -2067,7 +2067,11 @@ function twSvgParts(c,opts){opts=opts||{};const ed=!!opts.edit;const legs=c.legs
   let plusCells=[];const isCtl=ed&&(!opts.plus||!(pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]));
   if(ed&&(isCtl||(pos[opts.plus[0]]&&pos[opts.plus[0]][opts.plus[1]]))){const [pl,pk]=isCtl?[-1,0]:opts.plus;const p0=isCtl?{r:0,c:0}:pos[pl][pk];const taken=new Set(["0:0"]);Object.values(pos).forEach(a=>(a||[]).forEach(q=>taken.add(q.r+":"+q.c)));
     const isLast=isCtl||pk===(legs[pl].decoders||[]).length-1;
-    [["L",p0.r+1,p0.c-1,"Branch left from here"],["D",p0.r+1,p0.c,"Next decoder down the wire"],["R",p0.r+1,p0.c+1,"Branch right from here"]].forEach(([dir,r,cc,t])=>{if(dir==="D"&&!isLast)return;if(taken.has(r+":"+cc))return;plusCells.push({dir,r,c:cc,t,li:pl,k:pk,from:p0});minC=Math.min(minC,cc);maxC=Math.max(maxC,cc);maxR=Math.max(maxR,r)})}
+    /* controller: empty tree → one bubble down (zone 1); after that, a bubble left and right of the runs already there, moving further out each time */
+    let spots=[["L",p0.r+1,p0.c-1,"Branch left from here"],["D",p0.r+1,p0.c,"Next decoder down the wire"],["R",p0.r+1,p0.c+1,"Branch right from here"]];
+    if(isCtl){const row1=[];Object.values(pos).forEach(a=>(a||[]).forEach(q=>{if(q.r===1)row1.push(q.c)}));
+      spots=!row1.length?[["D",1,0,"Start the wire run"]]:[["L",1,Math.min(0,...row1)-1,"New wire run to the left"],["D",1,0,"Wire run straight down"],["R",1,Math.max(0,...row1)+1,"New wire run to the right"]]}
+    spots.forEach(([dir,r,cc,t])=>{if(dir==="D"&&!isLast)return;if(taken.has(r+":"+cc))return;plusCells.push({dir,r,c:cc,t,li:pl,k:pk,from:p0});minC=Math.min(minC,cc);maxC=Math.max(maxC,cc);maxR=Math.max(maxR,r)})}
   const X=cc=>PAD+(cc-minC)*CW,Y=rr=>PAD+rr*RH;const COL={g:"#2E9E5B",o:"#E8860C",r:"#D23B32",x:"#8E959C"};
   let lines="",nodes="";
   const seg=(x1,y1,x2,y2,kind)=>{if(kind==="cut"){const mx=(x1+x2)/2,my=(y1+y2)/2;return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D23B32" stroke-width="2.5" stroke-dasharray="5 4"/><text x="${mx+8}" y="${my+5}" font-size="15" font-weight="800" fill="#D23B32">✕</text>`}
@@ -2248,7 +2252,7 @@ function teMove(ev){if(!TE.ptrs.has(ev.pointerId))return;TE.ptrs.set(ev.pointerI
 function teUp(ev){TE.ptrs.delete(ev.pointerId);const g=TE.g;if(g&&g.type==="pinch"){TE.g=TE.ptrs.size?{type:"done"}:null;return}if(TE.ptrs.size)return;TE.g=null;if(!g||g.type!=="pending"||ev.type==="pointercancel")return;
   const c=teCtl();if(!g.el){if(TE.sel){TE.sel=null;teDraw();teChrome()}return}
   if(g.el.tplus){const [a,b,dir]=g.el.tplus.split("|");tePlus(+a,+b,dir);return}
-  if(g.el.tc){TE.sel=null;TE.last=null;teDraw();teChrome();return}
+  if(g.el.tc){TE.sel=null;TE.last=null;teDraw();teChrome();teFit();return}
   if(g.el.tadd!=null){teAdd(+g.el.tadd);return}
   const [li,k]=g.el.tn.split("|").map(Number);const d=c.legs[li].decoders[k];
   if(TE.mode==="status"){d.st=DST_NEXT[d.st||""];TE.last=[li,k];teSave();return}
