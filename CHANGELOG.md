@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Zone run times follow seasonal adjust
+- **What**: Changing a program's **Seasonal adjust %** now rescales every zone's minutes: 10 min at 100% → 5 min at
+  50%; 10 min typed at 50% → 20 min at 100%. The app remembers each zone's time at 100%, so going back and forth
+  doesn't drift. Times round to whole minutes (at least 1). The total shows the minutes the controller actually runs.
+- **Where**: Controllers → Programming → Program → Seasonal adjust %
+- **Check**: 10 min on each zone at 100%, change to 50%: each zone shows 5 and the total halves.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Run times follow seasonal
+
 ### Program total updates while typing
 - **What**: A program's "min total" now updates as each zone's minutes are typed (it only refreshed after leaving
   the page before, so it showed 0). With seasonal adjust other than 100% it also shows the adjusted total, e.g.

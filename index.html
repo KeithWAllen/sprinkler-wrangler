@@ -2341,10 +2341,11 @@ function recsBlock(c,ci){const recs=ctlRecs(c);const cus=c.custom||[];
   <div class="acts">${recs.map(r=>{const on=recOn(c,r);const rp=c.repl||{};return `<div class="act ${on?"on":""}"><div class="al">${esc(r.label)}<div class="ap">${esc(r.why)}${r.pk?"":" (advice on the report, no charge)"}</div></div><button type="button" class="chip recbtn" data-rec="${ci}|${r.k}" aria-pressed="${on}">${on?"✓ Added":"+ Add"}</button></div>${r.k==="replace"&&on?`<div class="grid2 replpick"><label class="f"><span>New controller brand</span><select data-f="controllers.${ci}.repl.brand" data-rr="1"><option value="">Choose…</option>${CTL_BRANDS.filter(x=>x!=="Other").map(x=>`<option ${rp.brand===x?"selected":""}>${esc(x)}</option>`).join("")}</select></label>${rp.brand&&((PRODUCT_LINES.controller||{})[rp.brand]||[]).length?`<label class="f"><span>New controller product line</span><select data-f="controllers.${ci}.repl.line" data-rr="1"><option value="">Choose…</option>${PRODUCT_LINES.controller[rp.brand].map(x=>`<option ${rp.line===x[0]?"selected":""}>${esc(x[0])}</option>`).join("")}</select></label>`:""}${(vs=>vs&&vs.length>1?`<label class="f"><span>Version</span><select data-f="controllers.${ci}.repl.variant" data-rr="1"><option value="">Choose…</option>${vs.map(v=>`<option ${rp.variant===v.label?"selected":""}>${esc(v.label)}</option>`).join("")}</select></label>`:"")(rp.line?ctlVersions(rp.brand,rp.line):null)}${rp.brand&&!(rp.line&&!ctlStations(rp.brand,rp.line,rp.variant).length)?`<label class="f"><span>Stations</span><select data-f="controllers.${ci}.repl.stations" data-rr="1"><option value="">Choose…</option>${(sts=>sts.map(n=>`<option value="${n}" ${String(rp.stations)===String(n)?"selected":""}>${n}-station${n>=num(c.zones)&&!sts.some(m=>m>=num(c.zones)&&m<n)?" (fits "+num(c.zones)+" zones)":""}</option>`).join(""))(rp.line?ctlStations(rp.brand,rp.line,rp.variant):CTL_ST_GEN)}</select></label>`:""}</div>`:""}`}).join("")||'<p class="small muted" style="margin:0">Nothing flagged from what you entered so far.</p>'}
   ${cus.map((x,xi)=>`<div class="act on"><div class="al">${esc(x.desc)}<div class="ap">Your recommendation${num(x.price)?"":" · price it on the Estimate tab"}</div></div>${delBtn("ccus:"+ci+":"+xi,"✕")}</div>`).join("")}</div>
   <div class="row" style="flex-wrap:nowrap;gap:8px"><input type="text" id="ctlrec-${ci}" placeholder="Add your own recommendation" style="flex:1;min-width:0" data-ctlrecin="${ci}"><button type="button" class="btn sm" data-ctlrecadd="${ci}">Add</button></div></div>`}
-/* program total updates as run times are typed (Bradley, Dec 2 2026): run times only count zones on this controller;
-   with seasonal adjust not 100% it also shows the adjusted total */
-function progTotal(p){const tot=Object.values(p.runtimes||{}).reduce((s,v)=>s+num(v),0);const sa=num(p.seasonal);
-  return `${tot} min total${sa&&sa!==100&&tot?` (${Math.round(tot*sa/100)} min at ${sa}%)`:""}`}
+/* Program total updates as run times are typed (Bradley, Dec 2 2026). Run times are what the controller actually runs
+   at the current seasonal adjust; changing the % rescales them (10 min at 100% → 5 at 50%; 10 at 50% → 20 at 100%).
+   p.rt100 keeps each zone's time at 100% so going back and forth never drifts. */
+function progTotal(p){const tot=Object.values(p.runtimes||{}).reduce((s,v)=>s+num(v),0);return `${tot} min total`}
+const saOf=x=>num(x)>0?num(x):100;
 function ohmBlock(c,b,zn){const cut=ohmCuts();const f=ctlFlags(c);
   const bands=[["short",`Short`,`under ${cut.short}`],["ok","Normal",`${cut.short}–${cut.high}`],["high","High",`${cut.high+1}–${cut.float}`],["float","Floating",`over ${cut.float}`],["open","Open","OL"]];
   return `<div class="combo"><h4>Zone wire readings</h4><p class="small muted" style="margin:0">Pick each zone's range on your meter. ${f.unread?`<b>${f.unread} zone${f.unread===1?"":"s"} still to read.</b>`:"All zones read."}</p>
@@ -4636,7 +4637,11 @@ app.addEventListener("input",ev=>{
   if(job().intake===false)setTimeout(intakeLive,0);
   {const k=p.slice(5),jj=job();if(p.startsWith("info.")&&CUST_FIELDS.includes(k)&&jj.custId&&S.custs[jj.custId]){setTimeout(()=>{const r=S.custs[jj.custId];if(r&&r[k]!==jj.info[k]){r[k]=jj.info[k];saveCust(r,true)}},0)}}
   let v=t.value;if(t.dataset.num)v=v===""?0:Math.max(0,num(v));
+  const pm=/^(controllers\.\d+\.programs\.\d+)\.(runtimes\.(\d+)|seasonal)$/.exec(p);const prg=pm&&getP(job(),pm[1]);
+  if(prg&&!pm[3]&&!prg.rt100){prg.rt100={};Object.entries(prg.runtimes||{}).forEach(([z,r])=>{if(num(r)>0)prg.rt100[z]=num(r)*100/saOf(prg.seasonal)})}
   setP(job(),p,v);scheduleSave(S.cur);
+  if(prg){if(pm[3]){prg.rt100=prg.rt100||{};if(num(v)>0)prg.rt100[pm[3]]=num(v)*100/saOf(prg.seasonal);else delete prg.rt100[pm[3]]}
+    else if(num(v)>0){const sa=num(v);Object.entries(prg.rt100||{}).forEach(([z,b])=>{const m=Math.max(1,Math.round(b*sa/100));prg.runtimes=prg.runtimes||{};prg.runtimes[z]=String(m);const el=document.getElementById(`f-${pm[1]}.runtimes.${z}`);if(el)el.value=m})}}
   if(/^info\./.test(p))liveMissing();
   {const m=/^(controllers\.\d+\.programs\.\d+)\.(runtimes\.\d+|seasonal)$/.exec(p);if(m){const el=document.getElementById("ptot-"+m[1]);if(el)el.textContent="· "+progTotal(getP(job(),m[1]))}}
   if(t.dataset.ohm){const st=ohmState(v);const box=t.closest(".ohm");if(box){box.className="ohm "+st;const sp=box.querySelector(".ohst");if(sp)sp.innerHTML=st?OHM_TXT[st]:"&nbsp;"}}
