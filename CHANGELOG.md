@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Open it: your typed prices show without "(starting price)" and get a verdict.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Austin price check
+- **Code**: c3d8f07
 
 ### Starting prices set to Austin-area rates
 - **What**: The app's starting prices (the ones used wherever no price of your own is set) moved from DFW sample rates
