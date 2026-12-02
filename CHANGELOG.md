@@ -30,6 +30,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Import materials from Google Sheets, Excel or CSV
+- **What**: Materials (top of the Price sheet) → **Import a list**: choose an Excel or CSV file, **Paste cells** copied
+  from Google Sheets / Excel, or paste a **Google Sheets link** (sheet shared "Anyone with the link"). One material per
+  row or per column; it finds the Name (Material / Description…) and Cost (Price…) headers, with optional Unit and
+  Part #, and reads Ewing-style "/per 100" prices. A preview shows each material as New or Update (old cost), with
+  tick boxes, before **Import**. Same name or part # = cost updated, otherwise added.
+- **Where**: Admin settings → Prices → Materials → Import a list
+- **Check**: Paste two rows "Name / Cost" from a Google Sheet: the preview lists them, Import adds them.
+- **Status**: Not checked yet (file and paste tested on Claude's copy; the Google Sheets link and Excel files need
+  checking on the live app)
+- **Who**: Bradley
+- **Code**: Import materials
+
 ### Materials on the Price sheet
 - **What**: A **Materials** section at the top of the Price sheet: your materials with unit and cost (edit a cost and
   every repair using it updates), plus **New material** to add one. Under every price line there's **+ Materials**:

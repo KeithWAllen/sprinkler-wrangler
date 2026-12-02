@@ -1445,11 +1445,46 @@ function matEditor(k){const v=inv();const R=v.recipes[k]||[];
   return `<div class="combo" style="margin:0 0 8px">${R.map((x,i)=>{const pt=v.parts.find(p=>p.id===x.part);return `<div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><span class="spacer small">${esc(pt?pt.name:"(deleted material)")}${pt?` <span class="muted">${money(num(pt.cost))}/${esc(pt.unit||"each")}</span>`:""}</span><input type="number" inputmode="decimal" step="any" style="width:64px" value="${esc(x.qty)}" data-matq="${esc(k)}|${i}" aria-label="Quantity"><span class="small mono" style="width:64px;text-align:right">${money(num(x.qty)*num(pt&&pt.cost))}</span><button class="btn quiet sm" data-matdel="${esc(k)}|${i}" aria-label="Remove">✕</button></div>`}).join("")||`<p class="small muted" style="margin:0">No materials yet.</p>`}
     ${v.parts.length?`<div class="row" style="flex-wrap:nowrap;gap:6px;align-items:end"><label class="f spacer"><span>Material</span><select id="mat-part">${v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}">${esc(p.name)} (${money(num(p.cost))})</option>`).join("")}</select></label><label class="f" style="width:70px"><span>Qty</span><input type="number" inputmode="decimal" step="any" id="mat-qty" value="1"></label><button class="btn sm" data-matadd="${esc(k)}">Add</button></div>`:""}
     <p class="small muted" style="margin:0">Need a material that isn't listed? Add it under <b>Materials</b> at the top of the Price sheet.</p></div>`}
+/* Material import (Bradley, Dec 2 2026): Excel / CSV file, cells pasted from Google Sheets or Excel, or a Google Sheets
+   link (shared "Anyone with the link"). Materials can be in rows (one per row) or columns (one per column): the header
+   (Name / Material / Description …, Cost / Price …, Unit, Part # / SKU) is looked for along the top row and down the
+   first column. Same name or part # as an existing material = cost (and unit) updated; otherwise added. */
+const MAT_H={name:/^(name|material|materials|item|items|description|desc|product|product name|part name|part)$/i,cost:/(cost|price|net|each|amount|\$)/i,unit:/^(unit|units|uom|u\/m|unit of measure)$/i,sku:/(sku|part ?#|part ?no|part number|item ?#|item no|code|catalog)/i};
+function matGrid(grid){grid=(grid||[]).map(r=>(r||[]).map(c=>String(c==null?"":c).trim())).filter(r=>r.some(c=>c));if(!grid.length)return [];
+  const hdr=row=>{const m={};row.forEach((c,i)=>{if(!c)return;if(m.sku==null&&MAT_H.sku.test(c))m.sku=i;else if(m.unit==null&&MAT_H.unit.test(c))m.unit=i;else if(m.name==null&&MAT_H.name.test(c))m.name=i;else if(m.cost==null&&MAT_H.cost.test(c))m.cost=i});return m.name!=null&&m.cost!=null?m:null};
+  let m=hdr(grid[0]),rows=grid.slice(1);
+  if(!m){const w=Math.max(...grid.map(r=>r.length));const T=[...Array(w)].map((_,i)=>grid.map(r=>r[i]||""));const mt=hdr(T[0]);if(mt){m=mt;rows=T.slice(1).filter(r=>r.some(c=>c))}}
+  const money_=c=>/\d/.test(c)?cUnit(c):NaN;
+  return rows.map(r=>{if(m)return {name:r[m.name]||"",cost:money_(r[m.cost]||""),unit:m.unit!=null?r[m.unit]:"",sku:m.sku!=null?r[m.sku]:""};
+    const name=r.find(c=>/[a-z]/i.test(c)&&!/^\$?[\d.,]+/.test(c))||"";const cs=r.filter(c=>/^\$?\s*[\d,]+(\.\d+)?(\s*\/?\s*per\s*\d+)?$/i.test(c));return {name,cost:cs.length?money_(cs[cs.length-1]):NaN,unit:"",sku:""}})
+    .filter(x=>x.name&&!(MAT_H.name.test(x.name)&&isNaN(x.cost)))}
+function matPlan(list){const v=inv();const key=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  return list.map(x=>{const pt=v.parts.find(p=>(x.sku&&p.sku&&skuKey(p.sku)===skuKey(x.sku))||key(p.name)===key(x.name));return Object.assign({},x,{id:pt?pt.id:"",old:pt?pt.cost:""})})}
+function matImportSet(list,src){const plan=matPlan(list);S.matImp={src,plan,on:plan.map(()=>true)};if(!plan.length)S.matImp.err="No materials found. Put a Name (or Material / Description) and a Cost (or Price) column, or one material per row: name then cost.";rr()}
+async function matImportFile(file){try{let grid;if(/\.csv$/i.test(file.name)||/csv/.test(file.type))grid=csvRows(await file.text());
+    else{const X=await loadXlsx();const wb=X.read(await file.arrayBuffer(),{type:"array"});grid=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false})}
+    matImportSet(matGrid(grid),file.name)}catch(e){S.matImp={err:"Couldn't read that file: "+(e.message||e)};rr()}}
+function matImportPaste(t){const lines=String(t||"").replace(/\r/g,"").split("\n");const grid=lines.map(l=>l.includes("\t")?l.split("\t"):csvRows(l)[0]||[l]);matImportSet(matGrid(grid),"pasted cells")}
+async function matImportLink(u){const m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(u||"");if(!m){S.matImp={err:"That doesn't look like a Google Sheets link."};rr();return}const gid=(/[#&?]gid=(\d+)/.exec(u)||[])[1];
+  S.matImp={loading:true};rr();
+  try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${gid?"&gid="+gid:""}`);if(!r.ok)throw new Error(r.status);const t=await r.text();if(/^\s*</.test(t))throw new Error("not shared");matImportSet(matGrid(csvRows(t)),"Google Sheet")}
+  catch(e){S.matImp={err:"Couldn't open that sheet. In Google Sheets tap Share → General access → Anyone with the link (Viewer), then try again. Or copy the cells and paste them instead."};rr()}}
+function matImportView(){const M=S.matImp;if(!M)return "";if(M.loading)return `<p class="small muted">Opening the sheet…</p>`;
+  if(M.err&&!(M.plan||[]).length)return `<div class="note bad small">${esc(M.err)} <button class="btn quiet sm" data-matimp="close">OK</button></div>`;
+  const n=M.plan.filter((x,i)=>M.on[i]),nn=n.filter(x=>!x.id).length,nu=n.length-nn;
+  return `<div class="combo"><h4>From ${esc(M.src)}: ${M.plan.length} material${M.plan.length===1?"":"s"}</h4>
+    ${M.plan.map((x,i)=>`<label class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="checkbox" data-matimpon="${i}" ${M.on[i]?"checked":""}><span class="spacer small">${esc(x.name)}${x.sku?` <span class="muted">${esc(x.sku)}</span>`:""}</span><span class="small mono">${isNaN(x.cost)?"no cost":money(x.cost)}${x.unit?"/"+esc(x.unit):""}</span><span class="pill ${x.id?"warn":"ok"}">${x.id?(num(x.old)!==x.cost&&!isNaN(x.cost)?"Update "+money(num(x.old)):"Same"):"New"}</span></label>`).join("")}
+    <div class="row"><button class="btn sm" data-matimp="go">Import ${nn} new, update ${nu}</button><button class="btn quiet sm" data-matimp="close">Cancel</button></div></div>`}
 function materialsCard(){if(!isAdmin())return "";const v=inv();const ps=v.parts.slice().sort((a,b)=>a.name.localeCompare(b.name));
   return `<details class="card pfam" data-pfam="materials" ${(S.famOpen||{}).materials?"open":""}><summary><span class="al"><b>Materials</b><span class="ap">${ps.length} material${ps.length===1?"":"s"} · your cost for each; used in each repair's materials below</span></span></summary>
     <p class="small muted" style="margin:6px 0">The same list as your Inventory parts. Change a cost here and every repair that uses it updates.</p>
     ${ps.map(p=>`<div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="text" class="spacer" value="${esc(p.name)}" data-matf="${p.id}|name" aria-label="Name" style="min-width:0"><input type="text" value="${esc(p.unit||"each")}" data-matf="${p.id}|unit" aria-label="Unit" style="width:58px"><input type="number" inputmode="decimal" step="0.01" value="${esc(p.cost||"")}" placeholder="Cost" data-matf="${p.id}|cost" aria-label="Cost" style="width:80px"></div>`).join("")}
-    <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:end;margin-top:8px"><label class="f spacer"><span>New material</span><input type="text" id="matn-name" placeholder="e.g. 1&quot; PVC coupling"></label><label class="f" style="width:58px"><span>Unit</span><input type="text" id="matn-unit" value="each"></label><label class="f" style="width:80px"><span>Cost</span><input type="number" inputmode="decimal" step="0.01" id="matn-cost"></label><button class="btn sm" data-matnew="1">Add</button></div></details>`}
+    <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:end;margin-top:8px"><label class="f spacer"><span>New material</span><input type="text" id="matn-name" placeholder="e.g. 1&quot; PVC coupling"></label><label class="f" style="width:58px"><span>Unit</span><input type="text" id="matn-unit" value="each"></label><label class="f" style="width:80px"><span>Cost</span><input type="number" inputmode="decimal" step="0.01" id="matn-cost"></label><button class="btn sm" data-matnew="1">Add</button></div>
+    <div class="combo" style="margin-top:8px"><h4>Import a list</h4><p class="small muted" style="margin:0">From Google Sheets, Excel or a CSV file. One material per row or per column, with a Name (or Material / Description) and a Cost (or Price); Unit and Part # are optional. A material with the same name or part # gets its cost updated.</p>
+      <div class="row"><label class="btn ghost sm" style="cursor:pointer">Choose file (Excel / CSV)<input type="file" accept=".xlsx,.xls,.csv,text/csv" data-matfile="1" hidden></label><button class="btn ghost sm" data-matpaste="1">Paste cells</button></div>
+      ${S.matPaste?`<label class="f"><span>Copy the cells in Google Sheets or Excel, then paste here</span><textarea id="mat-paste" rows="5" placeholder="Name	Cost&#10;1&quot; PVC coupling	0.85"></textarea></label><div class="row"><button class="btn sm" data-matpastego="1">Read pasted cells</button></div>`:""}
+      <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:end"><label class="f spacer"><span>Or a Google Sheets link</span><input type="url" id="mat-link" placeholder="https://docs.google.com/spreadsheets/d/…"></label><button class="btn sm" data-matlink="1">Load</button></div>
+      ${matImportView()}</div></details>`}
 /* Repair was removed for the PRV and isolation valve, so their old repair prices are hidden from the price sheet. */
 /* Scrubber valves: the zone valve type choice was removed (Bradley, Nov 29 2026); older jobs keep the saved scrubber price. */
 const PRICE_HIDDEN_FAMS=new Set(["iso_repair","prv_repair","zv_scrub"]);
@@ -4641,6 +4676,8 @@ app.addEventListener("change",ev=>{
   if(ev.target.dataset&&ev.target.dataset.setrole){if(isChief())setRole(ev.target.dataset.setrole,ev.target.value);return}
   const t=ev.target;
   if(t.dataset.invrec){S.invRec=t.value;rr();return}
+  if(t.dataset.matfile&&t.files&&t.files[0]){matImportFile(t.files[0]);t.value="";return}
+  if(t.dataset.matimpon!=null){S.matImp.on[+t.dataset.matimpon]=t.checked;rr();return}
   if(t.dataset.matf){const [id,f]=t.dataset.matf.split("|");const pt=invPart(id);if(pt){pt[f]=f==="name"?(t.value.trim()||pt.name):t.value;saveInv();rr()}return}
   if(t.dataset.matq){const [k,i]=t.dataset.matq.split("|");const x=(inv().recipes[k]||[])[+i];if(x){x.qty=num(t.value);saveInv();rr()}return}
   if(t.dataset.invscan&&t.files&&t.files[0]){const f=t.files[0];t.value="";invScan(f);return}
@@ -4732,6 +4769,14 @@ app.addEventListener("click",ev=>{
   if(d.invform!=null){S.invForm=d.invform||null;S.invEdit=null;rr();return}
   if(d.invedit){S.invForm="part";S.invEdit=d.invedit;rr();window.scrollTo(0,0);return}
   if(d.invsave){invSave(d.invsave);return}
+  if(d.matpaste!=null){S.matPaste=!S.matPaste;rr();return}
+  if(d.matpastego!=null){matImportPaste((document.getElementById("mat-paste")||{}).value);S.matPaste=false;return}
+  if(d.matlink!=null){matImportLink((document.getElementById("mat-link")||{}).value.trim());return}
+  if(d.matimp==="close"){S.matImp=null;rr();return}
+  if(d.matimp==="go"){const M=S.matImp;const v=inv();let a=0,u=0;M.plan.forEach((x,i)=>{if(!M.on[i])return;let pt=x.id&&invPart(x.id);
+      if(!pt){pt={id:uid("pt"),name:x.name,sku:x.sku||"",unit:x.unit||"each",cost:isNaN(x.cost)?"":String(Math.round(x.cost*100)/100),codes:{}};v.parts.push(pt);a++}
+      else{if(!isNaN(x.cost))pt.cost=String(Math.round(x.cost*100)/100);if(x.unit)pt.unit=x.unit;if(x.sku&&!pt.sku)pt.sku=x.sku;u++}});
+    S.matImp=null;saveInv();rr();toast(`${a} added, ${u} updated`);return}
   if(d.matopen!=null){S.matOpen=S.matOpen===d.matopen?null:d.matopen;rr();return}
   if(d.matadd!=null){const v=inv();const part=(document.getElementById("mat-part")||{}).value;const q=num((document.getElementById("mat-qty")||{}).value);if(!part||!(q>0)){toast("Pick a material and a quantity");return}(v.recipes[d.matadd]=v.recipes[d.matadd]||[]).push({part,qty:q});saveInv();rr();return}
   if(d.matdel!=null){const [k,i]=d.matdel.split("|");const R=inv().recipes[k]||[];R.splice(+i,1);saveInv();rr();return}
