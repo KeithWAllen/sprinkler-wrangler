@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Program total updates while typing
+- **What**: A program's "min total" now updates as each zone's minutes are typed (it only refreshed after leaving
+  the page before, so it showed 0). With seasonal adjust other than 100% it also shows the adjusted total, e.g.
+  "25 min total (20 min at 80%)".
+- **Where**: Controllers → Programming → Program A
+- **Check**: Type 5 in Z1–Z5: the header reads 25 min total.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Program total live
+
 ### Details tab (left of Mainline)
 - **What**: The job status bar and the customer card with its Details form no longer sit on top of every audit page.
   They have their own **Details** tab, first in the row, left of Mainline. The tab shows a dot (needs info) until the
