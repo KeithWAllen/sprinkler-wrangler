@@ -30,6 +30,17 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Tied valves: repair picked on valve 1
+- **What**: When several valves are tied to one zone (Short + "Multiple valves tied to zone"), the **Valves tied
+  together** repair (Run new wire / Zone splitter module + feet) now shows on the zone's first valve (e.g. Zone 1)
+  instead of Zone 1 · valve 2. Valve 2's page says the repair is picked on valve 1. The estimate line is under Zone 1.
+  Jobs that already had the repair on valve 2 move it to valve 1 when opened.
+- **Where**: Zones → Zone 1 (valve 1); Estimate
+- **Check**: Short on zone 1 + Multiple valves tied: Zone 1 shows the repair choice, Zone 1 · valve 2 doesn't.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Tied valves repair on valve 1
+
 ### Materials section removed from the Price sheet
 - **What**: Took the Materials section, the "+ Materials" under each price and the materials import off the Price
   sheet, at Bradley's request. Inventory (parts, Parts per repair, Ewing order import) is unchanged.
