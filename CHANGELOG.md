@@ -30,6 +30,15 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Materials section removed from the Price sheet
+- **What**: Took the Materials section, the "+ Materials" under each price and the materials import off the Price
+  sheet, at Bradley's request. Inventory (parts, Parts per repair, Ewing order import) is unchanged.
+- **Where**: Admin settings → Prices
+- **Check**: The Price sheet has no Materials section and no "+ Materials" links.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Remove materials section
+
 ### Import materials from Google Sheets, Excel or CSV
 - **What**: Materials (top of the Price sheet) → **Import a list**: choose an Excel or CSV file, **Paste cells** copied
   from Google Sheets / Excel, or paste a **Google Sheets link** (sheet shared "Anyone with the link"). One material per
@@ -42,8 +51,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   from the item, size and connection columns (with a category like "PVC Schedule 40" in front when it has a number),
   and the cost comes from a Cost / Wholesale column before any Price column; Client / Sell / Retail price and Markup %
   are skipped. Google Sheets link confirmed working (Bradley).
-- **Status**: Not checked yet (file and paste tested on Claude's copy; the Google Sheets link and Excel files need
-  checking on the live app)
+- **Status**: Removed (Bradley, Dec 2: took the materials section off the Price sheet)
 - **Who**: Bradley
 - **Code**: 8e4cf08, 60fd509
 
@@ -55,7 +63,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Admin only; customers never see it.
 - **Where**: Admin settings → Prices → Materials (top), and + Materials under each price
 - **Check**: Add "1\" valve" at $22, open + Materials on Replace zone valve 1", add it: the line shows Materials $22.
-- **Status**: Not checked yet
+- **Status**: Removed (Bradley, Dec 2: took the materials section off the Price sheet)
 - **Who**: Bradley
 - **Code**: 2560ca7
 
