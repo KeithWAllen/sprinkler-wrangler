@@ -40,7 +40,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Set Parts per repair for "Replace solenoid" in Inventory: its Parts shows your cost marked "yours".
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Austin price check parts cost
+- **Code**: ff15b15
 
 ### Austin price check on the Price sheet
 - **What**: A new **Austin price check** section at the top of the Price sheet lists 26 common repairs with your price
