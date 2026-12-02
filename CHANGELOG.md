@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: 10 min on each zone at 100%, change to 50%: each zone shows 5 and the total halves.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Run times follow seasonal
+- **Code**: 99e19f0
 
 ### Program total updates while typing
 - **What**: A program's "min total" now updates as each zone's minutes are typed (it only refreshed after leaving
