@@ -41,7 +41,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Status**: Not checked yet (file and paste tested on Claude's copy; the Google Sheets link and Excel files need
   checking on the live app)
 - **Who**: Bradley
-- **Code**: Import materials
+- **Code**: 8e4cf08
 
 ### Materials on the Price sheet
 - **What**: A **Materials** section at the top of the Price sheet: your materials with unit and cost (edit a cost and
