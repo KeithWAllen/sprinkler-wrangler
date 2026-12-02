@@ -58,6 +58,21 @@ Deno.serve(async (req) => {
       }),
     });
     if (!r.ok) return new Response("database error", { status: 500 }); // Stripe will retry
+    // bank-payment discount (create-checkout method "bank"): credit it as its own line so the invoice reads Paid
+    const dc = Number(s.metadata?.disc_cents ?? 0);
+    if (dc > 0) {
+      const r2 = await fetch(`${url}/rest/v1/rpc/record_stripe_payment`, {
+        method: "POST",
+        headers: { apikey: svc, Authorization: `Bearer ${svc}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_job_id: s.metadata.job_id,
+          p_amount: dc / 100,
+          p_ref: `${s.id}:disc`,
+          p_method: `Bank / check / cash discount (${s.metadata?.disc_pct ?? ""}%)`,
+        }),
+      });
+      if (!r2.ok) return new Response("database error", { status: 500 });
+    }
   }
   return new Response("ok");
 });

@@ -554,8 +554,15 @@ function r2(x){return Math.round(num(x)*100)/100}
 function invLive(j){return r2(invoiceEstimateLive(j).total)}
 function invTotal(j){const inv=j.inv||{};return inv.sentAt&&inv.amount!=null?r2(inv.amount):invLive(j)}
 function invPays(j){return (j.inv||{}).payments||[]}
-function invPaid(j){return r2(invPays(j).reduce((a,x)=>a+num(x.amount),0))}
-function invBalance(j){const inv=j.inv||{};if(inv.status==="paid"&&!invPays(j).length)return 0;return Math.max(0,r2(invTotal(j)-invPaid(j)))}
+/* Bank / check / cash discount (Bradley, Dec 2 2026): card pays the invoice total; bank transfer, check, cash (and Zelle)
+   get a % off (Admin settings → Invoices & payments, default 3%). The discount is recorded as its own line on the
+   invoice ({disc:true}), separate from money received. */
+const DISC_METHODS=["Check","Cash","Bank (ACH)","Zelle"];
+function cashDiscPct(){const v=(S.pricing||{})._cashDisc;return v==null||v===""?3:Math.max(0,Math.min(10,num(v)))}
+const discOf=bal=>r2(num(bal)*cashDiscPct()/100);
+function invPaid(j){return r2(invPays(j).filter(x=>!x.disc).reduce((a,x)=>a+num(x.amount),0))}
+function invDiscGiven(j){return r2(invPays(j).filter(x=>x.disc).reduce((a,x)=>a+num(x.amount),0))}
+function invBalance(j){const inv=j.inv||{};if(inv.status==="paid"&&!invPays(j).length)return 0;return Math.max(0,r2(invTotal(j)-invPaid(j)-invDiscGiven(j)))}
 function invDue(j){const inv=j.inv||{};if(!inv.issued)return "";const t=INV_TERMS.find(x=>x[0]===(inv.terms||defTerms()))||INV_TERMS[0];const d=new Date(inv.issued+"T12:00");d.setDate(d.getDate()+t[2]);return d.toISOString().slice(0,10)}
 function invState(j){const inv=j.inv||{};if(inv.kind!=="invoice"||!inv.no)return "";if(inv.status==="void")return "void";if(inv.status==="baddebt")return "baddebt";if(inv.status==="closed")return "closed";
   if(invBalance(j)<=0.004&&(invPays(j).length||inv.status==="paid"))return "paid";if(!inv.sentAt)return "draft";const due=invDue(j);if(due&&due<today())return "pastdue";return invPaid(j)>0?"partial":"sent"}
@@ -1320,6 +1327,8 @@ function invSettingsCard(){const adm=isAdmin();const on=!!(S.pricing||{})._payOn
   <label class="f"><span>Default payment terms</span><select data-price="_invTerms" ${adm?"":"disabled"}>${INV_TERMS.map(x=>`<option value="${x[0]}" ${defTerms()===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
   <div class="q"><span class="ql">Online payments through Stripe</span><div class="chips"><button class="chip" data-payonline="1" aria-pressed="${on}" ${adm?"":"disabled"}>On</button><button class="chip" data-payonline="0" aria-pressed="${!on}" ${adm?"":"disabled"}>Off</button></div></div>
   <p class="small muted" style="margin:0">When on, customers see a <b>Pay now</b> button on unpaid invoices in their account and can pay by card or bank transfer (ACH) through your Stripe account. Payments land on the invoice automatically. Turn this on only after Stripe is connected below.</p>
+  <label class="f"><span>Discount for paying by bank transfer, check or cash (%)</span><input type="number" inputmode="decimal" step="0.1" min="0" max="10" data-price="_cashDisc" value="${esc(String(cashDiscPct()))}" ${adm?"":"disabled"} style="max-width:120px"></label>
+  <p class="small muted" style="margin:0">Card pays the invoice total; bank transfer (ACH), check, cash and Zelle get this % off. Shown on every invoice and the customer link, with two pay buttons online. 0 turns it off.</p>
   ${stripeConnectBox(adm)}
   <div class="q"><span class="ql">Send emails from the app</span><div class="chips"><button class="chip" data-emailsend="1" aria-pressed="${!!(S.pricing||{})._emailSend}" ${adm?"":"disabled"}>On</button><button class="chip" data-emailsend="0" aria-pressed="${!(S.pricing||{})._emailSend}" ${adm?"":"disabled"}>Off</button></div></div>
   <label class="f"><span>Sending address</span><input type="email" data-price="_emailFrom" value="${esc((S.pricing||{})._emailFrom||"")}" placeholder="sprinklerwrangler@gmail.com" ${adm?"":"disabled"}></label>
@@ -2697,14 +2706,14 @@ function invoiceHtmlReal(j){
 }
 function invPaySection(j){const inv=j.inv||{};const st=invState(j);const pays=invPays(j);const bal=invBalance(j);
   if(st==="void")return `<section><div class="paid voidst">VOID</div></section>`;if(st==="closed")return `<section><div class="paid voidst">CLOSED</div></section>`;
-  return `<section>${pays.length?`<table class="paytbl"><tbody>${pays.map(x=>`<tr><td>${esc(fmtD(x.date))}</td><td>${x.deposit?"Deposit":"Payment"} · ${esc(x.method||"")}${x.ref?" #"+esc(x.ref):""}</td><td class="num">−${money(num(x.amount))}</td></tr>`).join("")}</tbody></table>`:""}
-    ${st==="paid"?`<div class="paid">PAID${pays.length?" · "+esc(fmtD(pays[pays.length-1].date)):""}</div>`:`<p class="baldue"><b>Balance due: ${money(bal)}</b></p>${inv.payOnline!==false&&(S.pricing||{})._payOnline?`<p class="small">Pay online: sign in at ${esc(payLink())} and tap Pay now.</p>`:""}`}</section>`}
+  return `<section>${pays.length?`<table class="paytbl"><tbody>${pays.map(x=>`<tr><td>${esc(fmtD(x.date))}</td><td>${x.disc?esc(x.method||"Bank / check / cash discount"):`${x.deposit?"Deposit":"Payment"} · ${esc(x.method||"")}${x.ref?" #"+esc(x.ref):""}`}</td><td class="num">−${money(num(x.amount))}</td></tr>`).join("")}</tbody></table>`:""}
+    ${st==="paid"?`<div class="paid">PAID${pays.length?" · "+esc(fmtD(pays[pays.length-1].date)):""}</div>`:`<p class="baldue"><b>Balance due: ${money(bal)}</b></p>${cashDiscPct()>0&&bal>0?`<p class="cashdisc" data-pct="${cashDiscPct()}"><b>Pay by bank transfer, check or cash: ${money(bal-discOf(bal))}</b> (${cashDiscPct()}% discount, you save ${money(discOf(bal))}). Card payments: ${money(bal)}.</p>`:""}${inv.payOnline!==false&&(S.pricing||{})._payOnline?`<p class="small">Pay online: sign in at ${esc(payLink())} and tap Pay now.</p>`:""}`}</section>`}
 function invoiceText(j){const e=invoiceEstimate(j);const b=bizInfo();const inv=j.inv||{};const kind=inv.kind==="invoice"?"INVOICE":"ESTIMATE";const L=[];
   L.push(kind+" "+(inv.no||""));L.push(b.name);L.push(b.addr);L.push([b.phone,b.email].filter(Boolean).join(" · "));L.push("Licensed Irrigator: "+b.irr+" · LI "+b.lic);L.push("");
   L.push("Bill to: "+(billOn(j.info.billTo)?billLine(j.info.billTo):j.info.customer));if(billOn(j.info.billTo))L.push("Service for: "+j.info.customer);L.push([j.info.address,j.info.city].filter(Boolean).join(", "));const cur=currentRev(j);if(cur)L.push("Report: Rev "+revNo(cur.n));L.push("");
   let last=null;e.lines.forEach(l=>{if(l.sec!==last){L.push(l.sec);last=l.sec}L.push(`  ${l.label}  ×${l.qty}${showU(l.unit)?" "+l.unit:""}  ${money(l.total)}`)});
   L.push("");L.push("Subtotal: "+money(e.sub));if(e.disc)L.push("Discount: -"+money(e.disc));if(e.tax)L.push("Tax: "+money(e.tax));L.push("TOTAL: "+money(e.total));
-  if(inv.kind==="invoice"){invPays(j).forEach(x=>L.push(`${x.deposit?"Deposit":"Payment"} ${fmtD(x.date)} (${x.method||""}): -${money(num(x.amount))}`));const st=invState(j);L.push(st==="void"?"VOID":st==="paid"?"PAID":"Balance due: "+money(invBalance(j)));if(st!=="paid"&&st!=="void"&&(S.pricing||{})._payOnline)L.push("Pay online: sign in at "+payLink()+" and tap Pay now.")}
+  if(inv.kind==="invoice"){invPays(j).forEach(x=>L.push(x.disc?`${x.method||"Discount"}: -${money(num(x.amount))}`:`${x.deposit?"Deposit":"Payment"} ${fmtD(x.date)} (${x.method||""}): -${money(num(x.amount))}`));const st=invState(j);L.push(st==="void"?"VOID":st==="paid"?"PAID":"Balance due: "+money(invBalance(j)));if(st!=="paid"&&st!=="void"&&cashDiscPct()>0&&invBalance(j)>0)L.push(`Pay by bank transfer, check or cash: ${money(invBalance(j)-discOf(invBalance(j)))} (${cashDiscPct()}% discount). Card: ${money(invBalance(j))}.`);if(st!=="paid"&&st!=="void"&&(S.pricing||{})._payOnline)L.push("Pay online: sign in at "+payLink()+" and tap Pay now.")}
   if(j.est.terms){L.push("");L.push(j.est.terms)}L.push("");L.push(TCEQ_NOTICE);return L.join("\n")}
 function invManage(j){const inv=j.inv;const st=invState(j);const tot=invTotal(j),paid=invPaid(j),bal=invBalance(j);const live=invLive(j);const closed=st==="void"||st==="baddebt"||st==="closed";
   const pf=S.payForm||{};
@@ -2715,11 +2724,12 @@ function invManage(j){const inv=j.inv;const st=invState(j);const tot=invTotal(j)
     ${closed?`<div class="row"><span class="spacer small muted">This invoice is ${st==="void"?"void":st==="closed"?"closed without payment":"written off as bad debt"}.</span><button class="btn ghost sm" data-invreopen="1">Reopen</button></div>`:`<div class="row">
       ${st==="draft"?`<button class="btn quiet" data-invmarksent="1">Mark as sent (handed over in person)</button>`:st!=="paid"?`<button class="btn ghost" data-invremind="1">Send payment reminder</button>`:""}</div>`}
     <div class="combo"><h4>Payments</h4>
-      ${invPays(j).length?invPays(j).map((x,i)=>`<div class="act"><div class="al">${money(num(x.amount))} · ${esc(x.method||"")}${x.ref?" #"+esc(x.ref):""}${x.deposit?' <span class="pill neutral">Deposit</span>':""}<div class="ap">${esc(fmtD(x.date))}${x.source==="stripe"?" · paid online":""}${x.note?" · "+esc(x.note):""}</div></div>${x.source==="stripe"?"":delBtn("pay:"+i,"✕")}</div>`).join(""):`<p class="small muted" style="margin:0">No payments yet.</p>`}
+      ${invPays(j).length?invPays(j).map((x,i)=>`<div class="act"><div class="al">${x.disc?"Discount ":""}${money(num(x.amount))} · ${esc(x.method||"")}${x.ref?" #"+esc(x.ref):""}${x.deposit?' <span class="pill neutral">Deposit</span>':""}<div class="ap">${esc(fmtD(x.date))}${x.source==="stripe"?" · paid online":""}${x.note?" · "+esc(x.note):""}</div></div>${x.source==="stripe"?"":delBtn("pay:"+i,"✕")}</div>`).join(""):`<p class="small muted" style="margin:0">No payments yet.</p>`}
       ${closed||st==="paid"?"":`<div class="payform"><label class="f"><span>Amount</span><input type="text" inputmode="decimal" id="pay-amt" value="${esc(pf.amount!=null?pf.amount:bal.toFixed(2))}"></label>
-        <label class="f"><span>Method</span><select id="pay-method">${PAY_METHODS.map(m=>`<option ${(pf.method||"Card")===m?"selected":""}>${m}</option>`).join("")}</select></label>
+        <label class="f"><span>Method</span><select id="pay-method" data-paymeth="1">${PAY_METHODS.map(m=>`<option ${(pf.method||"Card")===m?"selected":""}>${m}</option>`).join("")}</select></label>
         <label class="f"><span>Date</span><input type="date" id="pay-date" value="${esc(pf.date||today())}"></label>
         <label class="f"><span>Check # / reference</span><input type="text" id="pay-ref" value="${esc(pf.ref||"")}"></label></div>
+        ${cashDiscPct()>0&&!invDiscGiven(j)?`<label class="small"><input type="checkbox" id="pay-disc" ${DISC_METHODS.includes(pf.method)?"checked":""}> Bank, check or cash: apply the ${cashDiscPct()}% discount (${money(discOf(bal))} off, customer pays ${money(bal-discOf(bal))})</label>`:""}
         ${SHOW_DEPOSITS?`<label class="small"><input type="checkbox" id="pay-dep"> This is a deposit</label>`:""}
         <div><button class="btn" data-payadd="1">Record payment</button></div>`}</div>
     ${closed||st==="paid"?"":`<div class="row" style="justify-content:flex-end;gap:6px">${!paid?delBtn("invvoid","Void invoice"):""}${isAdmin()&&st!=="draft"?delBtn("invclose","Close without payment")+delBtn("invbad","Write off as bad debt"):""}</div>`}
@@ -2876,9 +2886,10 @@ function shareEstimate(d,contact){const m=d.meta||{};const its=d.items||[];const
     ${docx}`}
 function shareInvoice(d){const inv=d.invoice||{};const html=inv.html||d.html||"";const st=inv.status||"sent";const bal=num(inv.balance);const paid=st==="paid"||(inv.balance!=null&&bal<0.005);const off=["void","closed","baddebt"].includes(st);
   const can=inv.pay_online&&["sent","partial","pastdue"].includes(st)&&bal>=0.5&&d.status==="open";
+  const pct=+((/class="cashdisc" data-pct="([\d.]+)"/.exec(html)||[])[1]||0);const dsc=Math.round(bal*pct)/100;
   return `${SHARE.paid&&!paid?`<div class="note ok">Thank you! Your payment is processing. This page shows <b>Paid</b> once it clears (bank transfers take a few business days).</div>`:""}
     <div class="card"><div class="cardhead"><h2>Invoice ${esc(d.doc_no||"")}</h2><span class="pill ${paid?"ok":off?"neutral":"warn"}">${paid?"Paid":off?"Closed":"Balance due "+money(bal)}</span></div>
-    ${can?`<div><button class="btn" data-shpay="1" ${S.sh.busy?"disabled":""}>${S.sh.busy?"Opening secure checkout…":"Pay "+money(bal)+" now"}</button></div><p class="small muted" style="margin:0">Card or bank transfer through Stripe's secure checkout.</p>`:!paid&&!off?`<p class="small" style="margin:0">To pay, use the contact details on this invoice.</p>`:paid?`<p class="small" style="margin:0">Thank you for your payment!</p>`:""}
+    ${can?(pct>0?`<div class="row"><button class="btn" data-shpay="bank" ${S.sh.busy?"disabled":""}>${S.sh.busy?"Opening secure checkout…":`Pay by bank: ${money(bal-dsc)}`}</button><button class="btn ghost" data-shpay="card" ${S.sh.busy?"disabled":""}>Pay by card: ${money(bal)}</button></div><p class="small muted" style="margin:0">Bank transfer saves ${pct}% (${money(dsc)}). Both go through Stripe's secure checkout.</p>`:`<div><button class="btn" data-shpay="1" ${S.sh.busy?"disabled":""}>${S.sh.busy?"Opening secure checkout…":"Pay "+money(bal)+" now"}</button></div><p class="small muted" style="margin:0">Card or bank transfer through Stripe's secure checkout.</p>`):!paid&&!off?`<p class="small" style="margin:0">To pay, use the contact details on this invoice.</p>`:paid?`<p class="small" style="margin:0">Thank you for your payment!</p>`:""}
     <div class="row"><button class="btn ghost sm" data-shprint="1">Print / Save PDF</button></div></div>
     <article class="sheet card">${html}</article>`}
 async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
@@ -2887,7 +2898,7 @@ async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
   if(d.shpick){const [ix,v]=d.shpick.split("|");const nv=sh.picks[ix]===v?"":v;const its=x.items||[];const g=(its[+ix]||{}).g;its.forEach((i,k)=>{if(k===+ix||(g&&i.g===g))sh.picks[k]=nv});rr();return}
   if(d.shall){const its=x.items||[];const gs=new Set();its.forEach((i,ix)=>{if(i.c===d.shall){sh.picks[ix]="accept";if(i.g)gs.add(i.g)}});its.forEach((i,ix)=>{if(i.g&&gs.has(i.g))sh.picks[ix]="accept"});rr();return}
   if(d.shpay){if(sh.busy)return;sh.busy=true;rr();let msg="";
-    try{const r=await sb.functions.invoke("create-checkout",{body:{token:SHARE.token}});if(r.data&&r.data.url){location.href=r.data.url;return}msg=(r.data&&r.data.error)||"";if(!msg&&r.error){try{const x=await r.error.context.json();msg=x.error||x.msg||x.message||""}catch(_){}console.warn("create-checkout:",r.error)}}catch(e){}
+    try{const r=await sb.functions.invoke("create-checkout",{body:Object.assign({token:SHARE.token},d.shpay==="bank"||d.shpay==="card"?{method:d.shpay}:{})});if(r.data&&r.data.url){location.href=r.data.url;return}msg=(r.data&&r.data.error)||"";if(!msg&&r.error){try{const x=await r.error.context.json();msg=x.error||x.msg||x.message||""}catch(_){}console.warn("create-checkout:",r.error)}}catch(e){}
     sh.busy=false;rr();toast(msg||"Couldn't open checkout. Please try again, or contact us to pay.");return}
   if(d.shconfirm){if(sh.busy)return;const its=x.items||[];const left=its.filter((i,ix)=>!sh.picks[ix]).length;if(left){toast(`Please choose Accept or Decline for ${left} more item${left===1?"":"s"}`);return}
     const bfi=its.findIndex(i=>i.bf);if(its.some((i,ix)=>i.held&&sh.picks[ix]==="accept")&&bfi>=0&&sh.picks[bfi]!=="accept"){toast("Items marked ⛔ need the backflow preventer. Accept the backflow install, or decline those items.");return}
@@ -4416,7 +4427,7 @@ function markSeen(id){try{const m=seenMap();m[id]=Date.now();localStorage.setIte
 async function importStripePayments(){if(!sb||!S.me||S.me.role!=="tech"||!S.loaded)return;
   try{const {data,error}=await sb.from("payments").select("*").eq("imported",false);if(error||!data||!data.length)return;
     for(const x of data){const j=S.jobs[x.job_id];if(!j)continue;j.inv=j.inv||{kind:"invoice"};j.inv.payments=j.inv.payments||[];
-      if(!j.inv.payments.some(p=>p.ref===x.ref)){j.inv.payments.push({id:uid("pay"),amount:r2(x.amount),method:x.method||"Card",date:String(x.paid_at||new Date().toISOString()).slice(0,10),ref:x.ref,source:"stripe"});invLog(j,`Paid online: ${money(+x.amount)} by ${x.method||"card"}`);scheduleSave(x.job_id);toast(`Online payment received: ${money(+x.amount)} from ${j.info.customer||"a customer"}`)}
+      if(!j.inv.payments.some(p=>p.ref===x.ref)){j.inv.payments.push(Object.assign({id:uid("pay"),amount:r2(x.amount),method:x.method||"Card",date:String(x.paid_at||new Date().toISOString()).slice(0,10),ref:x.ref,source:"stripe"},/discount/i.test(x.method||"")?{disc:true}:{}));invLog(j,`Paid online: ${money(+x.amount)} by ${x.method||"card"}`);scheduleSave(x.job_id);toast(`Online payment received: ${money(+x.amount)} from ${j.info.customer||"a customer"}`)}
       await sb.from("payments").update({imported:true}).eq("id",x.id)}
     render()}catch(e){console.warn("payments",e)}}
 setInterval(()=>{if(document.visibilityState==="visible"){importStripePayments();importShareResponses()}},90000);
@@ -4656,6 +4667,8 @@ app.addEventListener("change",ev=>{
   if(ev.target.dataset&&ev.target.dataset.setrole){if(isChief())setRole(ev.target.dataset.setrole,ev.target.value);return}
   const t=ev.target;
   if(t.dataset.invrec){S.invRec=t.value;rr();return}
+  if(t.dataset.paymeth&&job()&&job().inv){const jj=job();const bal=invBalance(jj);const dc=document.getElementById("pay-disc");const am=document.getElementById("pay-amt");const on=DISC_METHODS.includes(t.value)&&cashDiscPct()>0;
+    if(dc&&!invDiscGiven(jj)){dc.checked=on;if(am)am.value=(on?bal-discOf(bal):bal).toFixed(2)}return}
   if(t.dataset.invscan&&t.files&&t.files[0]){const f=t.files[0];t.value="";invScan(f);return}
   if(t.dataset.iscloc&&S.invScan){S.invScan.loc=t.value;return}
   if(t.dataset.isco!=null&&S.invScan&&S.invScan.orders){S.invScan.orders[+t.dataset.isco].pick=t.checked;rr();return}
@@ -5005,7 +5018,13 @@ app.addEventListener("click",ev=>{
   if(d.payadd){const amt=r2(String(document.getElementById("pay-amt").value).replace(/[$,]/g,""));if(!(amt>0)){toast("Enter the amount paid");return}
     const x={id:uid("pay"),amount:amt,method:document.getElementById("pay-method").value,date:document.getElementById("pay-date").value||today(),ref:document.getElementById("pay-ref").value.trim(),source:"manual"};
     const dep=document.getElementById("pay-dep");if(dep&&dep.checked)x.deposit=true;
-    j.inv.payments=j.inv.payments||[];j.inv.payments.push(x);if(!j.inv.sentAt){j.inv.sentAt=Date.now();setInvAmt(j)}invLog(j,`Payment recorded: ${money(amt)} by ${x.method}${x.ref?" #"+x.ref:""}`);
+    j.inv.payments=j.inv.payments||[];
+    {const dc=document.getElementById("pay-disc");const bal0=invBalance(j);const dsc=discOf(bal0);
+      if(dc&&dc.checked){if(!DISC_METHODS.includes(x.method)){toast("The discount is for bank transfer, check or cash");return}
+        if(amt+dsc<bal0-0.009){toast(`The discount applies when the balance is paid in full: ${money(bal0-dsc)}`);return}
+        j.inv.payments.push(x);const left=r2(bal0-amt);if(left>0.004)j.inv.payments.push({id:uid("pay"),amount:Math.min(left,dsc),method:`Bank / check / cash discount (${cashDiscPct()}%)`,date:x.date,source:"manual",disc:true});
+        invLog(j,`Discount applied: ${money(Math.min(left,dsc))} (${cashDiscPct()}% for ${x.method})`)}
+      else j.inv.payments.push(x)}if(!j.inv.sentAt){j.inv.sentAt=Date.now();setInvAmt(j)}invLog(j,`Payment recorded: ${money(amt)} by ${x.method}${x.ref?" #"+x.ref:""}`);
     S.payForm=null;scheduleSave(S.cur);rr();toast(invState(j)==="paid"?"Paid in full":"Payment recorded. Balance "+money(invBalance(j)));return}
   if(d.invcopy){const txt=invoiceText(j);try{navigator.clipboard.writeText(txt).then(()=>toast("Copied"),()=>fallbackCopy(txt))}catch(e){fallbackCopy(txt)}return}
   if(d.invsave){if(!downloads)return;const nm=((j.inv||{}).kind==="invoice"?"invoice-":"estimate-")+((j.inv||{}).no||"draft")+".html";
@@ -5042,7 +5061,7 @@ function doRemove(key){
   if(k==="invpart"){const v=inv();v.parts=v.parts.filter(p=>p.id!==a);Object.keys(v.recipes).forEach(r=>v.recipes[r]=v.recipes[r].filter(x=>x.part!==a));S.invForm=null;saveInv();rr();toast("Part deleted");return}
   if(k==="invloc"){const v=inv();v.locs=v.locs.filter(l=>l.id!==a);saveInv();rr();toast("Location removed");return}
   if(k==="stripedisc"){Promise.resolve(sb.functions.invoke("stripe-connect",{body:{action:"disconnect"}})).then(r=>{toast(r&&r.data&&r.data.ok?"Stripe disconnected":"Couldn't disconnect Stripe");loadStripeSt(true)});return}
-  if(k==="pay"&&j&&j.inv){const x=j.inv.payments[+a];if(x&&x.source!=="stripe"){j.inv.payments.splice(+a,1);invLog(j,`Payment removed: ${money(num(x.amount))} ${x.method||""}`);scheduleSave(S.cur);rr()}return}
+  if(k==="pay"&&j&&j.inv){const x=j.inv.payments[+a];if(x&&x.source!=="stripe"){j.inv.payments.splice(+a,1);if(!x.disc&&!j.inv.payments.some(p=>!p.disc))j.inv.payments=j.inv.payments.filter(p=>!(p.disc&&p.source!=="stripe"));invLog(j,`Payment removed: ${money(num(x.amount))} ${x.method||""}`);scheduleSave(S.cur);rr()}return}
   if(k==="invvoid"&&j&&j.inv){invEnd(j);j.inv.status="void";invLog(j,"Voided");scheduleSave(S.cur);rr();return}
   if(k==="invclose"&&j&&j.inv&&isAdmin()){invLog(j,`Closed without payment (${money(invBalance(j))} not collected)`);invEnd(j);j.inv.status="closed";scheduleSave(S.cur);rr();return}
   if(k==="invbad"&&j&&j.inv&&isAdmin()){invLog(j,`Written off as bad debt (${money(invBalance(j))})`);invEnd(j);j.inv.status="baddebt";scheduleSave(S.cur);rr();return}

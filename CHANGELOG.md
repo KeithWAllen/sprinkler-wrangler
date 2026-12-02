@@ -33,6 +33,25 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Bank, check and cash discount
+- **What**: Card pays the invoice total; bank transfer, check, cash (and Zelle) get a discount, 3% by default.
+  - **Admin settings → Invoices & payments**: "Discount for paying by bank transfer, check or cash (%)" (0 turns it off).
+  - Every unpaid invoice (printout, text copy, customer link) shows "Pay by bank transfer, check or cash: $92.15
+    (3% discount, you save $2.85). Card payments: $95.00."
+  - Customer link: two buttons, **Pay by bank: $92.15** and **Pay by card: $95.00**.
+  - Recording a check / cash / bank / Zelle payment ticks "apply the 3% discount" and fills in the discounted amount;
+    the discount is saved as its own line ("Bank / check / cash discount (3%)"), separate from money received, so the
+    invoice reads Paid and Paid shows the real money in. Removing the payment removes its discount.
+  - Server: create-checkout charges the discounted amount by bank transfer only for the bank button, and the full
+    amount by card only for the card button; stripe-webhook credits the discount line so the invoice turns Paid.
+- **Where**: Admin settings → Invoices & payments; job → Invoice tab; customer invoice link
+- **Check**: Invoice for $95, record a Check: amount fills $92.15, discount ticked; record: Paid $92.15, Discount $2.85,
+  balance $0.
+- **Status**: In-app part: Not checked yet. Online bank / card buttons: **Waiting on setup** (Keith redeploys
+  create-checkout and stripe-webhook from GitHub in Supabase; ACH must be turned on in Stripe)
+- **Who**: Bradley
+- **Code**: Bank check cash discount
+
 ### Demo link for interested parties
 - **What**: https://sprinkler-wrangler.vercel.app/?demo opens the whole app in demo mode: no sign-in, never connects
   to the company database, so none of your customers, jobs, prices, team or inventory are visible. It runs on the

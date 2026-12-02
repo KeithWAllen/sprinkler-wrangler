@@ -106,3 +106,9 @@ Stripe account → approve. You land back in the app with "Stripe connected". Th
 ### Going live later
 Repeat A2–A4 in the platform's **live** mode (live client ID, `sk_live_…`, live webhook secret), replace the three
 secrets in Supabase, then in the app tap **Disconnect Stripe** and **Connect with Stripe** again with the live account.
+
+## Bank / check / cash discount (Dec 2 2026)
+The customer link now has **Pay by bank** (discounted, bank transfer only) and **Pay by card** (full price, card only).
+After pulling the latest code, redeploy **create-checkout** and **stripe-webhook** in Supabase (Edge Functions → pick
+the function → Code → paste from GitHub → Deploy). Bank transfer (ACH) must be turned on in Stripe for the bank button.
+The discount % comes from Admin settings → Invoices & payments (default 3%).
