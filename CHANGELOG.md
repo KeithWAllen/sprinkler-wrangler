@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Short on zone 1 + Multiple valves tied: Zone 1 shows the repair choice, Zone 1 · valve 2 doesn't.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Tied valves repair on valve 1
+- **Code**: a9443a5
 
 ### Materials section removed from the Price sheet
 - **What**: Took the Materials section, the "+ Materials" under each price and the materials import off the Price
