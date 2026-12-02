@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Zones list folds up
+- **What**: Tap **Zones ▾** at the top of the Zones page to fold the zone buttons away (tap again to show them).
+  Folded, it shows "85 zones · 12 working · open: Z2" with **‹ Z1** and **Z3 ›** to step to the previous / next zone.
+  Stays folded while you move between zones.
+- **Where**: Job → Zones tab, top card
+- **Check**: With a zone open, tap Zones ▾: the buttons hide and ‹ / › step through the zones.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Zones list folds
+
 ### Tied valves: repair picked on valve 1
 - **What**: When several valves are tied to one zone (Short + "Multiple valves tied to zone"), the **Valves tied
   together** repair (Run new wire / Zone splitter module + feet) now shows on the zone's first valve (e.g. Zone 1)
