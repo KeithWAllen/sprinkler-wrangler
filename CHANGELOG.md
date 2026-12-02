@@ -41,7 +41,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: A price you never set shows the new number; a price you set stays yours.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Austin starting prices
+- **Code**: b647357
 
 ## Dec 1, 2026
 
