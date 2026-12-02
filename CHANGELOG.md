@@ -25,6 +25,9 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Stripe test payment never turned Paid** (Nov 30). The sandbox checkout opened and the $95 payment went through,
   but the invoice stayed Unpaid: Stripe's "paid" notice isn't reaching the app. Fixed by the Stripe Connect setup
   (below, Waiting on setup). Status: **Broken ✗** until that setup is done.
+  Retested Dec 2 (Bradley, sandbox, card 4242): checkout succeeded, invoice INV-120226-0170 still Awaiting payment.
+  Quickest fix: the Stripe webhook (STRIPE-SETUP.md step 4) in Bradley's Stripe sandbox, plus the
+  `STRIPE_WEBHOOK_SECRET` secret in Supabase (Keith).
 
 ---
 
