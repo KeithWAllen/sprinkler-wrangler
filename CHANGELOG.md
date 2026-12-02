@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Mainline, Controllers and Zones start with their own content; Details shows status, customer and the form.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Details tab
+- **Code**: 413672b
 
 ### Zones list folds up
 - **What**: Tap **Zones ▾** at the top of the Zones page to fold the zone buttons away (tap again to show them).
