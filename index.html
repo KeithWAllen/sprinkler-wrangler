@@ -1469,39 +1469,6 @@ function priceTagged(k,d,groups,what){const id=k;const n=groups.reduce((a,g)=>a+
       <div class="pfsizes">${priceTagBox(k,g.brand,g.brand+" (any "+what+" without its own price)")}${g.items.map(i=>priceTagBox(k,g.brand+"|"+i,k==="ctl_replace"?(p=>p.length===1?p[0]:"\u2003".repeat(p.length-2)+"↳ "+p[p.length-1])(i.split("|")):i.includes("|")?(k==="ctl_fp_upgrade"?i.replace("|"," → "):"↳ "+i.split("|").slice(1).join(" ")):i)).join("")}</div></details>`}).join("")}</div></details>`}
 function faceplateGroups(){const g={};Object.entries(CTL_SPECS).forEach(([key,sp])=>{const [br,ln]=key.split("|");const types=sp.vars?sp.vars.map(v=>v[1]):[sp.t];if(types.some(t=>t==="modular"||t==="2wire")){(g[br]=g[br]||[]).push(ln);(FACEPLATES[key]||[]).forEach(fp=>g[br].push(ln+"|"+fp))}});
   return Object.entries(g).map(([brand,items])=>({brand,items}))}
-/* Austin price check (Bradley, Dec 2 2026): your residential price next to the published Austin range.
-   Ranges compiled Dec 2026 from Angi / HomeGuide Austin cost pages and Austin contractor and backflow tester sites;
-   sources are thin and disagree, so these are guides, not rules. */
-const AUSTIN_RANGES=[["trip","Diagnostic fee",75,150,0],["labor_hour","Labor, per hour",75,125,0],["head_raise","Raise head to grade",25,50,2],
-  ["rhead_spray_4","Replace 4\" spray head",35,65,5],["rhead_rotor_4","Replace 4\" rotor",45,95,14],["rhead_mp_4","Replace 4\" MP rotator head",45,85,11],
-  ["rnoz_spray","Replace spray nozzle",10,20,1.5],["rnoz_mp","Replace MP rotator nozzle",20,35,7],["drip_repair","Dripline repair",40,90,3],
-  ["valve_sol","Replace solenoid",65,125,15],["zv_rebuild_1","Rebuild zone valve, 1\"",85,150,10],["zv_replace_1","Replace zone valve, 1\"",175,400,28],
-  ["valve_locate","Locate buried valve",75,150,0],["lat_repair","Lateral break (first 3 ft)",125,250,10],["main_rep_1","Mainline break, 1\" (first 3 ft)",300,600,20],
-  ["bf_test","Backflow test",75,200,0],["bf_repair_rpz_1","Repair RPZ, 1\"",100,300,85],["bf_replace_rpz_1","Replace RPZ, 1\"",300,750,500],
-  ["prv_replace_1","Replace PRV, 1\"",300,600,180],["iso_replace_1","Replace isolation valve, 1\"",150,300,28],["mv_replace_1","Replace master valve, 1\"",200,400,40],
-  ["ctl_replace","Replace controller (installed)",250,600,150],["transformer","Replace transformer",60,120,25],["rain_add","Add wired rain/freeze sensor",100,250,30],
-  ["wire_splice","Locate & splice zone wire",75,150,3],["decoder","Replace 2-wire decoder",100,200,80]];
-/* parts cost per repair: from Inventory → Parts per repair when set (your part costs), else a typical Texas supply-house
-   contractor price (Dec 2026 estimate, 1" sizes, fittings and glue included). */
-function recipeCost(k){const v=inv();const R=(v.recipes||{})[k]||[];if(!R.length)return null;return R.reduce((a,x)=>{const pt=(v.parts||[]).find(p=>p.id===x.part);return a+num(x.qty)*num(pt&&pt.cost)},0)}
-const AUSTIN_PARTS={head_raise:[["Riser / swing pipe",2]],rhead_spray_4:[["4\" spray body",3.5],["Spray nozzle",1.5]],rhead_rotor_4:[["4\" rotor",13],["Swing fitting",1]],
-  rhead_mp_4:[["4\" spray body",4],["MP rotator nozzle",7]],rnoz_spray:[["Spray nozzle",1.5]],rnoz_mp:[["MP rotator nozzle",7]],drip_repair:[["Couplings / tees",2],["Stakes",1]],
-  valve_sol:[["Solenoid",13],["Wire connectors",2]],zv_rebuild_1:[["Diaphragm / rebuild kit",10]],zv_replace_1:[["1\" valve",22],["Fittings",3],["Primer & glue",1],["Wire connectors",2]],
-  lat_repair:[["PVC pipe, 3 ft",2],["Couplings / slip fix",6],["Primer & glue",2]],main_rep_1:[["1\" Sch 40 pipe, 3 ft",4],["Slip fix / couplings",13],["Primer & glue",3]],
-  bf_repair_rpz_1:[["RPZ repair (rubber) kit",85]],bf_replace_rpz_1:[["1\" RPZ assembly",460],["Unions / fittings",30],["Primer, glue & tape",10]],
-  prv_replace_1:[["1\" PRV",165],["Fittings",15]],iso_replace_1:[["1\" ball valve",22],["Fittings",4],["Primer & glue",2]],
-  mv_replace_1:[["1\" master valve",32],["Fittings",4],["Primer & glue",2],["Wire connectors",2]],ctl_replace:[["Residential controller (X2 / ESP-TM2 class)",140],["Wire connectors / mounting",10]],
-  transformer:[["Transformer",25]],rain_add:[["Wired rain/freeze sensor",25],["Wire",5]],wire_splice:[["Wire connectors",3]],decoder:[["1-station decoder",75],["Wire connectors",5]]};
-function partsList(k){const v=inv();const R=(v.recipes||{})[k]||[];
-  if(R.length)return R.map(x=>{const pt=(v.parts||[]).find(p=>p.id===x.part);return [(pt?pt.name:"(deleted part)")+(num(x.qty)!==1?" × "+x.qty:""),num(x.qty)*num(pt&&pt.cost)]});
-  return AUSTIN_PARTS[k]||[]}
-function austinCheck(){const rows=AUSTIN_RANGES.filter(r=>PRICE_DEFAULTS[r[0]]);let lo=0,hi=0,ok=0;
-  const tr=rows.map(([k,l,a,b,m])=>{const v=basePrice(k);const own=S.pricing[k]!=null&&S.pricing[k]!=="";const st=v<a?"low":v>b?"high":"ok";st==="low"?lo++:st==="high"?hi++:ok++;
-    const rc=recipeCost(k);const pc=rc!=null?rc:num(m);const left=v-pc;
-    const pl=partsList(k);return `<tr><td>${esc(l)}${own?"":` <span class="small muted">(starting price)</span>`}${pl.length?`<div class="small muted" style="margin-top:2px">${pl.map(([n,c])=>`${esc(n)} ${money(c)}`).join(" · ")}</div>`:""}</td><td class="r mono"><b>${money(v)}</b>${pc?`<div class="small muted">${money(left)} after parts</div>`:""}</td><td class="r mono small">${money(a)}–${money(b)}</td><td class="r mono small">${pc?money(pc):"—"}<div class="small muted">${rc!=null?"yours":pc?"typical":""}</div></td><td><span class="pill ${st==="low"?"warn":st==="high"?"bad":"ok"}">${st==="low"?"Below":st==="high"?"Above":"In range"}</span></td></tr>`}).join("");
-  return `<details class="card pfam" data-pfam="austin" ${(S.famOpen||{}).austin?"open":""}><summary><span class="al"><b>Austin price check</b><span class="ap">${ok} in range · ${lo} below · ${hi} above (residential, before the commercial markup)</span></span></summary>
-    <p class="small muted" style="margin:6px 0">Your price next to what Austin companies publish (Dec 2026, from Angi, HomeGuide and local contractor and backflow tester sites). Sources are thin and vary a lot, so treat these as a guide. "Starting price" means you haven't set your own yet. <b>Parts</b> is the material cost of the repair: "yours" comes from Inventory → Parts per repair (your part costs); "typical" is an estimated Texas supply-house contractor price (1" sizes, fittings and glue included). The parts each repair uses are listed under it. "After parts" is what's left for labor, overhead and profit.</p>
-    <div class="tbl"><table><thead><tr><th>Repair</th><th class="r">Yours</th><th class="r">Austin range</th><th class="r">Parts</th><th></th></tr></thead><tbody>${tr}</tbody></table></div></details>`}
 function priceRows(list){const out=[];const seen=new Set();
   list.forEach(([k,d])=>{if(PRICE_HIDDEN_KEYS.has(k))return;
     if(k==="module"){const g={};Object.entries(CTL_MODULES).forEach(([brand,ms])=>{g[brand]=ms.map(m=>m[0])});
@@ -1523,7 +1490,6 @@ function pricesView(){
   return `<p class="small muted" style="margin:0 0 4px">Company-wide settings. Only admins see this page. Tap a section to open it.</p>
   ${secd("biz","Business &amp; license","Name, address and irrigator license printed on estimates and invoices",`<div class="card"><h2>Business & license</h2><p class="small muted" style="margin:0">Printed on every estimate and invoice, as Texas requires, with the TCEQ notice.</p>${bizFields()}</div>`,"nohead")}
   ${secd("prices","Prices","Every repair rate (residential)",`  <div class="note info">Rates below are residential. Starting rates are Austin-area sample prices (Dec 2026) drawn from published Austin repair ranges (service calls ~$75–150, valve replacement ~$175–400, lateral breaks ~$125–250, mainline breaks ~$300–600, backflow test ~$75–200, backflow replacement ~$300–750). Set your own and every estimate updates.</div>
-  ${austinCheck()}
   ${GROUP_ORDER.filter(g=>groups[g]).map(g=>`<div class="card"><h2>${esc(g)}</h2><div class="acts">${priceRows(groups[g])}</div></div>`).join("")}
   ${isAdmin()?`<div class="card"><div class="row"><div class="spacer muted small">Undo every change on this sheet.</div>${delBtn("resetprices","Reset to sample rates")}</div></div>`:""}`)}
   ${secd("tax","Tax &amp; markup","Sales tax rate and commercial markup",`  <div class="card"><h2>Sales tax</h2><div class="act"><div class="al">Sales tax rate (commercial jobs only)<div class="ap">Residential jobs are flat rate with no sales tax. Commercial jobs are taxed at this rate. Jobs already started keep the rate they started with.</div></div>

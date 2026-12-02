@@ -30,13 +30,22 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Austin price check removed
+- **What**: Took the Austin price check section (comparison, parts cost and parts lists) off the Price sheet, at
+  Bradley's request. The Austin starting prices stay.
+- **Where**: Admin settings → Prices
+- **Check**: The Price sheet no longer has the Austin price check section.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Remove Austin price check
+
 ### Austin price check: parts list per repair
 - **What**: Each repair in the Austin price check now lists the parts it uses with their cost, e.g. "1\" valve $22 ·
   Fittings $3 · Primer & glue $1 · Wire connectors $2". Your own parts (Inventory → Parts per repair) show when set,
   with quantities; otherwise the typical list.
 - **Where**: Admin settings → Prices → Austin price check (under each repair name)
 - **Check**: Replace zone valve, 1" shows its 4 parts adding up to the Parts column.
-- **Status**: Not checked yet
+- **Status**: Removed (Bradley, Dec 2: whole section taken out)
 - **Who**: Bradley
 - **Code**: a52ac2e
 
@@ -48,7 +57,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   controller $150, 2-wire decoder $80.
 - **Where**: Admin settings → Prices → Austin price check
 - **Check**: Set Parts per repair for "Replace solenoid" in Inventory: its Parts shows your cost marked "yours".
-- **Status**: Not checked yet
+- **Status**: Removed (Bradley, Dec 2: whole section taken out)
 - **Who**: Bradley
 - **Code**: ff15b15
 
@@ -58,7 +67,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Above**. The header counts how many are in range, below and above.
 - **Where**: Admin settings → Prices → Austin price check (tap to open)
 - **Check**: Open it: your typed prices show without "(starting price)" and get a verdict.
-- **Status**: Not checked yet
+- **Status**: Removed (Bradley, Dec 2: whole section taken out)
 - **Who**: Bradley
 - **Code**: c3d8f07
 
