@@ -671,7 +671,11 @@ const IDB=(()=>{let dbp=null;
     async del(k){await tx("readwrite",st=>st.delete(k));try{localStorage.removeItem(k)}catch(e){}}
   };})();
 /* Storage prefix: training mode keeps its practice data separate on this phone */
-function KP(){return S.training?"irr.train.":"irr."}
+/* Demo mode (Bradley, Dec 2 2026): sprinkler-wrangler.vercel.app/?demo never connects to the company database. It runs
+   on the visitor's own device with sample data and the app's starting prices, so they see none of your customers, jobs,
+   prices or team. Stays on for the browser tab (sessionStorage sw.demo); "Leave demo" turns it off. */
+const DEMO=(()=>{try{if(/[?&#]demo\b/.test(location.search+location.hash)){sessionStorage.setItem("sw.demo","1");return true}return sessionStorage.getItem("sw.demo")==="1"}catch(e){return /[?&#]demo\b/.test(location.search+location.hash)}})();
+function KP(){return DEMO?"irr.demo.":S.training?"irr.train.":"irr."}
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 function scheduleSave(id){
   const j=S.jobs[id];if(!j)return;j.updatedAt=Date.now();j.info.status=jobStatus(j);dirty[id]=true;
@@ -764,11 +768,12 @@ async function saveBg(id,img){
   else if(S.mode==="db"&&!S.ro){try{img?await db.doc("jobmedia/"+id).set({img}):await db.doc("jobmedia/"+id).delete()}catch(e){handleWriteErr(e)}}
 }
 function startLocal(){
-  S.mode="local";S.jobs=LS.get(KP()+"jobs")||{};Object.values(S.jobs).forEach(normalizeJob);S.custs=LS.get(KP()+"custs")||{};S.pricing=LS.get(KP()+"pricing")||{};S.biz=LS.get(KP()+"biz")||{};ensureCustNos();migrateLegacyCusts();render();
+  S.mode="local";S.jobs=LS.get(KP()+"jobs")||{};if(DEMO&&!Object.keys(S.jobs).length){const j=trainingSample();S.jobs[j.id]=j;LS.set(KP()+"jobs",S.jobs)}Object.values(S.jobs).forEach(normalizeJob);S.custs=LS.get(KP()+"custs")||{};S.pricing=LS.get(KP()+"pricing")||{};S.biz=LS.get(KP()+"biz")||{};ensureCustNos();migrateLegacyCusts();render();
 }
 if(/[?&]paid=/.test(location.search)){setTimeout(()=>toast("Thank you! Your payment is being processed. The invoice updates once it clears."),1200);history.replaceState(null,"",location.pathname)}
 async function boot(){
   render();
+  if(DEMO){startLocal();return}
   if(!window.claude||!window.claude.use){if(window.SW_CONFIG&&window.SW_CONFIG.url){cloudBoot();return}startLocal();return}
   let d=null;try{d=await window.claude.use("db")}catch(e){d=null}
   window.claude.use("downloads").then(x=>{downloads=x;if(S.tab==="report")render()}).catch(()=>{});
@@ -1020,6 +1025,7 @@ function render(){
 }
 function banner(){
   if(S.training)return `<div class="trainbar"><b>Training mode.</b> Practice jobs stay on this device only. They never reach the team or customers. <span class="row" style="gap:6px;margin-top:6px"><button class="btn sm" data-exittrain="1">Exit training</button>${delBtn("trainreset","Reset practice jobs")}</span></div>`;
+  if(DEMO)return `<div class="trainbar"><b>Demo.</b> Sample data only: nothing here is a real customer, and nothing you enter leaves this device. <span class="row" style="gap:6px;margin-top:6px">${delBtn("demoreset","Reset demo")}<button class="btn quiet sm" data-demoleave="1">Leave demo</button></span></div>`;
   if(S.mode==="local")return `<div class="banner">Jobs are saved on this device only. Open this page from the Claude app to keep jobs synced across devices.</div>`;
   if(S.custsErr&&S.mode==="db"&&!S.training)return `<div class="note bad">Customer profiles can't be saved yet. The chief admin needs to run the database update <b>06-customers.sql</b> in Supabase.</div>`;
   if(S.ro)return `<div class="banner">You can view jobs but changes won't be saved. ${sb?"Your account doesn't have technician access.":"Ask the owner to share this page with you as an Editor."}</div>`;
@@ -4708,6 +4714,7 @@ app.addEventListener("click",ev=>{
     if(d.jobmenu){S.jobMenu=!S.jobMenu;S.acctOpen=false;render();return}
     if(d.entertrain){enterTraining();return}
     if(d.exittrain){exitTraining();return}
+    if(d.demoleave){try{sessionStorage.removeItem("sw.demo")}catch(e){}location.href=location.pathname;return}
     if(d.accteam){S.acctOpen=false;S.cur=null;S.home="team";render();window.scrollTo(0,0);return}
     if(d.pchange){S.portal.changing=true;render();return}
     if(d.presp){const [choice,rid,jid,rev]=d.presp.split("|");(async()=>{const {error}=await sb.from("customer_responses").insert({job_id:jid,report_id:rid,rev:+rev,choice,customer_email:String(S.me.email).toLowerCase()});
@@ -5041,6 +5048,7 @@ function doRemove(key){
   if(k==="invbad"&&j&&j.inv&&isAdmin()){invLog(j,`Written off as bad debt (${money(invBalance(j))})`);invEnd(j);j.inv.status="baddebt";scheduleSave(S.cur);rr();return}
   if(k==="twleg"){const c=j.controllers[+a];c.legs.splice(+b,1);c.legs.forEach(L=>{if(L.from){const [lj,kk]=L.from.split(":").map(Number);if(lj===+b)L.from="";else if(lj>+b)L.from=(lj-1)+":"+kk}});S.twSel="";scheduleSave(S.cur);rr();return}
   if(k==="trainreset"){resetTraining();return}
+  if(k==="demoreset"){try{Object.keys(localStorage).filter(x=>x.startsWith("irr.demo.")).forEach(x=>localStorage.removeItem(x))}catch(e){}location.reload();return}
   if(k==="staff"){setStaff(key.slice(6),false);return}
   if(k==="unadmin"){setAdmin(key.slice(8),false);return}
   if(k==="resetprices"){const keep={};Object.keys(S.pricing||{}).forEach(x=>{if(x.startsWith("_"))keep[x]=S.pricing[x]});S.pricing=keep;savePricing();toast("Prices reset to sample rates. Business details and settings kept.");return}

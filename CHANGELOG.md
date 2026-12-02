@@ -30,6 +30,17 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Demo link for interested parties
+- **What**: https://sprinkler-wrangler.vercel.app/?demo opens the whole app in demo mode: no sign-in, never connects
+  to the company database, so none of your customers, jobs, prices, team or inventory are visible. It runs on the
+  visitor's own device with a sample practice job and the app's starting prices; what they enter stays on their
+  device. A **Demo** banner has **Reset demo** and **Leave demo**. It stays in demo after a refresh.
+- **Where**: the link above
+- **Check**: Open the link in a private window: Demo banner, only "Practice Customer".
+- **Status**: Not checked yet (Claude's test with the live settings: no database calls)
+- **Who**: Bradley
+- **Code**: Demo mode
+
 ### Zone run times follow seasonal adjust
 - **What**: Changing a program's **Seasonal adjust %** now rescales every zone's minutes: 10 min at 100% → 5 min at
   50%; 10 min typed at 50% → 20 min at 100%. The app remembers each zone's time at 100%, so going back and forth
