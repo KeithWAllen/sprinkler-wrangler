@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Replace zone valve, 1" shows its 4 parts adding up to the Parts column.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Austin price check parts list
+- **Code**: a52ac2e
 
 ### Austin price check: parts cost
 - **What**: The Austin price check now has a **Parts** column (material cost of each repair) and shows what's left
