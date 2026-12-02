@@ -37,7 +37,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: The Price sheet has no Materials section and no "+ Materials" links.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Remove materials section
+- **Code**: 3efaa01
 
 ### Import materials from Google Sheets, Excel or CSV
 - **What**: Materials (top of the Price sheet) → **Import a list**: choose an Excel or CSV file, **Paste cells** copied
