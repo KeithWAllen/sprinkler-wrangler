@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Master valve Size list: 3/4", 1", 1 1/2", 2".
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: No 1 1/4 valves
+- **Code**: 615f73c
 
 ### Austin price check removed
 - **What**: Took the Austin price check section (comparison, parts cost and parts lists) off the Price sheet, at
