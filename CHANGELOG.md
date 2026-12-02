@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Austin price check: parts list per repair
+- **What**: Each repair in the Austin price check now lists the parts it uses with their cost, e.g. "1\" valve $22 ·
+  Fittings $3 · Primer & glue $1 · Wire connectors $2". Your own parts (Inventory → Parts per repair) show when set,
+  with quantities; otherwise the typical list.
+- **Where**: Admin settings → Prices → Austin price check (under each repair name)
+- **Check**: Replace zone valve, 1" shows its 4 parts adding up to the Parts column.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Austin price check parts list
+
 ### Austin price check: parts cost
 - **What**: The Austin price check now has a **Parts** column (material cost of each repair) and shows what's left
   "after parts" under your price. Parts come from Inventory → Parts per repair when you've set them ("yours", your
