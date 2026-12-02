@@ -50,7 +50,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Status**: In-app part: Not checked yet. Online bank / card buttons: **Waiting on setup** (Keith redeploys
   create-checkout and stripe-webhook from GitHub in Supabase; ACH must be turned on in Stripe)
 - **Who**: Bradley
-- **Code**: Bank check cash discount
+- **Code**: 389829b
 
 ### Demo link for interested parties
 - **What**: https://sprinkler-wrangler.vercel.app/?demo opens the whole app in demo mode: no sign-in, never connects
