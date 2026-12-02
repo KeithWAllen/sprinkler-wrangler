@@ -37,7 +37,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: The Price sheet no longer has the Austin price check section.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Remove Austin price check
+- **Code**: 821fc7a
 
 ### Austin price check: parts list per repair
 - **What**: Each repair in the Austin price check now lists the parts it uses with their cost, e.g. "1\" valve $22 ·
