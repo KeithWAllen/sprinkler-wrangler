@@ -470,8 +470,8 @@ const PRICE_DEFAULTS=(()=>{
   add("drip_flush","Drip","Drip flush valve","each",40,1);
   add("drip_retro","Drip","Drip retrofit kit (per zone)","zone",350,1);
   /* Zone and master valves are always 3/4" and up (Bradley, for quality). */
-  const V34=["075","1","125","15","2"];
-  fam("zv_replace","Valves","Replace zone valve","each",[195,210,245,285,345],1,c=>c==="2"?"valve_2":c==="125"||c==="15"?"valve_15":"valve_1",V34);
+  const V34=["075","1","15","2"]; /* zone and master valves: 3/4" and up, no 1 1/4" (Bradley, Dec 2 2026) */
+  fam("zv_replace","Valves","Replace zone valve","each",[195,210,285,345],1,c=>c==="2"?"valve_2":c==="15"?"valve_15":"valve_1",V34);
   fam("zv_rebuild","Valves","Rebuild zone valve (diaphragm)","each",110,1,"valve_rebuild",V34);
   fam("zv_scrub","Valves","Replace with scrubber valve","each",[195,245,295],1,"",["1","15","2"]);
   add("valve_sol","Valves","Replace solenoid","each",85,1);
@@ -1930,7 +1930,7 @@ const PIPE_SIZES=VSIZES.map(v=>v[1]);
 function sizeHint(f,size,what){const F=SIZED_FAMS[f];const r=sizedKey(f,size);
   if(!r.given)return `<p class="note warn small" style="margin:0">Pick the ${what||"size"}: it sets the price. Priced as ${sizeLabel(r.code)} until you do.</p>`;
   if(!r.exact){const L=F.codes.map(sizeLabel);return `<p class="note small" style="margin:0">${sizeLabel(r.given)} isn't on the price sheet for this. It comes in ${L.slice(0,-1).join(", ")} and ${L[L.length-1]}; priced as ${sizeLabel(r.code)}.</p>`};return ""}
-function sizeSel(label,path,min34){const v=getP(job(),path)||"";const L=min34?PIPE_SIZES.filter(x=>x!=='1/2"'):PIPE_SIZES;const opts=[["","Choose…"]].concat(L);if(v&&!L.includes(v))opts.push([v,v+" (as entered)"]);return sel(label,path,opts)}
+function sizeSel(label,path,min34){const v=getP(job(),path)||"";const L=min34?PIPE_SIZES.filter(x=>!["05","125"].includes(sizeCode(x))):PIPE_SIZES;const opts=[["","Choose…"]].concat(L);if(v&&!L.includes(v))opts.push([v,v+" (as entered)"]);return sel(label,path,opts)}
 function compBlock(base,c,label,hasPos){const k=base.split(".").pop();const isMv=k==="mv",isPrv=k==="prv",isIso=k==="iso";
   const up=c.present==="yes"&&c.pos==="upstream";
   const brandV=brandName(c.brand,c.brandOther);

@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### No 1 1/4" zone or master valves
+- **What**: Zone valves and master valves no longer offer 1 1/4" (sizes are 3/4", 1", 1 1/2", 2"), on the audit
+  (existing, new and install sizes) and on the Price sheet. An older job already marked 1 1/4" shows "(as entered)"
+  and is priced at 1 1/2".
+- **Where**: Zones → Zone valve; Mainline → Master valve; Price sheet → Valves
+- **Check**: Master valve Size list: 3/4", 1", 1 1/2", 2".
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: No 1 1/4 valves
+
 ### Austin price check removed
 - **What**: Took the Austin price check section (comparison, parts cost and parts lists) off the Price sheet, at
   Bradley's request. The Austin starting prices stay.
