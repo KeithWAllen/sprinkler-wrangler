@@ -30,10 +30,20 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Austin price check on the Price sheet
+- **What**: A new **Austin price check** section at the top of the Price sheet lists 26 common repairs with your price
+  (what you typed, or the starting price if you haven't set one), the published Austin range, and **In range / Below /
+  Above**. The header counts how many are in range, below and above.
+- **Where**: Admin settings → Prices → Austin price check (tap to open)
+- **Check**: Open it: your typed prices show without "(starting price)" and get a verdict.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Austin price check
+
 ### Starting prices set to Austin-area rates
 - **What**: The app's starting prices (the ones used wherever no price of your own is set) moved from DFW sample rates
   to Austin-area rates, mostly 10–20% higher. Examples: diagnostic fee $85 → $95, labor $80 → $95/hr, 1" zone valve
-  replace $190 → $245, valve rebuild $95 → $110, solenoid $75 → $85, lateral break $125 → $150, 1" mainline break
+  replace $165 → $210, valve rebuild $95 → $110, solenoid $75 → $85, lateral break $125 → $150, 1" mainline break
   $325 → $360, backflow test $95 → $110, RPZ replace $650 → $750, controller replace $275 → $325, 2-wire decoder
   $120 → $145. **Prices you already typed on the Price sheet are not changed.** Sources: Angi and HomeGuide Austin
   cost pages, Austin contractor and backflow tester sites (Dec 2026).
