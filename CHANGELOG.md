@@ -40,7 +40,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Add "1\" valve" at $22, open + Materials on Replace zone valve 1", add it: the line shows Materials $22.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Materials on the Price sheet
+- **Code**: 2560ca7
 
 ### No 1 1/4" zone or master valves
 - **What**: Zone valves and master valves no longer offer 1 1/4" (sizes are 3/4", 1", 1 1/2", 2"), on the audit
