@@ -38,6 +38,10 @@ If something breaks, the Code numbers show exactly which change to look at or un
   tick boxes, before **Import**. Same name or part # = cost updated, otherwise added.
 - **Where**: Admin settings → Prices → Materials → Import a list
 - **Check**: Paste two rows "Name / Cost" from a Google Sheet: the preview lists them, Import adds them.
+- **Fix (Dec 2)**: Bradley's Google Sheet came in as 108 × "PVC Schedule 40" at the client price. Now the name is built
+  from the item, size and connection columns (with a category like "PVC Schedule 40" in front when it has a number),
+  and the cost comes from a Cost / Wholesale column before any Price column; Client / Sell / Retail price and Markup %
+  are skipped. Google Sheets link confirmed working (Bradley).
 - **Status**: Not checked yet (file and paste tested on Claude's copy; the Google Sheets link and Excel files need
   checking on the live app)
 - **Who**: Bradley

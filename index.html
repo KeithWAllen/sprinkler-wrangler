@@ -1449,15 +1449,28 @@ function matEditor(k){const v=inv();const R=v.recipes[k]||[];
    link (shared "Anyone with the link"). Materials can be in rows (one per row) or columns (one per column): the header
    (Name / Material / Description …, Cost / Price …, Unit, Part # / SKU) is looked for along the top row and down the
    first column. Same name or part # as an existing material = cost (and unit) updated; otherwise added. */
-const MAT_H={name:/^(name|material|materials|item|items|description|desc|product|product name|part name|part)$/i,cost:/(cost|price|net|each|amount|\$)/i,unit:/^(unit|units|uom|u\/m|unit of measure)$/i,sku:/(sku|part ?#|part ?no|part number|item ?#|item no|code|catalog)/i};
+/* header words: sku / unit / cost (your cost beats a sell price) / name parts (item, description …) + size + connection;
+   a category with a number in it (PVC Schedule 40, Class 200) goes in front of the name */
+function matCols(row){const m={name:[],size:null,spec:null,cat:null,sku:null,unit:null,cost:null,costP:0};
+  row.forEach((c,i)=>{const h=String(c||"").toLowerCase().trim();if(!h)return;
+    if(m.sku==null&&/sku|part ?#|part ?no|part number|item ?#|item no|catalog|model ?#/.test(h))m.sku=i;
+    else if(m.unit==null&&/^(unit|units|uom|u\/m|unit of measure)$/.test(h))m.unit=i;
+    else if(/markup|margin|%|qty|quantity/.test(h))return;
+    else if(/cost|wholesale|our price|net/.test(h)){if(m.costP<2){m.cost=i;m.costP=2}}
+    else if(/price|each|amount|\$/.test(h)&&!/client|sell|retail|customer|list/.test(h)){if(m.costP<1){m.cost=i;m.costP=1}}
+    else if(/categor|group|class/.test(h)){if(m.cat==null)m.cat=i}
+    else if(/size|capacity|diameter|dia\b/.test(h)){if(m.size==null)m.size=i}
+    else if(/connection|spec|thread|end type/.test(h)){if(m.spec==null)m.spec=i}
+    else if(/item|fitting|description|desc|product|material|name|type/.test(h))m.name.push(i)});
+  return m.name.length&&m.cost!=null?m:null}
 function matGrid(grid){grid=(grid||[]).map(r=>(r||[]).map(c=>String(c==null?"":c).trim())).filter(r=>r.some(c=>c));if(!grid.length)return [];
-  const hdr=row=>{const m={};row.forEach((c,i)=>{if(!c)return;if(m.sku==null&&MAT_H.sku.test(c))m.sku=i;else if(m.unit==null&&MAT_H.unit.test(c))m.unit=i;else if(m.name==null&&MAT_H.name.test(c))m.name=i;else if(m.cost==null&&MAT_H.cost.test(c))m.cost=i});return m.name!=null&&m.cost!=null?m:null};
-  let m=hdr(grid[0]),rows=grid.slice(1);
-  if(!m){const w=Math.max(...grid.map(r=>r.length));const T=[...Array(w)].map((_,i)=>grid.map(r=>r[i]||""));const mt=hdr(T[0]);if(mt){m=mt;rows=T.slice(1).filter(r=>r.some(c=>c))}}
+  let m=matCols(grid[0]),rows=grid.slice(1);
+  if(!m){const w=Math.max(...grid.map(r=>r.length));const T=[...Array(w)].map((_,i)=>grid.map(r=>r[i]||""));const mt=matCols(T[0]);if(mt){m=mt;rows=T.slice(1).filter(r=>r.some(c=>c))}}
   const money_=c=>/\d/.test(c)?cUnit(c):NaN;
-  return rows.map(r=>{if(m)return {name:r[m.name]||"",cost:money_(r[m.cost]||""),unit:m.unit!=null?r[m.unit]:"",sku:m.sku!=null?r[m.sku]:""};
+  return rows.map(r=>{if(m){const cat=m.cat!=null&&/\d/.test(r[m.cat]||"")?r[m.cat]:"";const parts=[cat].concat(m.name.map(i=>r[i]),[m.size!=null?r[m.size]:"",m.spec!=null?r[m.spec]:""]).map(x=>String(x||"").trim()).filter(Boolean);
+      return {name:parts.filter((x,i)=>parts.indexOf(x)===i).join(" "),cost:money_(r[m.cost]||""),unit:m.unit!=null?r[m.unit]:"",sku:m.sku!=null?r[m.sku]:""}}
     const name=r.find(c=>/[a-z]/i.test(c)&&!/^\$?[\d.,]+/.test(c))||"";const cs=r.filter(c=>/^\$?\s*[\d,]+(\.\d+)?(\s*\/?\s*per\s*\d+)?$/i.test(c));return {name,cost:cs.length?money_(cs[cs.length-1]):NaN,unit:"",sku:""}})
-    .filter(x=>x.name&&!(MAT_H.name.test(x.name)&&isNaN(x.cost)))}
+    .filter(x=>x.name&&!(/^(name|material|item|description|product)$/i.test(x.name)&&isNaN(x.cost)))}
 function matPlan(list){const v=inv();const key=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
   return list.map(x=>{const pt=v.parts.find(p=>(x.sku&&p.sku&&skuKey(p.sku)===skuKey(x.sku))||key(p.name)===key(x.name));return Object.assign({},x,{id:pt?pt.id:"",old:pt?pt.cost:""})})}
 function matImportSet(list,src){const plan=matPlan(list);S.matImp={src,plan,on:plan.map(()=>true)};if(!plan.length)S.matImp.err="No materials found. Put a Name (or Material / Description) and a Cost (or Price) column, or one material per row: name then cost.";rr()}
