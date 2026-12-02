@@ -30,6 +30,18 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Materials on the Price sheet
+- **What**: A **Materials** section at the top of the Price sheet: your materials with unit and cost (edit a cost and
+  every repair using it updates), plus **New material** to add one. Under every price line there's **+ Materials**:
+  add the materials that repair uses with quantities; the line then shows "Materials $X · $Y after materials". It's
+  the same list as Inventory → Parts per repair, so a repair marked Done also takes those materials off the truck.
+  Admin only; customers never see it.
+- **Where**: Admin settings → Prices → Materials (top), and + Materials under each price
+- **Check**: Add "1\" valve" at $22, open + Materials on Replace zone valve 1", add it: the line shows Materials $22.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Materials on the Price sheet
+
 ### No 1 1/4" zone or master valves
 - **What**: Zone valves and master valves no longer offer 1 1/4" (sizes are 3/4", 1", 1 1/2", 2"), on the audit
   (existing, new and install sizes) and on the Price sheet. An older job already marked 1 1/4" shows "(as entered)"
