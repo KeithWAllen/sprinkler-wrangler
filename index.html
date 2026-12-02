@@ -435,94 +435,94 @@ function sizeCode(v){const t=String(v||"").toLowerCase().replace(/inch(es)?|in\b
 function sizeLabel(c){const x=VSIZES.find(v=>v[0]===c);return x?x[1]:""}
 const SIZED_FAMS={};
 const BF_TYPES=[["pvb","PVB"],["dcva","DCVA"],["rpz","RPZ"]];
-/* Texas sample rates — compiled from DFW/Texas published repair ranges; edit on the Price sheet */
+/* Austin-area sample rates (Dec 2026), compiled from published Austin repair ranges; edit on the Price sheet */
 const PRICE_DEFAULTS=(()=>{
   const P={};const add=(k,g,l,u,p,m)=>P[k]={g,l,u,p,m:!!m};
   /* fam(family, group, name, unit, 1" price or a price per size, material?, old single key, sizes offered) */
   const fam=(f,g,base,u,pr,m,legacy,codes)=>{codes=codes||VSIZES.map(v=>v[0]);SIZED_FAMS[f]={g,base,u,codes};
     codes.forEach((c,i)=>P[`${f}_${c}`]={g,l:`${base}, ${sizeLabel(c)}`,u,p:Array.isArray(pr)?pr[i]:Math.round(pr*VSIZE_MULT[c]/5)*5,m:!!m,fam:f,sz:c,legacy:typeof legacy==="function"?legacy(c):legacy})};
-  add("trip","Service","Diagnostic fee (service call)","each",85);
+  add("trip","Service","Diagnostic fee (service call)","each",95);
   add("map_pkg","Add-ons","Property map package (as-built irrigation map)","each",150);
-  add("labor_hour","Service","Additional labor","hour",80);
-  add("head_raise","Heads","Raise head to grade","each",25);
-  add("head_lower","Heads","Lower head to grade","each",25);
-  const rh={spray:[35,42,55],mp:[48,55,68],rotor:[45,55,70]};
+  add("labor_hour","Service","Additional labor","hour",95);
+  add("head_raise","Heads","Raise head to grade","each",35);
+  add("head_lower","Heads","Lower head to grade","each",35);
+  const rh={spray:[40,48,62],mp:[55,62,78],rotor:[55,65,85]};
   const tn={spray:"spray",mp:"MP rotator",rotor:"rotor"};
   for(const t of SIZED)SIZES.forEach((s,i)=>add(`rhead_${t}_${s}`,"Replace heads",`Replace ${s}" ${tn[t]} head`,"each",rh[t][i],1));
-  add("rnoz_spray","Nozzles & conversions","Replace spray nozzle","each",12,1);
-  add("rnoz_mp","Nozzles & conversions","Replace MP rotator nozzle","each",24,1);
-  add("rnoz_rotor","Nozzles & conversions","Replace rotor nozzle","each",18,1);
-  add("cnoz_mp","Nozzles & conversions","Convert spray nozzle to MP rotator","each",24,1);
-  add("chead6_spray","Nozzles & conversions","Convert 4\" spray to 6\" body","each",45,1);
-  add("chead6_mp","Nozzles & conversions","Convert 4\" MP to 6\" body","each",58,1);
-  [["4",55],["6",62],["12",75]].forEach(([s,p])=>add(`rotor_to_mp_${s}`,"Nozzles & conversions",`Convert ${s}" rotor to MP head`,"each",p,1));
-  add("sh_replace","Shrub & bubblers","Replace shrub riser","each",30,1);
-  add("sh_extend","Shrub & bubblers","Extend shrub riser","each",22,1);
-  add("sh_noz","Shrub & bubblers","Replace shrub nozzle","each",12,1);
-  add("sh_mp","Shrub & bubblers","Convert shrub to MP nozzle","each",24,1);
-  add("bub_replace","Shrub & bubblers","Replace tree bubbler","each",25,1);
-  add("bub_add","Shrub & bubblers","Add tree bubbler","each",45,1);
-  add("cap","Shrub & bubblers","Cap head","each",18,1);
-  add("drip_repair","Drip","Dripline repair","each",45,1);
-  add("drip_replace","Drip","Replace dripline","ft",3,1);
-  add("drip_new","Drip","Run new dripline","ft",4,1);
-  add("drip_ind","Drip","Drip indicator","each",20,1);
-  add("drip_flush","Drip","Drip flush valve","each",35,1);
-  add("drip_retro","Drip","Drip retrofit kit (per zone)","zone",295,1);
+  add("rnoz_spray","Nozzles & conversions","Replace spray nozzle","each",15,1);
+  add("rnoz_mp","Nozzles & conversions","Replace MP rotator nozzle","each",28,1);
+  add("rnoz_rotor","Nozzles & conversions","Replace rotor nozzle","each",22,1);
+  add("cnoz_mp","Nozzles & conversions","Convert spray nozzle to MP rotator","each",28,1);
+  add("chead6_spray","Nozzles & conversions","Convert 4\" spray to 6\" body","each",55,1);
+  add("chead6_mp","Nozzles & conversions","Convert 4\" MP to 6\" body","each",68,1);
+  [["4",62],["6",70],["12",85]].forEach(([s,p])=>add(`rotor_to_mp_${s}`,"Nozzles & conversions",`Convert ${s}" rotor to MP head`,"each",p,1));
+  add("sh_replace","Shrub & bubblers","Replace shrub riser","each",35,1);
+  add("sh_extend","Shrub & bubblers","Extend shrub riser","each",28,1);
+  add("sh_noz","Shrub & bubblers","Replace shrub nozzle","each",15,1);
+  add("sh_mp","Shrub & bubblers","Convert shrub to MP nozzle","each",28,1);
+  add("bub_replace","Shrub & bubblers","Replace tree bubbler","each",30,1);
+  add("bub_add","Shrub & bubblers","Add tree bubbler","each",55,1);
+  add("cap","Shrub & bubblers","Cap head","each",25,1);
+  add("drip_repair","Drip","Dripline repair","each",55,1);
+  add("drip_replace","Drip","Replace dripline","ft",3.5,1);
+  add("drip_new","Drip","Run new dripline","ft",4.5,1);
+  add("drip_ind","Drip","Drip indicator","each",25,1);
+  add("drip_flush","Drip","Drip flush valve","each",40,1);
+  add("drip_retro","Drip","Drip retrofit kit (per zone)","zone",350,1);
   /* Zone and master valves are always 3/4" and up (Bradley, for quality). */
   const V34=["075","1","125","15","2"];
-  fam("zv_replace","Valves","Replace zone valve","each",[155,165,190,210,260],1,c=>c==="2"?"valve_2":c==="125"||c==="15"?"valve_15":"valve_1",V34);
-  fam("zv_rebuild","Valves","Rebuild zone valve (diaphragm)","each",95,1,"valve_rebuild",V34);
+  fam("zv_replace","Valves","Replace zone valve","each",[195,210,245,285,345],1,c=>c==="2"?"valve_2":c==="125"||c==="15"?"valve_15":"valve_1",V34);
+  fam("zv_rebuild","Valves","Rebuild zone valve (diaphragm)","each",110,1,"valve_rebuild",V34);
   fam("zv_scrub","Valves","Replace with scrubber valve","each",[195,245,295],1,"",["1","15","2"]);
-  add("valve_sol","Valves","Replace solenoid","each",75,1);
-  add("valve_locate","Valves","Locate buried valve","each",95);
-  add("lat_repair","Pipe","Lateral line break repair (first 3 ft)","each",125,1);
-  add("lat_ft","Pipe","Additional lateral pipe, beyond 3 ft","ft",8,1);
-  add("lat_tree","Pipe","Tree root work surcharge","each",45);
-  add("add_head","Pipe","Add head","each",65,1);
+  add("valve_sol","Valves","Replace solenoid","each",85,1);
+  add("valve_locate","Valves","Locate buried valve","each",110);
+  add("lat_repair","Pipe","Lateral line break repair (first 3 ft)","each",150,1);
+  add("lat_ft","Pipe","Additional lateral pipe, beyond 3 ft","ft",9,1);
+  add("lat_tree","Pipe","Tree root work surcharge","each",55);
+  add("add_head","Pipe","Add head","each",85,1);
   /* Add head priced by type and size; the price covers the first 20 ft of pipe (Bradley). Old single price carries over until set. */
   {const ah={spray:[65,72,85],mp:[78,85,98],rotor:[75,85,100]};for(const t of SIZED)SIZES.forEach((sz,i)=>{add(`addh_${t}_${sz}`,"Pipe",`Add ${sz}" ${tn[t]} head (first 20 ft of pipe)`,"each",ah[t][i],1);P[`addh_${t}_${sz}`].legacy="add_head"})}
-  add("add_ft","Pipe","Additional pipe to new head, beyond 20 ft","ft",8,1);
-  add("main_repair","Mainline","Mainline leak repair","each",325,1);
+  add("add_ft","Pipe","Additional pipe to new head, beyond 20 ft","ft",9,1);
+  add("main_repair","Mainline","Mainline leak repair","each",360,1);
   /* Mainline repair by pipe size: the price covers the first 3 ft; each foot past that is added to the same line (Bradley). */
-  fam("main_rep","Mainline","Mainline leak repair (first 3 ft)","each",[300,310,325,350,375,425],1,"main_repair");
-  fam("main_ft","Mainline","Additional mainline pipe, beyond 3 ft","ft",[8,9,10,12,14,16],1);
-  BF_TYPES.forEach(([t,T],i)=>{fam(`bf_repair_${t}`,"Mainline",`Repair ${T} backflow preventer`,"each",[190,230,275][i],1,"bf_repair");
-    fam(`bf_replace_${t}`,"Mainline",`Replace ${T} backflow preventer`,"each",[395,495,650][i],1,"bf_replace")});
-  add("bf_insulate","Mainline","Backflow bag insulation","each",45,1);
-  add("bf_ins_pipe","Mainline","Backflow pipe insulation","each",35,1);
-  add("bf_test","Mainline","Backflow test (certified tester)","each",95,0);
+  fam("main_rep","Mainline","Mainline leak repair (first 3 ft)","each",[325,340,360,385,425,475],1,"main_repair");
+  fam("main_ft","Mainline","Additional mainline pipe, beyond 3 ft","ft",[9,10,12,14,16,19],1);
+  BF_TYPES.forEach(([t,T],i)=>{fam(`bf_repair_${t}`,"Mainline",`Repair ${T} backflow preventer`,"each",[195,245,295][i],1,"bf_repair");
+    fam(`bf_replace_${t}`,"Mainline",`Replace ${T} backflow preventer`,"each",[450,575,750][i],1,"bf_replace")});
+  add("bf_insulate","Mainline","Backflow bag insulation","each",55,1);
+  add("bf_ins_pipe","Mainline","Backflow pipe insulation","each",45,1);
+  add("bf_test","Mainline","Backflow test (certified tester)","each",110,0);
   add("bf_permit","Mainline","City permit & inspection (backflow install)","each",75,0);
-  add("bf_install","Mainline","Install backflow preventer (none present)","each",450,1);
+  add("bf_install","Mainline","Install backflow preventer (none present)","each",550,1);
   fam("prv_repair","Mainline","Repair pressure reducing valve (PRV)","each",110,1,"prv_repair");
-  fam("prv_replace","Mainline","Replace pressure reducing valve (PRV)","each",325,1,"prv_replace");
-  fam("prv_install","Mainline","Install pressure reducing valve (PRV)","each",375,1);
+  fam("prv_replace","Mainline","Replace pressure reducing valve (PRV)","each",395,1,"prv_replace");
+  fam("prv_install","Mainline","Install pressure reducing valve (PRV)","each",450,1);
   fam("iso_repair","Mainline","Repair isolation valve","each",75,1,"iso_repair");
-  fam("iso_replace","Mainline","Replace isolation valve","each",165,1,"iso_replace");
-  fam("iso_install","Mainline","Install isolation valve","each",185,1,"iso_install");
-  fam("mv_repair","Valves","Repair master valve","each",95,1,"mv_repair",V34);
-  fam("mv_replace","Valves","Replace master valve","each",245,1,"mv_replace",V34);
-  fam("mv_relocate","Valves","Relocate master valve downstream of the backflow preventer (code)","each",225,1,"mv_relocate",V34);
-  fam("mv_install","Valves","Install master valve","each",295,1,"mv_install",V34);
-  add("ctl_replace","Controller","Replace controller (installed)","each",275,1);
-  add("ctl_faceplate","Controller","Replace controller faceplate","each",150,1);
-  add("ctl_fp_upgrade","Controller","Upgrade controller faceplate (e.g. Pro-C to HPC, ICC2 to HCC)","each",350,1);
-  add("transformer","Controller","Replace controller transformer","each",65,1);
-  add("ctl_program","Controller","Reprogram controller schedule","each",45,0);
-  add("rain_add","Controller","Add wired rain/freeze sensor","each",125,1);
-  add("rain_add_wl","Controller","Add wireless rain/freeze sensor","each",195,1);
-  add("rain_replace","Controller","Replace with wired rain/freeze sensor","each",125,1);
-  add("rain_replace_wl","Controller","Replace with wireless rain/freeze sensor","each",195,1);
-  add("wire_trouble","Controller","Wire troubleshooting & repair","zone",75);
-  add("wire_splice","Controller","Locate & splice zone wire","zone",95);
-  add("wire_run","Controller","Run new zone wire","zone",175,1);
-  add("wire_ft","Controller","Zone wire, per ft (added to Run new zone wire)","ft",2,1);
-  add("zone_splitter","Controller","Install zone splitter module","each",145,1);
-  add("wire_nut","Controller","Re-wire solenoid / repair common connection","zone",75);
-  add("decoder","Controller","Replace 2-wire decoder","each",120,1);
-  add("tw_locate","Controller","Locate valves & decoders, build the 2-wire tree","zone",35);
-  add("tw_module","Controller","2-wire interface / decoder output module (with a new 2-wire controller)","each",295,1);
-  add("module","Controller","Replace controller module","each",95,1);
+  fam("iso_replace","Mainline","Replace isolation valve","each",185,1,"iso_replace");
+  fam("iso_install","Mainline","Install isolation valve","each",215,1,"iso_install");
+  fam("mv_repair","Valves","Repair master valve","each",110,1,"mv_repair",V34);
+  fam("mv_replace","Valves","Replace master valve","each",285,1,"mv_replace",V34);
+  fam("mv_relocate","Valves","Relocate master valve downstream of the backflow preventer (code)","each",275,1,"mv_relocate",V34);
+  fam("mv_install","Valves","Install master valve","each",345,1,"mv_install",V34);
+  add("ctl_replace","Controller","Replace controller (installed)","each",325,1);
+  add("ctl_faceplate","Controller","Replace controller faceplate","each",175,1);
+  add("ctl_fp_upgrade","Controller","Upgrade controller faceplate (e.g. Pro-C to HPC, ICC2 to HCC)","each",395,1);
+  add("transformer","Controller","Replace controller transformer","each",85,1);
+  add("ctl_program","Controller","Reprogram controller schedule","each",55,0);
+  add("rain_add","Controller","Add wired rain/freeze sensor","each",145,1);
+  add("rain_add_wl","Controller","Add wireless rain/freeze sensor","each",225,1);
+  add("rain_replace","Controller","Replace with wired rain/freeze sensor","each",145,1);
+  add("rain_replace_wl","Controller","Replace with wireless rain/freeze sensor","each",225,1);
+  add("wire_trouble","Controller","Wire troubleshooting & repair","zone",95);
+  add("wire_splice","Controller","Locate & splice zone wire","zone",110);
+  add("wire_run","Controller","Run new zone wire","zone",195,1);
+  add("wire_ft","Controller","Zone wire, per ft (added to Run new zone wire)","ft",2.5,1);
+  add("zone_splitter","Controller","Install zone splitter module","each",165,1);
+  add("wire_nut","Controller","Re-wire solenoid / repair common connection","zone",85);
+  add("decoder","Controller","Replace 2-wire decoder","each",145,1);
+  add("tw_locate","Controller","Locate valves & decoders, build the 2-wire tree","zone",40);
+  add("tw_module","Controller","2-wire interface / decoder output module (with a new 2-wire controller)","each",325,1);
+  add("module","Controller","Replace controller module","each",110,1);
   return P;
 })();
 const GROUP_ORDER=["Service","Add-ons","Heads","Replace heads","Nozzles & conversions","Shrub & bubblers","Drip","Valves","Pipe","Mainline","Controller"];
@@ -1489,7 +1489,7 @@ function pricesView(){
   const secd=(id,title,sub,html,cls)=>`<details class="card admsec ${cls||""}" data-admsec="${id}" ${(S.admOpen||{})[id]?"open":""}><summary><span class="admt">${title}</span><span class="small muted">${sub}</span></summary><div class="admbody">${html}</div></details>`;
   return `<p class="small muted" style="margin:0 0 4px">Company-wide settings. Only admins see this page. Tap a section to open it.</p>
   ${secd("biz","Business &amp; license","Name, address and irrigator license printed on estimates and invoices",`<div class="card"><h2>Business & license</h2><p class="small muted" style="margin:0">Printed on every estimate and invoice, as Texas requires, with the TCEQ notice.</p>${bizFields()}</div>`,"nohead")}
-  ${secd("prices","Prices","Every repair rate (residential)",`  <div class="note info">Rates below are residential. Starting rates are Texas sample prices drawn from published DFW repair ranges (service calls ~$65–100, solenoids $55–95, valve replacement $125–200, lateral breaks $85–175, mainline breaks $200–450, backflow replacement $225–450). Set your own and every estimate updates.</div>
+  ${secd("prices","Prices","Every repair rate (residential)",`  <div class="note info">Rates below are residential. Starting rates are Austin-area sample prices (Dec 2026) drawn from published Austin repair ranges (service calls ~$75–150, valve replacement ~$175–400, lateral breaks ~$125–250, mainline breaks ~$300–600, backflow test ~$75–200, backflow replacement ~$300–750). Set your own and every estimate updates.</div>
   ${GROUP_ORDER.filter(g=>groups[g]).map(g=>`<div class="card"><h2>${esc(g)}</h2><div class="acts">${priceRows(groups[g])}</div></div>`).join("")}
   ${isAdmin()?`<div class="card"><div class="row"><div class="spacer muted small">Undo every change on this sheet.</div>${delBtn("resetprices","Reset to sample rates")}</div></div>`:""}`)}
   ${secd("tax","Tax &amp; markup","Sales tax rate and commercial markup",`  <div class="card"><h2>Sales tax</h2><div class="act"><div class="al">Sales tax rate (commercial jobs only)<div class="ap">Residential jobs are flat rate with no sales tax. Commercial jobs are taxed at this rate. Jobs already started keep the rate they started with.</div></div>

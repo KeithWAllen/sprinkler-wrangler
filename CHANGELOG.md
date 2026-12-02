@@ -28,6 +28,21 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 2, 2026
+
+### Starting prices set to Austin-area rates
+- **What**: The app's starting prices (the ones used wherever no price of your own is set) moved from DFW sample rates
+  to Austin-area rates, mostly 10–20% higher. Examples: diagnostic fee $85 → $95, labor $80 → $95/hr, 1" zone valve
+  replace $190 → $245, valve rebuild $95 → $110, solenoid $75 → $85, lateral break $125 → $150, 1" mainline break
+  $325 → $360, backflow test $95 → $110, RPZ replace $650 → $750, controller replace $275 → $325, 2-wire decoder
+  $120 → $145. **Prices you already typed on the Price sheet are not changed.** Sources: Angi and HomeGuide Austin
+  cost pages, Austin contractor and backflow tester sites (Dec 2026).
+- **Where**: Admin settings → Prices (the grey "standard" / sample figures and any blank boxes)
+- **Check**: A price you never set shows the new number; a price you set stays yours.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Austin starting prices
+
 ## Dec 1, 2026
 
 ### Orbit and Hydro-Rain controllers from Bradley's sheet
