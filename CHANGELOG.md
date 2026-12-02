@@ -30,6 +30,18 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Austin price check: parts cost
+- **What**: The Austin price check now has a **Parts** column (material cost of each repair) and shows what's left
+  "after parts" under your price. Parts come from Inventory → Parts per repair when you've set them ("yours", your
+  part costs); otherwise a typical Texas supply-house contractor price ("typical", Dec 2026 estimate, 1" sizes,
+  fittings and glue included), e.g. solenoid $15, 1" zone valve $28, rebuild kit $10, RPZ 1" $500, PRV 1" $180,
+  controller $150, 2-wire decoder $80.
+- **Where**: Admin settings → Prices → Austin price check
+- **Check**: Set Parts per repair for "Replace solenoid" in Inventory: its Parts shows your cost marked "yours".
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Austin price check parts cost
+
 ### Austin price check on the Price sheet
 - **What**: A new **Austin price check** section at the top of the Price sheet lists 26 common repairs with your price
   (what you typed, or the starting price if you haven't set one), the published Austin range, and **In range / Below /

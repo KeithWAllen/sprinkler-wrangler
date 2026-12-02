@@ -1472,21 +1472,25 @@ function faceplateGroups(){const g={};Object.entries(CTL_SPECS).forEach(([key,sp
 /* Austin price check (Bradley, Dec 2 2026): your residential price next to the published Austin range.
    Ranges compiled Dec 2026 from Angi / HomeGuide Austin cost pages and Austin contractor and backflow tester sites;
    sources are thin and disagree, so these are guides, not rules. */
-const AUSTIN_RANGES=[["trip","Diagnostic fee",75,150],["labor_hour","Labor, per hour",75,125],["head_raise","Raise head to grade",25,50],
-  ["rhead_spray_4","Replace 4\" spray head",35,65],["rhead_rotor_4","Replace 4\" rotor",45,95],["rhead_mp_4","Replace 4\" MP rotator head",45,85],
-  ["rnoz_spray","Replace spray nozzle",10,20],["rnoz_mp","Replace MP rotator nozzle",20,35],["drip_repair","Dripline repair",40,90],
-  ["valve_sol","Replace solenoid",65,125],["zv_rebuild_1","Rebuild zone valve, 1\"",85,150],["zv_replace_1","Replace zone valve, 1\"",175,400],
-  ["valve_locate","Locate buried valve",75,150],["lat_repair","Lateral break (first 3 ft)",125,250],["main_rep_1","Mainline break, 1\" (first 3 ft)",300,600],
-  ["bf_test","Backflow test",75,200],["bf_repair_rpz_1","Repair RPZ, 1\"",100,300],["bf_replace_rpz_1","Replace RPZ, 1\"",300,750],
-  ["prv_replace_1","Replace PRV, 1\"",300,600],["iso_replace_1","Replace isolation valve, 1\"",150,300],["mv_replace_1","Replace master valve, 1\"",200,400],
-  ["ctl_replace","Replace controller (installed)",250,600],["transformer","Replace transformer",60,120],["rain_add","Add wired rain/freeze sensor",100,250],
-  ["wire_splice","Locate & splice zone wire",75,150],["decoder","Replace 2-wire decoder",100,200]];
+const AUSTIN_RANGES=[["trip","Diagnostic fee",75,150,0],["labor_hour","Labor, per hour",75,125,0],["head_raise","Raise head to grade",25,50,2],
+  ["rhead_spray_4","Replace 4\" spray head",35,65,5],["rhead_rotor_4","Replace 4\" rotor",45,95,14],["rhead_mp_4","Replace 4\" MP rotator head",45,85,11],
+  ["rnoz_spray","Replace spray nozzle",10,20,1.5],["rnoz_mp","Replace MP rotator nozzle",20,35,7],["drip_repair","Dripline repair",40,90,3],
+  ["valve_sol","Replace solenoid",65,125,15],["zv_rebuild_1","Rebuild zone valve, 1\"",85,150,10],["zv_replace_1","Replace zone valve, 1\"",175,400,28],
+  ["valve_locate","Locate buried valve",75,150,0],["lat_repair","Lateral break (first 3 ft)",125,250,10],["main_rep_1","Mainline break, 1\" (first 3 ft)",300,600,20],
+  ["bf_test","Backflow test",75,200,0],["bf_repair_rpz_1","Repair RPZ, 1\"",100,300,85],["bf_replace_rpz_1","Replace RPZ, 1\"",300,750,500],
+  ["prv_replace_1","Replace PRV, 1\"",300,600,180],["iso_replace_1","Replace isolation valve, 1\"",150,300,28],["mv_replace_1","Replace master valve, 1\"",200,400,40],
+  ["ctl_replace","Replace controller (installed)",250,600,150],["transformer","Replace transformer",60,120,25],["rain_add","Add wired rain/freeze sensor",100,250,30],
+  ["wire_splice","Locate & splice zone wire",75,150,3],["decoder","Replace 2-wire decoder",100,200,80]];
+/* parts cost per repair: from Inventory → Parts per repair when set (your part costs), else a typical Texas supply-house
+   contractor price (Dec 2026 estimate, 1" sizes, fittings and glue included). */
+function recipeCost(k){const v=inv();const R=(v.recipes||{})[k]||[];if(!R.length)return null;return R.reduce((a,x)=>{const pt=(v.parts||[]).find(p=>p.id===x.part);return a+num(x.qty)*num(pt&&pt.cost)},0)}
 function austinCheck(){const rows=AUSTIN_RANGES.filter(r=>PRICE_DEFAULTS[r[0]]);let lo=0,hi=0,ok=0;
-  const tr=rows.map(([k,l,a,b])=>{const v=basePrice(k);const own=S.pricing[k]!=null&&S.pricing[k]!=="";const st=v<a?"low":v>b?"high":"ok";st==="low"?lo++:st==="high"?hi++:ok++;
-    return `<tr><td>${esc(l)}${own?"":` <span class="small muted">(starting price)</span>`}</td><td class="r mono"><b>${money(v)}</b></td><td class="r mono small">${money(a)}–${money(b)}</td><td><span class="pill ${st==="low"?"warn":st==="high"?"bad":"ok"}">${st==="low"?"Below":st==="high"?"Above":"In range"}</span></td></tr>`}).join("");
+  const tr=rows.map(([k,l,a,b,m])=>{const v=basePrice(k);const own=S.pricing[k]!=null&&S.pricing[k]!=="";const st=v<a?"low":v>b?"high":"ok";st==="low"?lo++:st==="high"?hi++:ok++;
+    const rc=recipeCost(k);const pc=rc!=null?rc:num(m);const left=v-pc;
+    return `<tr><td>${esc(l)}${own?"":` <span class="small muted">(starting price)</span>`}</td><td class="r mono"><b>${money(v)}</b>${pc?`<div class="small muted">${money(left)} after parts</div>`:""}</td><td class="r mono small">${money(a)}–${money(b)}</td><td class="r mono small">${pc?money(pc):"—"}<div class="small muted">${rc!=null?"yours":pc?"typical":""}</div></td><td><span class="pill ${st==="low"?"warn":st==="high"?"bad":"ok"}">${st==="low"?"Below":st==="high"?"Above":"In range"}</span></td></tr>`}).join("");
   return `<details class="card pfam" data-pfam="austin" ${(S.famOpen||{}).austin?"open":""}><summary><span class="al"><b>Austin price check</b><span class="ap">${ok} in range · ${lo} below · ${hi} above (residential, before the commercial markup)</span></span></summary>
-    <p class="small muted" style="margin:6px 0">Your price next to what Austin companies publish (Dec 2026, from Angi, HomeGuide and local contractor and backflow tester sites). Sources are thin and vary a lot, so treat these as a guide. "Starting price" means you haven't set your own yet.</p>
-    <div class="tbl"><table><thead><tr><th>Repair</th><th class="r">Yours</th><th class="r">Austin range</th><th></th></tr></thead><tbody>${tr}</tbody></table></div></details>`}
+    <p class="small muted" style="margin:6px 0">Your price next to what Austin companies publish (Dec 2026, from Angi, HomeGuide and local contractor and backflow tester sites). Sources are thin and vary a lot, so treat these as a guide. "Starting price" means you haven't set your own yet. <b>Parts</b> is the material cost of the repair: "yours" comes from Inventory → Parts per repair (your part costs); "typical" is an estimated Texas supply-house contractor price (1" sizes, fittings and glue included). "After parts" is what's left for labor, overhead and profit.</p>
+    <div class="tbl"><table><thead><tr><th>Repair</th><th class="r">Yours</th><th class="r">Austin range</th><th class="r">Parts</th><th></th></tr></thead><tbody>${tr}</tbody></table></div></details>`}
 function priceRows(list){const out=[];const seen=new Set();
   list.forEach(([k,d])=>{if(PRICE_HIDDEN_KEYS.has(k))return;
     if(k==="module"){const g={};Object.entries(CTL_MODULES).forEach(([brand,ms])=>{g[brand]=ms.map(m=>m[0])});
