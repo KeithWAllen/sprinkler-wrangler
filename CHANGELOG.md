@@ -38,7 +38,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: With a zone open, tap Zones ▾: the buttons hide and ‹ / › step through the zones.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Zones list folds
+- **Code**: 61d0ccc
 
 ### Tied valves: repair picked on valve 1
 - **What**: When several valves are tied to one zone (Short + "Multiple valves tied to zone"), the **Valves tied
