@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Open the link in a private window: Demo banner, only "Practice Customer".
 - **Status**: Not checked yet (Claude's test with the live settings: no database calls)
 - **Who**: Bradley
-- **Code**: Demo mode
+- **Code**: 79bc3ee
 
 ### Zone run times follow seasonal adjust
 - **What**: Changing a program's **Seasonal adjust %** now rescales every zone's minutes: 10 min at 100% → 5 min at
