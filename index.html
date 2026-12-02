@@ -1508,7 +1508,7 @@ function jobView(){
   const j=job();const e=buildEstimate(j);
   const tl=troubleList(j);S._tp=new Set(tl.map(t=>t.path));const need=tl.filter(t=>!(getP(j,t.path+"_ph")||[]).length);
   const miss=missingCustomer(j);
-  const tabs=[["mainline","Mainline",j.mainline.length],["controllers","Controllers",j.controllers.length],...(has2w(j)?[["twowire","2-Wire",j.controllers.filter(c=>c.wiring==="2wire").length]]:[]),["zones","Zones",j.zones.length],["map","Map",j.map.items.length+j.map.lines.length],...(SHOW_UPSELLS?[["upsells","Upgrades",(j.upsells||[]).length]]:[]),["estimate","Estimate"],["report","Report"],["completion","Status"],["invoice","Invoice"],["score","Score"]];
+  const tabs=[["details","Details"],["mainline","Mainline",j.mainline.length],["controllers","Controllers",j.controllers.length],...(has2w(j)?[["twowire","2-Wire",j.controllers.filter(c=>c.wiring==="2wire").length]]:[]),["zones","Zones",j.zones.length],["map","Map",j.map.items.length+j.map.lines.length],...(SHOW_UPSELLS?[["upsells","Upgrades",(j.upsells||[]).length]]:[]),["estimate","Estimate"],["report","Report"],["completion","Status"],["invoice","Invoice"],["score","Score"]];
   if(j.intake===false)return intakeView(j);
   if(!j.info.propType)return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">Start of job</div><h1>New job</h1></div></div></header></div>
@@ -1522,12 +1522,12 @@ function jobView(){
     <div style="flex:1;min-width:0"><div class="sub">${j.info.propType==="commercial"?"Commercial":"Residential"} · Start of job</div><h1>Controller setup</h1></div>${acctChip()}</div></header></div>
   <div class="wrap"><main>${banner()}${custSummary(j)||`<div class="card need"><div class="eyebrow">Customer details missing</div>${customerFields()}</div>`}${ctlSetupForm("What controller is on site?",true)}
     ${canDeleteJob(j)?`<div class="card sunk"><div class="row"><div class="spacer small muted">Started this by mistake?</div>${delBtn("job:"+j.id,"Delete job")}</div></div>`:""}</main></div>`}
-  if(S.tab==="dispatch")S.tab="mainline";if(S.tab==="twowire"&&!has2w(j))S.tab="controllers";
-  const v={score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,twowire:twoWireTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
+  if(S.tab==="dispatch")S.tab="details";if(S.tab==="twowire"&&!has2w(j))S.tab="controllers";
+  const v={details:()=>detailsTab(j),score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,twowire:twoWireTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${jobTitle(j)?esc(jobTitle(j))+" · ":""}${j.info.propType==="commercial"?"Commercial":"Residential"} · ${esc(jobPhase(j).label)}${(j.revs||[]).length?" · "+(currentRev(j)?"Rev "+revNo(currentRev(j).n):"Changed since Rev "+revNo(j.revs[j.revs.length-1].n)):""}</div><h1>${esc(j.info.customer||("Job · "+(j.info.date?new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"new")))}</h1></div>${jobMenu(j)}${acctChip()}</div></header>
-  <nav class="tabs"><div class="inner">${(()=>{const dn={};jobSteps(j).forEach(s=>dn[s.k]=s.done);const hold=bfHold(j);return tabs.map(([k,l,c])=>{const st=k in dn?(dn[k]?"done":"need"):"";if(hold&&HOLD_TABS.has(k))return `<button class="tab tab-locked" data-locked="${k}" aria-disabled="true" title="On hold: no backflow preventer">🔒 ${l}</button>`;return `<button class="tab ${st?"tab-"+st:""}" data-tab="${k}" aria-current="${S.tab===k}">${st==="done"?'<span class="tabok" aria-label="complete">✓</span>':st==="need"?'<span class="tabdot" aria-label="needs details"></span>':""}${l}${c?`<span class="ct">${c}</span>`:""}</button>`}).join("")})()}</div></nav></div>
-  <div class="wrap"><main>${banner()}${stageBar(j)}${custBar(j)}${v}${guideBar(j)}</main></div>${camFab(j)}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
+  <nav class="tabs"><div class="inner">${(()=>{const dn={};jobSteps(j).forEach(s=>dn[s.k]=s.done);const hold=bfHold(j);return tabs.map(([k,l,c])=>{const st=k==="details"?(miss.length?"need":"done"):k in dn?(dn[k]?"done":"need"):"";if(hold&&HOLD_TABS.has(k))return `<button class="tab tab-locked" data-locked="${k}" aria-disabled="true" title="On hold: no backflow preventer">🔒 ${l}</button>`;return `<button class="tab ${st?"tab-"+st:""}" data-tab="${k}" aria-current="${S.tab===k}">${st==="done"?'<span class="tabok" aria-label="complete">✓</span>':st==="need"?'<span class="tabdot" aria-label="needs details"></span>':""}${l}${c?`<span class="ct">${c}</span>`:""}</button>`}).join("")})()}</div></nav></div>
+  <div class="wrap"><main>${banner()}${v}${guideBar(j)}</main></div>${camFab(j)}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
 }
 const REQ=[["info.customer","Customer name"],["info.address","Street address"],["info.city","City"]];
 function missingCustomer(j){const m=REQ.filter(([p])=>!String(getP(j,p)||"").trim()).map(r=>r[1]);if(!String(j.info.phone||"").trim()&&!String(j.info.email||"").trim())m.push("Phone or email");if(SHOW_JOB_TERMS&&!j.info.termsAgreed)m.push("Terms of Service agreement");return m}
@@ -1535,6 +1535,15 @@ function customerFields(){return `<div class="grid2">${fld("Customer name *","in
   <div class="grid2">${fld("Street address *","info.address")}${fld("City *","info.city")}</div>${SHOW_JOB_TERMS?termsAgreeBlock(job()):remOptOut(job())}<p class="small muted">* Required, plus a phone or email${SHOW_JOB_TERMS?" and the terms agreement":""}, before the report can be produced.${sb&&SHOW_PORTAL?" The customer signs in with this email to see their reports and invoices.":""}</p>`}
 function assignSel(j){if(!S.team){loadTeam();return `<label class="f"><span>Assigned technician</span><select disabled><option>Loading team…</option></select></label>`}
   const ts=techList();return `<label class="f"><span>Assigned technician</span><select data-assign="1" id="assign-sel">${j.assign?"":'<option value="">Pick a technician</option>'}${ts.map(p=>`<option value="${esc(p.id)}" ${j.assign&&j.assign.id===p.id?"selected":""}>${esc(p.name||p.email)}</option>`).join("")}</select></label>`}
+/* Job details get their own tab left of Mainline (Bradley, Dec 2 2026): job status, customer and the details form,
+   no longer stacked on top of every audit page. */
+function detailsTab(j){const i=j.info;const miss=missingCustomer(j);const tel=String(i.phone||"").replace(/[^\d+]/g,"");
+  return `${stageBar(j)}<div class="card custbar ${miss.length?"need":""}"><b>${esc(i.customer||"No customer yet")}</b>
+    <div class="small">${i.propLabel?esc(i.propLabel)+": ":""}${esc([i.address,i.city].filter(Boolean).join(", "))}${i.gate?` · <b>Gate ${esc(i.gate)}</b>`:""}${tel?` · <a href="tel:${esc(tel)}">${esc(i.phone)}</a>`:""}${i.window?" · "+esc(i.window):""}</div>
+    ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}</div>`:""}
+    ${!(j.revs||[]).length&&i.date&&i.date>today()?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Scheduled for ${esc(new Date(i.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</b>, today is ${esc(new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}. Today's work is recorded as today's audit.</div>`:""}
+    ${miss.length?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Needed for the report:</b> ${esc(miss.join(", "))}</div>`:""}
+    <div class="custdetails">${dispatchTab()}</div></div>`}
 function custBar(j){const i=j.info;const miss=missingCustomer(j);const tel=String(i.phone||"").replace(/[^\d+]/g,"");const open=!!S.showDetails;
   return `<div class="card custbar ${miss.length?"need":""}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0">
     <b>${esc(i.customer||"No customer yet")}</b>
@@ -2881,7 +2890,7 @@ async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
 document.addEventListener("click",ev=>{if(S.mode!=="share")return;const t=ev.target.closest("[data-shpick],[data-shall],[data-shconfirm],[data-shpay],[data-shprint],[data-cvclear]");if(!t)return;ev.preventDefault();ev.stopPropagation();shareClick(t.dataset)},true);
 function invPreviewJob(j){return Object.assign({},j,{inv:Object.assign({},j.inv||{},{kind:"invoice"})})}
 function invoiceTab(){if(!bizReady())return `<div class="card"><p class="small muted" style="margin:0">Loading business details…</p></div>`;const j=job();const miss=missingCustomer(j);const bm=bizMissing();const inv=j.inv||{};const cur=currentRev(j);const revs=j.revs||[];
-  if(miss.length)return `<div class="card"><h2>Customer details needed</h2><p>Still needed: <b>${miss.map(esc).join(", ")}</b>. Tap Details at the top of the job to add them.</p><div><button class="btn" data-showdetails="1">Go to Customer</button></div></div>`;
+  if(miss.length)return `<div class="card"><h2>Customer details needed</h2><p>Still needed: <b>${miss.map(esc).join(", ")}</b>. Add them on the Details tab.</p><div><button class="btn" data-showdetails="1">Go to Details</button></div></div>`;
   const blocks=[];
   if(bm.length)blocks.push(`<div class="card"><div class="cardhead"><h2>Business & license info</h2><span class="pill warn">Required in Texas</span></div><p class="small" style="margin:0">Texas requires the licensed irrigator's name, license number, business address and phone on every estimate and invoice. Still needed: <b>${bm.join(", ")}</b>. ${isAdmin()?"You only enter this once.":"An admin needs to enter this in Admin settings."}</p>${isAdmin()?bizFields()+`<div><button class="btn sm" data-tab="invoice">Done</button></div>`:""}</div>`);
   const needRep=revs.length>0;
@@ -4761,7 +4770,7 @@ app.addEventListener("click",ev=>{
     S.custOpen="c:"+c.id;render();window.scrollTo(0,0);toast("Customer saved");return}
   if(d.rec&&job()){const [ci,k]=d.rec.split("|");const c=job().controllers[+ci];const r=ctlRecs(c).find(x=>x.k===k);if(!r)return;c.act=c.act||{};c.act[k]=!recOn(c,r);scheduleSave(S.cur);rr();return}
   if(d.ctlrecadd&&job()){const ci=+d.ctlrecadd;const el=document.getElementById("ctlrec-"+ci);const v=el?el.value.trim():"";if(!v){if(el)el.focus();return}const c=job().controllers[ci];c.custom=c.custom||[];c.custom.push({desc:v,qty:1,price:""});scheduleSave(S.cur);rr();toast("Added. Set its price on the Estimate tab.");return}
-  if(d.showdetails&&job()){S.showDetails=!S.showDetails;render();if(S.showDetails){const el=document.querySelector(".custdetails");if(el)el.scrollIntoView({block:"start"})}return}
+  if(d.showdetails&&job()){S.tab="details";render();window.scrollTo(0,0);return}
   if(d.new){const nj=newJob();S.ctlDraft=null;S.jobs[nj.id]=nj;S.cur=nj.id;S.tab="mainline";scheduleSave(nj.id);if(sb&&isOffice()&&!S.team)loadTeam();render();window.scrollTo(0,0);return}
   if(d.intakedone&&job()){const j=job();if(intakeMissing(j).length)return;j.intake=false;delete j.intake;
     if(!j.custId&&(j.info.customer||j.info.address)){const c=custFromJob(j);saveCust(c);j.custId=c.id}scheduleSave(S.cur);
@@ -4771,7 +4780,7 @@ app.addEventListener("click",ev=>{
   if(d.back){S.cur=null;if(!(S.home==="customers"&&S.custOpen))S.home="jobs";render();window.scrollTo(0,0);return}
   if(d.home){S.home=d.home;S.custEdit=null;S.custPick=false;if(d.home==="customers")S.custOpen=null;render();return}
   if(d.filter){S.filter=d.filter;S.lim=Object.assign({},S.lim,{jobs:50});rr();return}
-  if(d.opencust){S.cur=d.opencust;S.tab="mainline";S.showDetails=true;render();window.scrollTo(0,0);return}
+  if(d.opencust){S.cur=d.opencust;S.tab="details";render();window.scrollTo(0,0);return}
   if(d.cust!=null){ev.preventDefault();S.custOpen=d.cust||null;S.home="customers";render();window.scrollTo(0,0);return}
   if(d.startjob){const [ck,pid]=d.startjob.split("|");const c=customers().find(x=>x.key===ck);if(!c)return;
     if(!pid&&c.rec&&custProps(c.rec).length>1){S.custPick=false;S.propPick=ck;S.home="customers";S.cur=null;render();window.scrollTo(0,0);return}

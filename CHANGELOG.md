@@ -30,6 +30,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 2, 2026
 
+### Details tab (left of Mainline)
+- **What**: The job status bar and the customer card with its Details form no longer sit on top of every audit page.
+  They have their own **Details** tab, first in the row, left of Mainline. The tab shows a dot (needs info) until the
+  customer name, address, city and phone or email are filled in. "Go to Details" on the Report tab opens it.
+- **Where**: Job → Details tab
+- **Check**: Mainline, Controllers and Zones start with their own content; Details shows status, customer and the form.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Details tab
+
 ### Zones list folds up
 - **What**: Tap **Zones ▾** at the top of the Zones page to fold the zone buttons away (tap again to show them).
   Folded, it shows "85 zones · 12 working · open: Z2" with **‹ Z1** and **Z3 ›** to step to the previous / next zone.
