@@ -44,6 +44,8 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Where**: Home → Dispatch
 - **Fix (Dec 3)**: The time column was a white strip in dark mode with tiny grey times. Now it matches the page, with
   bold hours ("8 AM") right-aligned against the grid, solid hour lines and faint half-hour lines.
+- **Fix 2 (Dec 3)**: While a job is picked up, every half hour in every column now shows as its own slot with its
+  time written in it (7:00, 7:30 …), solid lines on the hour, dashed on the half hour, so you can see where to tap.
 - **Check**: Pick a job from "Waiting to be scheduled", tap 9:00 in a tech's column: the block appears there and the
   job's Details show that date, tech and window.
 - **Status**: Not checked yet (tested on a demo copy)

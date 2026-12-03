@@ -127,7 +127,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .btimes{position:sticky;left:0;z-index:2;background:var(--surface);flex:0 0 58px;border-right:1px solid var(--line)}.btimes span{position:absolute;right:6px;top:0;font-size:.8rem;font-weight:700;color:var(--ink);line-height:1;transform:translateY(-50%);white-space:nowrap;background:var(--surface);padding:1px 2px}.btimes span small{font-weight:500;color:var(--muted);font-size:.7rem;margin-left:2px}
 .bcol{flex:0 0 150px;border-left:1px solid var(--line)}.bhead{height:40px;padding:2px 6px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line)}
 .bbody{position:relative;background:repeating-linear-gradient(to bottom,var(--line) 0,var(--line) 1px,transparent 1px,transparent 26px,color-mix(in srgb,var(--line) 45%,transparent) 26px,color-mix(in srgb,var(--line) 45%,transparent) 27px,transparent 27px,transparent 52px)}
-.bbody.drop{background-color:var(--accent-soft);cursor:copy}
+.bbody.drop{background:var(--surface);cursor:copy}
+.bslot{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}
+.bslot.hr{border-top:1px solid color-mix(in srgb,var(--ink) 45%,transparent)}
+.bslot span{position:absolute;left:4px;top:4px;font-size:.7rem;font-weight:600;color:var(--muted)}
 .bjob{position:absolute;left:3px;right:3px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);text-align:left;padding:3px 6px;overflow:hidden;display:flex;flex-direction:column;gap:1px;font-size:.75rem;line-height:1.15;color:inherit}
 .bjob b{font-size:.8rem}.bjob.ok{background:var(--accent-soft)}.bjob.warn{background:var(--warn-soft)}.bjob.bad{background:var(--bad-soft)}
 .bjob.helper{border-style:dashed;opacity:.8;left:40%}.bjob.on{outline:3px solid var(--accent);z-index:1}
@@ -1498,7 +1501,7 @@ function boardView(){const off=!sb||isOffice();const day=S.docketDate;const cols
     return `<button type="button" class="bjob ${ph.cls} ${S.bSel===j.id?"on":""} ${helper?"helper":""}" style="top:${top}px;height:${h-2}px" data-bpick="${j.id}"><b>${esc(j.info.customer||"Unnamed")}</b><span>${hm(t.s)}${ampm(t.s)!==ampm(t.s+t.d)?" "+ampm(t.s):""}–${hm(t.s+t.d)} ${ampm(t.s+t.d)}${helper?" · helping":""}</span><span>${esc(j.info.city||j.info.address||"")}</span></button>`};
   const colHtml=c=>{const mine=placed.filter(j=>jobCol(j)===c.id);const help=dayJobs.filter(j=>jobTime(j)&&(j.crew||[]).some(x=>x.id===c.id));const hrs=mine.reduce((a,j)=>a+jobTime(j).d,0)/60;
     return `<div class="bcol"><div class="bhead"><b>${esc(c.name)}</b><span class="small muted">${mine.length} job${mine.length===1?"":"s"} · ${hrs%1?hrs.toFixed(1):hrs} h</span></div>
-      <div class="bbody ${sel&&off?"drop":""}" style="height:${H}px" data-bcol="${esc(c.id)}">${mine.map(j=>blk(j,false)).join("")}${help.map(j=>blk(j,true)).join("")}</div></div>`};
+      <div class="bbody ${sel&&off?"drop":""}" style="height:${H}px" data-bcol="${esc(c.id)}">${sel&&off?Array.from({length:(BD1-BD0)/BSLOT},(_,k)=>`<div class="bslot ${k%2?"":"hr"}" style="top:${k*BPX}px;height:${BPX}px"><span>${hm(BD0+k*BSLOT)}</span></div>`).join(""):""}${mine.map(j=>blk(j,false)).join("")}${help.map(j=>blk(j,true)).join("")}</div></div>`};
   const prev=d=>{const x=new Date(day+"T12:00");x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
   const label=new Date(day+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
   return `<div class="card"><div class="row" style="align-items:center;gap:6px"><button class="btn ghost sm" data-bday="${prev(-1)}" aria-label="Previous day">‹</button><b class="spacer" style="text-align:center">${esc(label)}</b><button class="btn ghost sm" data-bday="${prev(1)}" aria-label="Next day">›</button></div>
