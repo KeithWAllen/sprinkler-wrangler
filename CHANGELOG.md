@@ -44,6 +44,8 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Fix (Dec 3)**: It only came up when the job was opened from the Jobs list, not when the app reopened straight into
   the job after a refresh. Now it comes up the first time the job opens in a session, any way it is opened (and again
   each time it is opened from the list) until the tech clocks in.
+- **Fix 2 (Dec 3)**: The preloaded training job (and any job in training mode or the demo) now gets the arrival page
+  too, even though it isn't assigned to anyone, and its location isn't checked, so Clock in is always open there.
 - **Check**: Assign yourself a job, open it from Jobs: the arrival page shows; Clock in opens the job.
 - **Status**: Not checked yet (tested on a demo copy)
 - **Who**: Bradley

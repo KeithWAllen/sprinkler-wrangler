@@ -1548,7 +1548,7 @@ function todayView(){const t=today();const mine=Object.values(S.jobs).filter(j=>
     ${!mine.length?`<p class="muted" style="margin:0">${sb?"No jobs scheduled for you today.":"No jobs scheduled for today."} Jobs the office puts on the Dispatch board for you show up here.</p>`:""}</div>
   ${mine.map(j=>todayCard(j)).join("")}`}
 function todayCard(j){const i=j.info;const c=S.custs[j.custId]||{};const tel=String(i.phone||c.phone||"").replace(/[^\d+]/g,"");const tm=jobTime(j);
-  const spot=jobSpot(j);const here=S.here;const d=spot&&here?distM(here,spot):null;const near=d!=null&&d<=CLOCK_M+Math.min(150,(here.acc||0));
+  const prac=S.training||j.training;const spot=prac?null:jobSpot(j);const here=S.here;const d=spot&&here?distM(here,spot):null;const near=prac||(d!=null&&d<=CLOCK_M+Math.min(150,(here.acc||0)));
   const oc=openClock(j);const mineC=(j.clock||[]).filter(x=>x.tech===meId());const done=mineC.filter(x=>x.out).reduce((a,x)=>a+(x.out-x.in),0);
   const addr=jobAddr(j);const g=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
   const cnotes=c.notes||"";const crewTxt=crewNames(j).filter(n=>!(S.me&&n===(S.me.name||""))).join(", ");
@@ -1561,7 +1561,7 @@ function todayCard(j){const i=j.info;const c=S.custs[j.custId]||{};const tel=Str
     <div class="combo"><h4>Time on site</h4>
       ${oc?`<p style="margin:0"><b>Clocked in at ${esc(new Date(oc.in).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</b> · ${hrsMin(Date.now()-oc.in)} so far${oc.off?' <span class="pill warn">off site</span>':""}</p><div><button class="btn" data-clockout="${j.id}">Clock out</button></div>`
       :`${done?`<p class="small muted" style="margin:0">Today so far: ${hrsMin(done)}</p>`:""}
-        <p class="small" style="margin:0">${!spot?(mbToken()&&i.address?"Finding the property on the map…":"This property isn't on the map yet, so your distance can't be checked."):S.hereErr==="denied"?"Location is off for this app. Turn it on in your phone's settings to clock in.":!here?"Checking your location…":near?"<b>You're at the property.</b>":`You're <b>${fmtDist(d)}</b> away. Clock in unlocks when you get there.`}
+        <p class="small" style="margin:0">${prac?"Practice job: your location isn't checked, so Clock in is always open.":!spot?(mbToken()&&i.address?"Finding the property on the map…":"This property isn't on the map yet, so your distance can't be checked."):S.hereErr==="denied"?"Location is off for this app. Turn it on in your phone's settings to clock in.":!here?"Checking your location…":near?"<b>You're at the property.</b>":`You're <b>${fmtDist(d)}</b> away. Clock in unlocks when you get there.`}
         ${spot?` <button class="linkbtn small" data-herenow="1">Check again</button>`:""}</p>
         <div class="row" style="gap:6px"><button class="btn" data-clockin="${j.id}" ${near||!spot?"":"disabled"}>Clock in</button>${spot&&!near&&here?`<button class="btn quiet sm" data-clockin="${j.id}" data-anyway="1">Clock in anyway</button>`:""}</div>`}
     </div>
@@ -1570,8 +1570,8 @@ function todayCard(j){const i=j.info;const c=S.custs[j.custId]||{};const tel=Str
    isn't clocked in, a full page comes up first (like the old controller setup page): customer, address, gate code,
    Navigate / Call / Text, office and customer notes, and Clock in (unlocks on site). Clock in or "Go to the job" opens
    the job. Clock out is on the job's Details tab. */
-function isMyArrival(j){if(!openJob(j)||openClock(j))return false;if(!sb)return !!(j.assign||j.info.tech);return onCrew(j,S.me&&S.me.id)}
-function arrivalView(j){if(!jobSpot(j))ensureGeo(j).then(g=>{if(g&&S.arrive===j.id)rr()});hereNow(false);
+function isMyArrival(j){if(!openJob(j)||openClock(j))return false;if(S.training||j.training)return true;if(!sb)return !!(j.assign||j.info.tech);return onCrew(j,S.me&&S.me.id)}
+function arrivalView(j){if(!(S.training||j.training)&&!jobSpot(j))ensureGeo(j).then(g=>{if(g&&S.arrive===j.id)rr()});hereNow(false);
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${esc(jobTitle(j)||"")} · ${j.info.propType==="commercial"?"Commercial":"Residential"}</div><h1>${esc(j.info.customer||"Job")}</h1></div>${acctChip()}</div></header></div>
   <div class="wrap"><main>${banner()}${todayCard(j).replace(`<button class="btn ghost" data-open="${j.id}">Open job</button>`,`<button class="btn ghost" data-arrskip="1">Go to the job without clocking in</button>`)}</main></div>`}
