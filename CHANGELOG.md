@@ -42,6 +42,8 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Cancel. Helpers on a crew show as dashed blocks in their column. Technicians see only their own column, read-only.
   The old route list and truck load list are under **Route & load**.
 - **Where**: Home → Dispatch
+- **Fix (Dec 3)**: The time column was a white strip in dark mode with tiny grey times. Now it matches the page, with
+  bold hours ("8 AM") right-aligned against the grid, solid hour lines and faint half-hour lines.
 - **Check**: Pick a job from "Waiting to be scheduled", tap 9:00 in a tech's column: the block appears there and the
   job's Details show that date, tech and window.
 - **Status**: Not checked yet (tested on a demo copy)
