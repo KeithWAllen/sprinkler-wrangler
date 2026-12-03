@@ -33,6 +33,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 3, 2026
 
+### Arrival page when the technician opens their job (replaces the Today tab)
+- **What**: No Today tab. When the assigned technician (lead or crew) opens one of their open jobs and isn't clocked
+  in, a full page comes up first, like the old controller setup page: time window, customer, address, status, big gate
+  code, **🧭 Navigate** (Apple Maps too on iPhone), **Call** / **Text**, **Office notes** and **Customer notes**, and
+  **Clock in**, which unlocks within about 800 ft of the property (Clock in anyway for bad GPS, marked off site).
+  Clock in takes them into the job; **Go to the job without clocking in** skips it. While clocked in, the job's
+  Details tab shows "You're clocked in since …" with **Clock out**; the office sees everyone's times there.
+- **Where**: Jobs → tap a job you're assigned to
+- **Check**: Assign yourself a job, open it from Jobs: the arrival page shows; Clock in opens the job.
+- **Status**: Not checked yet (tested on a demo copy)
+- **Who**: Bradley
+- **Code**: Arrival page
+
 ### Today page for technicians, with clock in / out
 - **What**: New **Today** tab (first tab; technicians land on it when they sign in). It lists the tech's jobs for
   today in time order. Each job card shows the time window, customer, address, **status**, a big **gate code**,
@@ -44,7 +57,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Clock out shows the time on site. The office sees each tech's clock in / out times on the job's Details tab.
 - **Where**: Home → Today; job → Details (Time on site)
 - **Check**: Schedule a job for a tech today; on their phone Today shows it; Clock in is greyed out until on site.
-- **Status**: Not checked yet (tested on a demo copy with a fake location)
+- **Status**: Replaced the same day by the arrival page below (Bradley didn't want a Today tab)
 - **Who**: Bradley
 - **Code**: c85aa25
 
