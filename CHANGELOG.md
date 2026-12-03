@@ -33,6 +33,18 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 3, 2026
 
+### Day board: drag, drop and stretch
+- **What**: On the Dispatch day board, press a job and drag it to another time or technician (it snaps to the half
+  hour; the board scrolls sideways when you drag to the edge). Pull the bar at the bottom of a job to make it longer
+  or shorter in half-hour steps. A quick tap still picks the job up for tap-to-place. Jobs that overlap in one
+  column now sit side by side instead of on top of each other.
+- **Where**: Home → Dispatch → Day board
+- **Check**: Drag a job to another tech at 2 PM: it moves and its window reads 2:00–4:00 PM. Pull its bar down one hour:
+  it reads 2:00–5:00 PM.
+- **Status**: Not checked yet (tested on a demo copy with a mouse; needs a try on a phone)
+- **Who**: Bradley
+- **Code**: Day board drag
+
 ### Dispatch day board
 - **What**: The **Dispatch** tab (was "Dispatch docket") opens on a **Day board** like Jobber / Housecall Pro /
   ServiceTitan: one column per technician, 7 AM–7 PM in half hours, each job a colored block sized by its time, with

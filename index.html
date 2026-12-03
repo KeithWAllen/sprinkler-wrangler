@@ -135,6 +135,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bjob b{font-size:.8rem}.bjob.ok{background:var(--accent-soft)}.bjob.warn{background:var(--warn-soft)}.bjob.bad{background:var(--bad-soft)}
 .bjob.helper{border-style:dashed;opacity:.8;left:40%}.bjob.on{outline:3px solid var(--accent);z-index:1}
 .bsel{position:sticky;top:0;z-index:5}
+.bjob.drag{touch-action:none;user-select:none;-webkit-user-select:none}.bjob.dragging{z-index:20;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:none}
+.bgrip{position:absolute;left:0;right:0;bottom:0;height:14px;cursor:ns-resize;display:flex;justify-content:center;align-items:center}
+.bgrip::after{content:"";width:28px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 45%,transparent)}
+.bbody.target{outline:2px solid var(--accent);outline-offset:-2px}
 .note{border-left:4px solid var(--warn);background:var(--warn-soft);padding:9px 12px;border-radius:0 8px 8px 0;font-size:.92rem}
 .note.bad{border-color:var(--bad);background:var(--bad-soft)}
 .note.info{border-color:var(--water);background:var(--sunk)}
@@ -1497,11 +1501,13 @@ function boardView(){const off=!sb||isOffice();const day=S.docketDate;const cols
   const placed=dayJobs.filter(j=>jobTime(j)&&cols.some(c=>c.id===jobCol(j)));
   const tray=off?all.filter(j=>openJob(j)&&(!j.info.date||(j.info.date===day&&!placed.includes(j)))).sort((a,b)=>(a.info.date?0:1)-(b.info.date?0:1)):[];
   const sel=S.bSel&&S.jobs[S.bSel];const H=(BD1-BD0)/BSLOT*BPX;
-  const blk=(j,helper)=>{const t=jobTime(j);const top=(Math.max(t.s,BD0)-BD0)/BSLOT*BPX;const h=Math.max(BPX,Math.min(t.s+t.d,BD1)-Math.max(t.s,BD0))/BSLOT*BPX;const ph=jobPhase(j);
-    return `<button type="button" class="bjob ${ph.cls} ${S.bSel===j.id?"on":""} ${helper?"helper":""}" style="top:${top}px;height:${h-2}px" data-bpick="${j.id}"><b>${esc(j.info.customer||"Unnamed")}</b><span>${hm(t.s)}${ampm(t.s)!==ampm(t.s+t.d)?" "+ampm(t.s):""}–${hm(t.s+t.d)} ${ampm(t.s+t.d)}${helper?" · helping":""}</span><span>${esc(j.info.city||j.info.address||"")}</span></button>`};
-  const colHtml=c=>{const mine=placed.filter(j=>jobCol(j)===c.id);const help=dayJobs.filter(j=>jobTime(j)&&(j.crew||[]).some(x=>x.id===c.id));const hrs=mine.reduce((a,j)=>a+jobTime(j).d,0)/60;
+  const blk=(j,helper,ln)=>{const t=jobTime(j);const top=(Math.max(t.s,BD0)-BD0)/BSLOT*BPX;const h=Math.max(BPX,Math.min(t.s+t.d,BD1)-Math.max(t.s,BD0))/BSLOT*BPX;const ph=jobPhase(j);
+    return `<button type="button" class="bjob ${ph.cls} ${S.bSel===j.id?"on":""} ${helper?"helper":""} ${off&&!helper?"drag":""}" style="top:${top}px;height:${h-2}px;${ln?`left:calc(${ln.i/ln.n*100}% + 2px);right:auto;width:calc(${100/ln.n}% - 4px)`:""}" data-bpick="${j.id}">${off&&!helper?`<span class="bgrip" aria-label="Drag to change how long the job takes"></span>`:""}<b>${esc(j.info.customer||"Unnamed")}</b><span>${hm(t.s)}${ampm(t.s)!==ampm(t.s+t.d)?" "+ampm(t.s):""}–${hm(t.s+t.d)} ${ampm(t.s+t.d)}${helper?" · helping":""}</span><span>${esc(j.info.city||j.info.address||"")}</span></button>`};
+  /* overlapping jobs in one column sit side by side */
+  const lanes=list=>{const L=[],out=new Map();list.slice().sort((a,b)=>jobTime(a).s-jobTime(b).s).forEach(j=>{const t=jobTime(j);let i=L.findIndex(e=>e<=t.s);if(i<0){i=L.length;L.push(0)}L[i]=t.s+t.d;out.set(j.id,i)});return {n:Math.max(1,L.length),get:id=>out.get(id)}};
+  const colHtml=c=>{const mine=placed.filter(j=>jobCol(j)===c.id);const LN=lanes(mine);const help=dayJobs.filter(j=>jobTime(j)&&(j.crew||[]).some(x=>x.id===c.id));const hrs=mine.reduce((a,j)=>a+jobTime(j).d,0)/60;
     return `<div class="bcol"><div class="bhead"><b>${esc(c.name)}</b><span class="small muted">${mine.length} job${mine.length===1?"":"s"} · ${hrs%1?hrs.toFixed(1):hrs} h</span></div>
-      <div class="bbody ${sel&&off?"drop":""}" style="height:${H}px" data-bcol="${esc(c.id)}">${sel&&off?Array.from({length:(BD1-BD0)/BSLOT},(_,k)=>`<div class="bslot ${k%2?"":"hr"}" style="top:${k*BPX}px;height:${BPX}px"><span>${hm(BD0+k*BSLOT)}</span></div>`).join(""):""}${mine.map(j=>blk(j,false)).join("")}${help.map(j=>blk(j,true)).join("")}</div></div>`};
+      ${(()=>"")()}<div class="bbody ${sel&&off?"drop":""}" style="height:${H}px" data-bcol="${esc(c.id)}">${sel&&off?Array.from({length:(BD1-BD0)/BSLOT},(_,k)=>`<div class="bslot ${k%2?"":"hr"}" style="top:${k*BPX}px;height:${BPX}px"><span>${hm(BD0+k*BSLOT)}</span></div>`).join(""):""}${mine.map(j=>blk(j,false,LN.n>1?{i:LN.get(j.id),n:LN.n}:null)).join("")}${help.map(j=>blk(j,true)).join("")}</div></div>`};
   const prev=d=>{const x=new Date(day+"T12:00");x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
   const label=new Date(day+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
   return `<div class="card"><div class="row" style="align-items:center;gap:6px"><button class="btn ghost sm" data-bday="${prev(-1)}" aria-label="Previous day">‹</button><b class="spacer" style="text-align:center">${esc(label)}</b><button class="btn ghost sm" data-bday="${prev(1)}" aria-label="Next day">›</button></div>
@@ -1510,8 +1516,8 @@ function boardView(){const off=!sb||isOffice();const day=S.docketDate;const cols
     <div class="row" style="gap:6px;margin-top:6px">${jobTime(sel)?`<button class="btn quiet sm" data-bdur="-30">− 30 min</button><button class="btn quiet sm" data-bdur="30">+ 30 min</button>`:""}<button class="btn quiet sm" data-open="${sel.id}">Open job</button>${sel.info.date?`<button class="btn quiet sm" data-bunsched="1">Unschedule</button>`:""}<button class="btn quiet sm" data-bpick="">Cancel</button></div></div>`:""}
   ${off&&tray.length?`<div class="card"><div class="cardhead"><h2>Waiting to be scheduled</h2><span class="muted small">${tray.length}</span></div><div class="chips">${tray.map(j=>`<button type="button" class="chip ${S.bSel===j.id?"on":""}" aria-pressed="${S.bSel===j.id}" data-bpick="${j.id}">${esc(j.info.customer||"Unnamed")}<span class="small muted"> · ${j.info.date?(j.assign?"no time":"no tech"):"no date"}</span></button>`).join("")}</div></div>`:""}
   <div class="card board"><div class="bwrap"><div class="btimes"><div class="bhead"></div><div style="height:${H}px;position:relative">${Array.from({length:(BD1-BD0)/60},(_,i)=>`<span style="top:${i*2*BPX+(i?0:8)}px">${(BD0/60+i+11)%12+1}<small>${ampm(BD0+i*60)}</small></span>`).join("")}</div></div>${cols.map(colHtml).join("")}</div>
-    <p class="small muted" style="margin:6px 0 0">${off?"Tap a job, then tap a time in any technician's column to move it there. Helpers show as dashed blocks.":"Your jobs for the day. The office moves jobs."}</p></div>`}
-function boardDrop(colId,y){const j=S.bSel&&S.jobs[S.bSel];if(!j)return;const t=jobTime(j)||{d:120};let s0=BD0+Math.floor(y/BPX)*BSLOT;s0=Math.min(s0,BD1-30);
+    <p class="small muted" style="margin:6px 0 0">${off?"Press a job and drag it to a new time or technician, or tap it and then tap a time. Pull the bar at the bottom of a job to make it longer or shorter. Helpers show as dashed blocks.":"Your jobs for the day. The office moves jobs."}</p></div>`}
+function boardDrop(colId,y,id,snap){const j=S.jobs[id||S.bSel];if(!j)return;const t=jobTime(j)||{d:120};let s0=BD0+(snap?Math.round(y/BPX):Math.floor(y/BPX))*BSLOT;s0=Math.max(BD0,Math.min(s0,BD1-30));
   const c=(boardCols()||[]).find(x=>x.id===colId);if(!c)return;
   if(c.p)assignTo(j,c.p);else{j.info.tech=c.name;if(j.assign&&j.assign.name!==c.name)delete j.assign}
   j.info.date=S.docketDate;setJobTime(j,s0,t.d);scheduleSave(j.id);S.bSel=null;rr();toast(`${j.info.customer||"Job"}: ${c.name}, ${j.info.window}`)}
@@ -2991,6 +2997,25 @@ async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
     let r;try{r=await sb.rpc("submit_share",{p_token:SHARE.token,p_items:its.map((i,ix)=>[i.k,sh.picks[ix]]),p_name:name,p_sig:S.cvSig,p_agree:true,p_total:t.total,p_ua:navigator.userAgent||""})}catch(e){r={error:{message:String(e)}}}
     sh.busy=false;if(r.error){rr();toast(String(r.error.message||"Couldn't save. Please try again.").replace(/^P0001:\s*/,""));return}
     x.answer={name,at:(r.data&&r.data.at)||new Date().toISOString(),items:its.map((i,ix)=>[i.k,sh.picks[ix]]),total:t.total};x.status="answered";sh.just=true;render();window.scrollTo(0,0);toast("Thank you! Your answer is saved.");return}}
+/* day board drag (Bradley, Dec 3 2026): press a job and slide it to another time / technician; pull the bar at its
+   bottom to stretch or shrink it (half-hour steps). A tap without moving still picks it up. */
+let BDG=null;
+document.addEventListener("pointerdown",ev=>{const el=ev.target.closest&&ev.target.closest(".bjob.drag");if(!el)return;const col=el.closest("[data-bcol]");if(!col)return;
+  BDG={id:el.dataset.bpick,el,grip:!!ev.target.closest(".bgrip"),x0:ev.clientX,y0:ev.clientY,top0:el.offsetTop,h0:el.offsetHeight,r0:el.getBoundingClientRect(),moved:false,tgt:null}},true);
+document.addEventListener("pointermove",ev=>{const g=BDG;if(!g)return;const dx=ev.clientX-g.x0,dy=ev.clientY-g.y0;
+  if(!g.moved){if(Math.hypot(dx,dy)<6)return;g.moved=true;g.el.classList.add("dragging");try{g.el.setPointerCapture(ev.pointerId)}catch(e){}}
+  ev.preventDefault();
+  if(g.grip){g.el.style.height=Math.max(BPX-2,Math.round((g.h0+dy)/BPX)*BPX-2)+"px";return}
+  g.el.style.transform=`translate(${dx}px,${dy}px)`;g.el.style.pointerEvents="none";
+  const hit=document.elementFromPoint(ev.clientX,ev.clientY);const c=hit&&hit.closest&&hit.closest("[data-bcol]");
+  if(g.tgt!==c){if(g.tgt)g.tgt.classList.remove("target");g.tgt=c;if(c)c.classList.add("target")}
+  const wr=g.el.closest(".bwrap");if(wr){const R=wr.getBoundingClientRect();if(ev.clientX>R.right-30)wr.scrollLeft+=12;else if(ev.clientX<R.left+70)wr.scrollLeft-=12}},{passive:false});
+function bdgEnd(ev,cancel){const g=BDG;BDG=null;if(!g||!g.moved)return;g.el.style.pointerEvents="";if(g.tgt)g.tgt.classList.remove("target");
+  const sup=e=>{e.stopPropagation();e.preventDefault();document.removeEventListener("click",sup,true)};document.addEventListener("click",sup,true);setTimeout(()=>document.removeEventListener("click",sup,true),400);
+  const j=S.jobs[g.id];if(cancel||!j){rr();return}
+  if(g.grip){const t=jobTime(j);if(t){const d=Math.max(30,Math.round((g.el.offsetHeight+2)/BPX)*BSLOT);setJobTime(j,t.s,Math.min(d,BD1-t.s));scheduleSave(j.id);S.bSel=null;rr();toast(`${j.info.customer||"Job"}: ${j.info.window}`)}else rr();return}
+  if(!g.tgt){rr();return}const R=g.tgt.getBoundingClientRect();const top=g.r0.top+(ev.clientY-g.y0)-R.top;boardDrop(g.tgt.dataset.bcol,top,g.id,true)}
+document.addEventListener("pointerup",ev=>bdgEnd(ev,false),true);document.addEventListener("pointercancel",ev=>bdgEnd(ev,true),true);
 /* day board: tapping an empty spot in a technician's column drops the picked-up job there */
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-bcol]");if(!b||ev.target.closest("[data-bpick]")||!S.bSel)return;if(sb&&!isOffice())return;
   const r=b.getBoundingClientRect();boardDrop(b.dataset.bcol,ev.clientY-r.top)},true);
