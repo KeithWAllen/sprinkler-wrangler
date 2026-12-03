@@ -33,6 +33,21 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 3, 2026
 
+### Today page for technicians, with clock in / out
+- **What**: New **Today** tab (first tab; technicians land on it when they sign in). It lists the tech's jobs for
+  today in time order. Each job card shows the time window, customer, address, **status**, a big **gate code**,
+  **🧭 Navigate** (Google Maps directions; iPhones also get Apple Maps), **Call** and **Text**, the office's
+  **job notes** (Problem reported / dispatch notes) and the **customer's notes** from their profile, other crew on the
+  job, and **Open job**. **Time on site**: Clock in unlocks when the phone is within about 800 ft of the property
+  (the address is looked up on the map once; the job's satellite-view spot is used if set). Farther away it says how
+  far ("You're 3.4 mi away"). **Clock in anyway** is there for bad GPS and is marked off site with the distance.
+  Clock out shows the time on site. The office sees each tech's clock in / out times on the job's Details tab.
+- **Where**: Home → Today; job → Details (Time on site)
+- **Check**: Schedule a job for a tech today; on their phone Today shows it; Clock in is greyed out until on site.
+- **Status**: Not checked yet (tested on a demo copy with a fake location)
+- **Who**: Bradley
+- **Code**: Today page
+
 ### Day board: drag, drop and stretch
 - **What**: On the Dispatch day board, press a job and drag it to another time or technician (it snaps to the half
   hour; the board scrolls sideways when you drag to the edge). Pull the bar at the bottom of a job to make it longer

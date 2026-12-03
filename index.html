@@ -135,6 +135,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .bjob b{font-size:.8rem}.bjob.ok{background:var(--accent-soft)}.bjob.warn{background:var(--warn-soft)}.bjob.bad{background:var(--bad-soft)}
 .bjob.helper{border-style:dashed;opacity:.8;left:40%}.bjob.on{outline:3px solid var(--accent);z-index:1}
 .bsel{position:sticky;top:0;z-index:5}
+.tcard a.btn{text-decoration:none}.tcard.live{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}.gatebig{font-size:1.05rem;padding:6px 10px;border-radius:8px;background:var(--warn-soft);color:var(--ink)}.gatebig b{font-size:1.25rem;letter-spacing:.08em;margin-left:6px}
 .bjob.drag{touch-action:none;user-select:none;-webkit-user-select:none}.bjob.dragging{z-index:20;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:none}
 .bgrip{position:absolute;left:0;right:0;bottom:0;height:14px;cursor:ns-resize;display:flex;justify-content:center;align-items:center}
 .bgrip::after{content:"";width:28px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 45%,transparent)}
@@ -1394,13 +1395,13 @@ function invoicesView(){const jobs=Object.values(S.jobs).filter(Boolean);const i
 function homeView(){
   if(S.me&&!isOffice()&&(S.home==="reminders"||S.home==="customers"||S.home==="invoices"))S.home="jobs";
   if(S.home==="invoices"&&!homeView._imp){homeView._imp=1;setTimeout(()=>{homeView._imp=0;importStripePayments()},50)}
-  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
+  const tabs=[["today","Today"],...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
   let body="";
   if(S.mode==="loading"||(S.mode==="db"&&!S.loaded))body=`<div class="card empty"><h2>Loading jobs…</h2><p class="muted">Your saved jobs will appear here.</p></div>`;
-  else if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="inventory")body=inventoryView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
+  else if(S.home==="today")body=todayView();else if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="inventory")body=inventoryView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
   if(S.home==="prices"&&!canSettings())S.home="jobs";
   const side=S.home==="team"||S.home==="import"||S.home==="prices"||S.home==="clients";
-  return `<div class="top"><header class="bar"><div class="wrap">${side?`<button class="iconbtn" data-home="jobs" aria-label="Back to jobs">‹ Jobs</button>`:""}<div style="flex:1;min-width:0"><div class="sub">Sprinkler Wrangler</div><h1>${S.home==="prices"?"Admin settings":S.home==="docket"?"Dispatch":S.home==="upsells"?"Upgrades":S.home==="reminders"?"Reminders":S.home==="customers"?(S.custPick?"New job":"Customers"):S.home==="team"?(isAdmin()?"Team & account":"Your account"):S.home==="import"?"Review saved jobs":S.home==="clients"?"Clients":"Jobs"}</h1></div>
+  return `<div class="top"><header class="bar"><div class="wrap">${side?`<button class="iconbtn" data-home="jobs" aria-label="Back to jobs">‹ Jobs</button>`:""}<div style="flex:1;min-width:0"><div class="sub">Sprinkler Wrangler</div><h1>${S.home==="prices"?"Admin settings":S.home==="today"?"Today":S.home==="docket"?"Dispatch":S.home==="upsells"?"Upgrades":S.home==="reminders"?"Reminders":S.home==="customers"?(S.custPick?"New job":"Customers"):S.home==="team"?(isAdmin()?"Team & account":"Your account"):S.home==="import"?"Review saved jobs":S.home==="clients"?"Clients":"Jobs"}</h1></div>
     ${side||S.custEdit||S.custPick?"":S.home==="customers"&&isOffice()?`<button class="iconbtn" data-newcust="1">+ New customer</button>`:`<button class="iconbtn" data-new="1">+ New job</button>`}${acctChip()}</div></header>
   ${side?"":`<nav class="tabs"><div class="inner">${tabs.map(([k,l])=>`<button class="tab" data-home="${k}" aria-current="${S.home===k}">${l}</button>`).join("")}</div></nav>`}</div>
   <div class="wrap"><main>${banner()}${body}</main></div>`;
@@ -1521,6 +1522,50 @@ function boardDrop(colId,y,id,snap){const j=S.jobs[id||S.bSel];if(!j)return;cons
   const c=(boardCols()||[]).find(x=>x.id===colId);if(!c)return;
   if(c.p)assignTo(j,c.p);else{j.info.tech=c.name;if(j.assign&&j.assign.name!==c.name)delete j.assign}
   j.info.date=S.docketDate;setJobTime(j,s0,t.d);scheduleSave(j.id);S.bSel=null;rr();toast(`${j.info.customer||"Job"}: ${c.name}, ${j.info.window}`)}
+/* ---- Today (Bradley, Dec 3 2026): the technician's day. Their jobs for today in time order, each with Navigate,
+   Call / Text, gate code, the office's job notes and customer notes, and Clock in / out. Clock in unlocks within
+   CLOCK_M metres of the property (address looked up once and kept on the job as j.geo, or the job map's spot);
+   "Clock in anyway" is there for bad GPS and is marked as off-site. Time entries: j.clock [{id,tech,name,in,out,dist,off}]. ---- */
+const CLOCK_M=250;
+function distM(a,b){const R=6371000,r=x=>x*Math.PI/180;const dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const fmtDist=m=>m<300?Math.round(m*3.281)+" ft":(m/1609.34).toFixed(m<16000?1:0)+" mi";
+const jobAddr=j=>[j.info.address,j.info.city,"TX"].filter(Boolean).join(", ");
+const jobSpot=j=>j.geo||(j.map&&j.map.geo&&{lat:j.map.geo.lat,lng:j.map.geo.lng})||null;
+async function ensureGeo(j){if(jobSpot(j)||!j.info.address||!mbToken()||j.geoTried)return jobSpot(j);j.geoTried=true;
+  try{const r=await fetch(`https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(jobAddr(j))}&country=us&limit=1&access_token=${encodeURIComponent(mbToken())}`);const d=await r.json();const f=d&&d.features&&d.features[0];
+    if(f){const [lng,lat]=f.geometry.coordinates;j.geo={lat,lng};scheduleSave(j.id)}}catch(e){}return jobSpot(j)}
+function hereNow(force){if(!navigator.geolocation)return;if(!force&&S.here&&Date.now()-S.here.at<60000)return;if(S.hereBusy)return;S.hereBusy=true;
+  navigator.geolocation.getCurrentPosition(p=>{S.hereBusy=false;S.here={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};if(S.home==="today"&&!S.cur)rr()},
+    e=>{S.hereBusy=false;S.hereErr=e&&e.code===1?"denied":"failed";if(S.home==="today"&&!S.cur)rr()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+const meId=()=>sb&&S.me?S.me.id:"local";
+const openClock=j=>(j.clock||[]).find(c=>c.tech===meId()&&!c.out);
+const hrsMin=ms=>{const m=Math.round(ms/60000);return m<60?m+" min":`${Math.floor(m/60)} h ${m%60} min`};
+function todayView(){const t=today();const mine=Object.values(S.jobs).filter(j=>j.info.date===t&&(!sb||onCrew(j,S.me.id)||(!j.assign&&isOffice()&&false)));
+  mine.sort((a,b)=>((jobTime(a)||{s:9999}).s)-((jobTime(b)||{s:9999}).s));mine.forEach(j=>{if(!jobSpot(j))ensureGeo(j).then(g=>{if(g&&S.home==="today")rr()})});
+  if(mine.length)hereNow(false);
+  const label=new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  return `<div class="card"><div class="cardhead"><h2>${esc(label)}</h2><span class="muted small">${mine.length} job${mine.length===1?"":"s"}</span></div>
+    ${!mine.length?`<p class="muted" style="margin:0">${sb?"No jobs scheduled for you today.":"No jobs scheduled for today."} Jobs the office puts on the Dispatch board for you show up here.</p>`:""}</div>
+  ${mine.map(j=>todayCard(j)).join("")}`}
+function todayCard(j){const i=j.info;const c=S.custs[j.custId]||{};const tel=String(i.phone||c.phone||"").replace(/[^\d+]/g,"");const tm=jobTime(j);
+  const spot=jobSpot(j);const here=S.here;const d=spot&&here?distM(here,spot):null;const near=d!=null&&d<=CLOCK_M+Math.min(150,(here.acc||0));
+  const oc=openClock(j);const mineC=(j.clock||[]).filter(x=>x.tech===meId());const done=mineC.filter(x=>x.out).reduce((a,x)=>a+(x.out-x.in),0);
+  const addr=jobAddr(j);const g=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const cnotes=c.notes||"";const crewTxt=crewNames(j).filter(n=>!(S.me&&n===(S.me.name||""))).join(", ");
+  return `<div class="card tcard ${oc?"live":""}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0">
+      <div class="eyebrow">${tm?esc(i.window||""):"No time set"}${crewTxt?` · with ${esc(crewTxt)}`:""}</div><h2 style="margin:2px 0">${esc(i.customer||"Unnamed")}</h2>
+      <div>${esc([i.address,i.city].filter(Boolean).join(", "))}</div></div><span class="pill ${jobPhase(j).cls}">${esc(jobPhase(j).label)}</span></div>
+    ${i.gate||c.gate?`<div class="gatebig">Gate code <b>${esc(i.gate||c.gate)}</b></div>`:""}
+    <div class="row" style="gap:6px">${addr?`<a class="btn" href="${g}" target="_blank" rel="noopener">🧭 Navigate</a>${ios?`<a class="btn ghost" href="maps://?daddr=${encodeURIComponent(addr)}">Apple Maps</a>`:""}`:""}${tel?`<a class="btn ghost" href="tel:${esc(tel)}">Call</a><a class="btn ghost" href="sms:${esc(tel)}">Text</a>`:""}</div>
+    ${i.notes||cnotes?`<div class="note info small">${i.notes?`<div><b>Office notes:</b> ${esc(i.notes)}</div>`:""}${cnotes?`<div${i.notes?' style="margin-top:4px"':""}><b>Customer notes:</b> ${esc(cnotes)}</div>`:""}</div>`:""}
+    <div class="combo"><h4>Time on site</h4>
+      ${oc?`<p style="margin:0"><b>Clocked in at ${esc(new Date(oc.in).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</b> · ${hrsMin(Date.now()-oc.in)} so far${oc.off?' <span class="pill warn">off site</span>':""}</p><div><button class="btn" data-clockout="${j.id}">Clock out</button></div>`
+      :`${done?`<p class="small muted" style="margin:0">Today so far: ${hrsMin(done)}</p>`:""}
+        <p class="small" style="margin:0">${!spot?(mbToken()&&i.address?"Finding the property on the map…":"This property isn't on the map yet, so your distance can't be checked."):S.hereErr==="denied"?"Location is off for this app. Turn it on in your phone's settings to clock in.":!here?"Checking your location…":near?"<b>You're at the property.</b>":`You're <b>${fmtDist(d)}</b> away. Clock in unlocks when you get there.`}
+        ${spot?` <button class="linkbtn small" data-herenow="1">Check again</button>`:""}</p>
+        <div class="row" style="gap:6px"><button class="btn" data-clockin="${j.id}" ${near||!spot?"":"disabled"}>Clock in</button>${spot&&!near&&here?`<button class="btn quiet sm" data-clockin="${j.id}" data-anyway="1">Clock in anyway</button>`:""}</div>`}
+    </div>
+    <div><button class="btn ghost" data-open="${j.id}">Open job</button></div></div>`}
 function docketView(){if(S.dockMode!=="route")return `<div class="chips" style="margin-bottom:8px"><button class="chip" aria-pressed="true">Day board</button><button class="chip" data-dockmode="route">Route &amp; load</button></div>`+boardView();
   return `<div class="chips" style="margin-bottom:8px"><button class="chip" data-dockmode="board">Day board</button><button class="chip" aria-pressed="true">Route &amp; load</button></div>`+docketRoute()}
 function docketRoute(){
@@ -1646,6 +1691,7 @@ function detailsTab(j){const i=j.info;const miss=missingCustomer(j);const tel=St
     ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}${(j.crew||[]).length?" · with "+esc((j.crew||[]).map(c=>sb&&S.me&&c.id===S.me.id?"you":c.name).join(", ")):""}</div>`:""}
     ${!(j.revs||[]).length&&i.date&&i.date>today()?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Scheduled for ${esc(new Date(i.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</b>, today is ${esc(new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}. Today's work is recorded as today's audit.</div>`:""}
     ${miss.length?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Needed for the report:</b> ${esc(miss.join(", "))}</div>`:""}
+    ${(j.clock||[]).length?`<div class="small"><b>Time on site:</b> ${(j.clock||[]).map(c=>`${esc(c.name||"Tech")} ${esc(new Date(c.in).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}–${c.out?esc(new Date(c.out).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})):"now"} (${hrsMin((c.out||Date.now())-c.in)})${c.off?` <span class="pill warn">clocked in off site${c.dist!=null?", "+fmtDist(c.dist)+" away":""}</span>`:""}`).join(" · ")}</div>`:""}
     <div class="custdetails">${dispatchTab()}</div></div>`}
 function custBar(j){const i=j.info;const miss=missingCustomer(j);const tel=String(i.phone||"").replace(/[^\d+]/g,"");const open=!!S.showDetails;
   return `<div class="card custbar ${miss.length?"need":""}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;min-width:0">
@@ -4417,7 +4463,7 @@ async function afterSignIn(session){
   if(!p.name&&metaName){await sb.from("profiles").update({name:metaName}).eq("id",u.id);p.name=metaName}
   S.me={id:u.id,email:u.email,name:p.name||"",role:p.role,admin:!!p.is_admin,chief:!!(p.is_admin&&p.is_chief),canDel:!!(p.is_admin&&p.can_delete),account:(u.user_metadata||{}).account||"",approved:!!p.approved,custId:p.cust_id||""};
   try{const r=await sb.rpc("is_platform");S.me.platform=!r.error&&r.data===true}catch(e){S.me.platform=false}
-  if(p.role==="tech"){S.home=S.restoredHome||(S.me.admin?"customers":"jobs");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport();let tr=false;try{tr=sessionStorage.getItem("sw.training")==="1"}catch(e){}if(tr)enterTraining(true)}
+  if(p.role==="tech"){S.home=S.restoredHome||(S.me.admin?"customers":"today");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport();let tr=false;try{tr=sessionStorage.getItem("sw.training")==="1"}catch(e){}if(tr)enterTraining(true)}
   else if(p.approved||SHOW_PORTAL){S.mode="portal";S.portal={list:null,view:null};render();loadPortal()}
   else{S.mode="auth";S.auth=Object.assign(S.auth,{step:"waiting",busy:false,err:"",msg:""});render()}
 }
@@ -4940,6 +4986,12 @@ app.addEventListener("click",ev=>{
   if(d.dockmode){S.dockMode=d.dockmode;rr();return}
   if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
   if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
+  if(d.herenow){hereNow(true);toast("Checking your location…");return}
+  if(d.clockin){const jj=S.jobs[d.clockin];if(!jj)return;const spot=jobSpot(jj);const h=S.here;const dist=spot&&h?Math.round(distM(h,spot)):null;
+    if(openClock(jj)){toast("Already clocked in");return}
+    (jj.clock=jj.clock||[]).push({id:uid("ck"),tech:meId(),name:(S.me&&S.me.name)||jj.info.tech||"",in:Date.now(),dist,off:!!d.anyway,gps:h?{lat:h.lat,lng:h.lng,acc:Math.round(h.acc||0)}:null});
+    scheduleSave(jj.id);rr();toast(d.anyway?"Clocked in (marked off site)":"Clocked in");return}
+  if(d.clockout){const jj=S.jobs[d.clockout];const c=jj&&openClock(jj);if(c){c.out=Date.now();scheduleSave(jj.id);rr();toast("Clocked out · "+hrsMin(c.out-c.in))}return}
   if(d.locked){toast("On hold until a backflow preventer is installed. See the Status tab.");return}
   if(d.tab){if(bfHold(j||{})&&HOLD_TABS.has(d.tab)){toast("On hold until a backflow preventer is installed. See the Status tab.");return}S.tab=d.tab;S.drawLine=null;render();window.scrollTo(0,0);return}
   if(!j)return;
