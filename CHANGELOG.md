@@ -44,7 +44,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Assign yourself a job, open it from Jobs: the arrival page shows; Clock in opens the job.
 - **Status**: Not checked yet (tested on a demo copy)
 - **Who**: Bradley
-- **Code**: Arrival page
+- **Code**: e00a5d8
 
 ### Today page for technicians, with clock in / out
 - **What**: New **Today** tab (first tab; technicians land on it when they sign in). It lists the tech's jobs for
