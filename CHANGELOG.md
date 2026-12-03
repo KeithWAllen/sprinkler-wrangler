@@ -43,7 +43,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   it reads 2:00–5:00 PM.
 - **Status**: Not checked yet (tested on a demo copy with a mouse; needs a try on a phone)
 - **Who**: Bradley
-- **Code**: Day board drag
+- **Code**: 85cb58a
 
 ### Dispatch day board
 - **What**: The **Dispatch** tab (was "Dispatch docket") opens on a **Day board** like Jobber / Housecall Pro /
