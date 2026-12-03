@@ -43,7 +43,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Add a second tech; both phones open the job; one edits Zone 1, the other Zone 2: both edits stay.
 - **Status**: Not checked yet (merge tested on Claude's copy; crew picker needs the live team list)
 - **Who**: Bradley
-- **Code**: Crew on a job
+- **Code**: c4e6100
 
 ## Dec 2, 2026
 
