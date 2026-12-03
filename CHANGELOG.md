@@ -41,6 +41,9 @@ If something breaks, the Code numbers show exactly which change to look at or un
   Clock in takes them into the job; **Go to the job without clocking in** skips it. While clocked in, the job's
   Details tab shows "You're clocked in since …" with **Clock out**; the office sees everyone's times there.
 - **Where**: Jobs → tap a job you're assigned to
+- **Fix (Dec 3)**: It only came up when the job was opened from the Jobs list, not when the app reopened straight into
+  the job after a refresh. Now it comes up the first time the job opens in a session, any way it is opened (and again
+  each time it is opened from the list) until the tech clocks in.
 - **Check**: Assign yourself a job, open it from Jobs: the arrival page shows; Clock in opens the job.
 - **Status**: Not checked yet (tested on a demo copy)
 - **Who**: Bradley

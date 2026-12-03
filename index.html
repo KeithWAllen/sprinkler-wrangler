@@ -1678,6 +1678,7 @@ function jobView(){
   <div class="wrap"><main>${banner()}${custSummary(j)||`<div class="card need"><div class="eyebrow">Customer details missing</div>${customerFields()}</div>`}${ctlSetupForm("What controller is on site?",true)}
     ${canDeleteJob(j)?`<div class="card sunk"><div class="row"><div class="spacer small muted">Started this by mistake?</div>${delBtn("job:"+j.id,"Delete job")}</div></div>`:""}</main></div>`}
   if(S.tab==="dispatch")S.tab="details";if(S.tab==="twowire"&&!has2w(j))S.tab="controllers";
+  S.arrSeen=S.arrSeen||{};if(!S.arrSeen[j.id]){S.arrSeen[j.id]=1;if(isMyArrival(j))S.arrive=j.id}
   if(S.arrive===j.id&&isMyArrival(j))return arrivalView(j);
   const v={details:()=>detailsTab(j),score:scoreTab,map:mapTab,mainline:mainlineTab,controllers:controllersTab,twowire:twoWireTab,zones:zonesTab,estimate:estimateTab,report:reportTab,upsells:upsellsTab,invoice:invoiceTab,completion:completionTab}[S.tab]();
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
