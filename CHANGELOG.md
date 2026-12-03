@@ -33,6 +33,15 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 3, 2026
 
+### Dispatch tab moved left of Jobs
+- **What**: Home tabs now read Customers, Dispatch, Jobs, Invoices, Reminders, Inventory (technicians: Dispatch, Jobs,
+  Inventory).
+- **Where**: Home screen tab row
+- **Check**: Dispatch sits just left of Jobs.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Dispatch tab order
+
 ### Arrival page when the technician opens their job (replaces the Today tab)
 - **What**: No Today tab. When the assigned technician (lead or crew) opens one of their open jobs and isn't clocked
   in, a full page comes up first, like the old controller setup page: time window, customer, address, status, big gate

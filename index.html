@@ -1395,7 +1395,7 @@ function invoicesView(){const jobs=Object.values(S.jobs).filter(Boolean);const i
 function homeView(){
   if(S.me&&!isOffice()&&(S.home==="reminders"||S.home==="customers"||S.home==="invoices"))S.home="jobs";
   if(S.home==="invoices"&&!homeView._imp){homeView._imp=1;setTimeout(()=>{homeView._imp=0;importStripePayments()},50)}
-  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
+  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["docket","Dispatch"],["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
   let body="";
   if(S.mode==="loading"||(S.mode==="db"&&!S.loaded))body=`<div class="card empty"><h2>Loading jobs…</h2><p class="muted">Your saved jobs will appear here.</p></div>`;
   if(S.home==="today")S.home="jobs";if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="inventory")body=inventoryView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
