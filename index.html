@@ -688,6 +688,21 @@ function scheduleSave(id){
   const j=S.jobs[id];if(!j)return;j.updatedAt=Date.now();j.info.status=jobStatus(j);dirty[id]=true;
   clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),700);
 }
+/* Two people on one job (Bradley, Dec 3 2026): before saving, fetch the job as it is on the server and merge in
+   whatever the other person changed since we last saw it (jobBase = the last server copy we had). Changes to different
+   things both survive; if both changed the very same field, this device's value wins. Lists of items with an id
+   (zones, controllers, mainlines, payments, decoders…) are merged item by item. */
+const jobBase={};
+const jEq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);
+const idList=a=>Array.isArray(a)&&a.length>0&&a.every(x=>isObj(x)&&x.id!=null);
+function merge3(b,m,t){
+  if(jEq(m,b))return t;if(jEq(t,b)||jEq(m,t))return m;
+  if(isObj(m)&&isObj(t)){const o={};const bb=isObj(b)?b:{};new Set(Object.keys(m).concat(Object.keys(t))).forEach(k=>{const v=merge3(bb[k],m[k],t[k]);if(v!==undefined)o[k]=v});return o}
+  if((idList(m)||idList(t))&&Array.isArray(m)&&Array.isArray(t)){const bm=new Map((Array.isArray(b)?b:[]).filter(isObj).map(x=>[x.id,x]));const tm=new Map(t.map(x=>[x.id,x]));const mm=new Set(m.map(x=>x.id));const out=[];
+    m.forEach(x=>{if(tm.has(x.id))out.push(merge3(bm.get(x.id),x,tm.get(x.id)));else if(!bm.has(x.id)||!jEq(x,bm.get(x.id)))out.push(x)});
+    t.forEach(x=>{if(mm.has(x.id))return;if(!bm.has(x.id)||!jEq(x,bm.get(x.id)))out.push(x)});return out}
+  return m}
 async function flush(id){
   if(saving[id]){return}
   const j=S.jobs[id];if(!j){dirty[id]=false;return}
@@ -695,7 +710,10 @@ async function flush(id){
   if(S.mode==="local"){const all=LS.get(KP()+"jobs")||{};all[id]=j;if(!LS.set(KP()+"jobs",all))toast("This device is out of storage space");return}
   if(S.mode!=="db"||S.ro)return;
   saving[id]=true;
-  try{await db.doc("jobs/"+id).set(JSON.parse(JSON.stringify(j)))}
+  try{let out=JSON.parse(JSON.stringify(j));
+    if(jobBase[id]){try{const sv=await db.doc("jobs/"+id).get();const theirs=sv.exists?sv.data():null;
+      if(theirs&&!jEq(theirs,jobBase[id])){out=merge3(jobBase[id],out,theirs);out.updatedAt=Date.now();S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(out)));if(S.cur===id&&!ME.open){render.keep=true;renderKeepFocus()}}}catch(e){}}
+    await db.doc("jobs/"+id).set(out);jobBase[id]=out}
   catch(e){handleWriteErr(e)}
   finally{saving[id]=false;if(dirty[id])flush(id)}
 }
@@ -755,9 +773,13 @@ function canDelete(){return isChief()||(!S.training&&!!(S.me&&S.me.admin&&S.me.c
 function canSettings(){return !S.training&&(!sb||!!(S.me&&S.me.admin))}
 function isOffice(){return !sb||!!(S.me&&S.me.admin)}
 function canDeleteJob(j){if(S.training||!sb)return true;if(canDelete())return true;return !!(S.me&&j.createdBy===S.me.id&&!j.controllers.length&&!(j.revs||[]).length)}
-function myJob(j){if(!sb||isOffice())return true;return !j.assign||j.assign.id===S.me.id||j.createdBy===S.me.id}
+/* Crew (Bradley, Dec 3 2026): a job has a lead technician (j.assign) and optional helpers (j.crew). Everyone on the
+   crew sees the job, gets the new-job alert and can work it at the same time (saves are merged, see mergeJob). */
+const onCrew=(j,id)=>!!id&&((j.assign&&j.assign.id===id)||(j.crew||[]).some(c=>c.id===id));
+const crewNames=j=>[(j.assign||{}).name].concat((j.crew||[]).map(c=>c.name)).filter(Boolean);
+function myJob(j){if(!sb||isOffice())return true;return !j.assign||onCrew(j,S.me.id)||j.createdBy===S.me.id}
 function techList(){return (S.team&&S.team.people||[]).filter(p=>p.role==="tech")}
-function assignTo(j,p){j.assign={id:p.id,name:p.name||String(p.email).split("@")[0],email:p.email};j.info.tech=j.assign.name}
+function assignTo(j,p){j.assign={id:p.id,name:p.name||String(p.email).split("@")[0],email:p.email};j.info.tech=j.assign.name;if(j.crew)j.crew=j.crew.filter(c=>c.id!==p.id)}
 let pTimer=null;
 function savePricing(){if(!isAdmin()||S.training)return;clearTimeout(pTimer);pTimer=setTimeout(async()=>{
   if(S.mode==="db"&&!S.pricingLoaded){pTimer=null;savePricing();return}
@@ -795,7 +817,7 @@ async function boot(){
       const data=ch.doc.data();
       const prev=S.jobs[id];
       if(prev&&prev.updatedAt>=data.updatedAt&&ch.type!=="added")continue;
-      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));changed=true;
+      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));jobBase[id]=JSON.parse(JSON.stringify(data));changed=true;
     }
     S.loaded=true;
     snapRender(changed||first);
@@ -1412,7 +1434,7 @@ function clientCard(co,ix){const st=CO_STATUS.find(x=>x[0]===co.status)||CO_STAT
    Every word typed must appear somewhere in the record: name, address, city, phone (digits), email, customer #, job # or invoice #. */
 function qNorm(t){return String(t||"").toLowerCase()}
 function qMatch(hay,q){q=qNorm(q).trim();if(!q)return true;const h=qNorm(hay);const hd=h.replace(/\D/g,"");return q.split(/\s+/).every(w=>h.includes(w)||(w.replace(/\D/g,"").length>=3&&hd.includes(w.replace(/\D/g,""))))}
-function jobHay(j){const i=j.info||{};return [i.customer,i.address,i.city,i.phone,i.email,jobTitle(j),(j.inv||{}).no,(j.estDoc||{}).no,i.tech,(j.assign||{}).name,(S.custs[j.custId]||{}).custNo].join(" ")}
+function jobHay(j){const i=j.info||{};return [i.customer,i.address,i.city,i.phone,i.email,jobTitle(j),(j.inv||{}).no,(j.estDoc||{}).no,i.tech,crewNames(j).join(" "),(S.custs[j.custId]||{}).custNo].join(" ")}
 function searchBox(key,ph){const v=(S.q||{})[key]||"";return `<div class="qwrap"><input type="search" class="qbox" id="q-${key}" data-q="${key}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" autocomplete="off">${v?`<button class="qclear" data-qclear="${key}" aria-label="Clear search">✕</button>`:""}</div>`}
 function moreBtn(key,shown,total){return total>shown?`<div style="text-align:center;margin:8px 0"><button class="btn ghost sm" data-more="${key}">Show ${Math.min(50,total-shown)} more (${shown} of ${total})</button></div>`:""}
 function jobsList(){
@@ -1420,8 +1442,8 @@ function jobsList(){
   const open=all.filter(j=>j.info.status!=="Completed"&&j.info.status!=="Declined");
   const F={open:["Open",j=>open.includes(j)],hold:["On hold",j=>bfHold(j)],waiting:["Waiting",j=>j.outcome==="waiting"||(jobStatus(j)==="Audited"&&!j.outcome)],approved:["Approved",j=>j.outcome==="approved"&&!(j.completion&&j.completion.issuedAt)],completed:["Completed",j=>jobStatus(j)==="Completed"],toinv:["To invoice",j=>{const s0=invState(j);return (jobStatus(j)==="Completed"||(j.outcome==="declined"&&diagAmt(j)>0))&&(!s0||s0==="draft")}],unpaid:["Unpaid",j=>["sent","partial","pastdue"].includes(invState(j))],all:["All",j=>true]};
   if(!F[S.filter])S.filter="open";const q=(S.q||{}).jobs||"";const tech=S.techF||"";
-  const techs=[...new Set(all.map(j=>(j.assign&&j.assign.name)||j.info.tech).filter(Boolean))].sort();
-  const filtered=all.filter(F[S.filter][1]).filter(j=>!tech||((j.assign&&j.assign.name)||j.info.tech)===tech).filter(j=>qMatch(jobHay(j),q));
+  const techs=[...new Set(all.flatMap(j=>crewNames(j).length?crewNames(j):[j.info.tech]).filter(Boolean))].sort();
+  const filtered=all.filter(F[S.filter][1]).filter(j=>!tech||crewNames(j).concat([j.info.tech]).includes(tech)).filter(j=>qMatch(jobHay(j),q));
   const lim=(S.lim||{}).jobs||50;const list=filtered.slice(0,lim);
   if(!all.length)return `<div class="card empty">
     <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><path d="M28 6c0 0-14 16-14 26a14 14 0 0 0 28 0C42 22 28 6 28 6z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 33a7 7 0 0 0 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
@@ -1549,13 +1571,15 @@ function missingCustomer(j){const m=REQ.filter(([p])=>!String(getP(j,p)||"").tri
 function customerFields(){return `<div class="grid2">${fld("Customer name *","info.customer","text",'autocomplete="name"')}${fld("Phone","info.phone","tel")}${fld("Email","info.email","email")}${fld("Gate / access code","info.gate")}</div>
   <div class="grid2">${fld("Street address *","info.address")}${fld("City *","info.city")}</div>${SHOW_JOB_TERMS?termsAgreeBlock(job()):remOptOut(job())}<p class="small muted">* Required, plus a phone or email${SHOW_JOB_TERMS?" and the terms agreement":""}, before the report can be produced.${sb&&SHOW_PORTAL?" The customer signs in with this email to see their reports and invoices.":""}</p>`}
 function assignSel(j){if(!S.team){loadTeam();return `<label class="f"><span>Assigned technician</span><select disabled><option>Loading team…</option></select></label>`}
-  const ts=techList();return `<label class="f"><span>Assigned technician</span><select data-assign="1" id="assign-sel">${j.assign?"":'<option value="">Pick a technician</option>'}${ts.map(p=>`<option value="${esc(p.id)}" ${j.assign&&j.assign.id===p.id?"selected":""}>${esc(p.name||p.email)}</option>`).join("")}</select></label>`}
+  const ts=techList();const crew=j.crew||[];const free=ts.filter(p=>!onCrew(j,p.id));
+  return `<label class="f"><span>Lead technician</span><select data-assign="1" id="assign-sel">${j.assign?"":'<option value="">Pick a technician</option>'}${ts.map(p=>`<option value="${esc(p.id)}" ${j.assign&&j.assign.id===p.id?"selected":""}>${esc(p.name||p.email)}</option>`).join("")}</select></label>
+  <div class="f"><span>Also on this job</span><div class="chips">${crew.map(c=>`<button type="button" class="chip" aria-pressed="true" data-crewdel="${esc(c.id)}" title="Remove from the job">${esc(c.name)} ✕</button>`).join("")}${j.assign&&free.length?`<select data-crewadd="1" style="max-width:180px"><option value="">+ Add a technician</option>${free.map(p=>`<option value="${esc(p.id)}">${esc(p.name||p.email)}</option>`).join("")}</select>`:crew.length?"":`<span class="small muted">${j.assign?"No other technicians to add":"Pick the lead first"}</span>`}</div></div>`}
 /* Job details get their own tab left of Mainline (Bradley, Dec 2 2026): job status, customer and the details form,
    no longer stacked on top of every audit page. */
 function detailsTab(j){const i=j.info;const miss=missingCustomer(j);const tel=String(i.phone||"").replace(/[^\d+]/g,"");
   return `${stageBar(j)}<div class="card custbar ${miss.length?"need":""}"><b>${esc(i.customer||"No customer yet")}</b>
     <div class="small">${i.propLabel?esc(i.propLabel)+": ":""}${esc([i.address,i.city].filter(Boolean).join(", "))}${i.gate?` · <b>Gate ${esc(i.gate)}</b>`:""}${tel?` · <a href="tel:${esc(tel)}">${esc(i.phone)}</a>`:""}${i.window?" · "+esc(i.window):""}</div>
-    ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}</div>`:""}
+    ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}${(j.crew||[]).length?" · with "+esc((j.crew||[]).map(c=>sb&&S.me&&c.id===S.me.id?"you":c.name).join(", ")):""}</div>`:""}
     ${!(j.revs||[]).length&&i.date&&i.date>today()?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Scheduled for ${esc(new Date(i.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</b>, today is ${esc(new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}. Today's work is recorded as today's audit.</div>`:""}
     ${miss.length?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Needed for the report:</b> ${esc(miss.join(", "))}</div>`:""}
     <div class="custdetails">${dispatchTab()}</div></div>`}
@@ -1565,7 +1589,7 @@ function custBar(j){const i=j.info;const miss=missingCustomer(j);const tel=Strin
     <div class="small">${i.propLabel?esc(i.propLabel)+": ":""}${esc([i.address,i.city].filter(Boolean).join(", "))}${i.gate?` · <b>Gate ${esc(i.gate)}</b>`:""}${tel?` · <a href="tel:${esc(tel)}">${esc(i.phone)}</a>`:""}${i.window?" · "+esc(i.window):""}</div>
     ${billOn(i.billTo)?`<div class="small">Bill to: <b>${esc(billLine(i.billTo))}</b></div>`:""}
     ${i.notes?`<div class="small"><b>Problem reported:</b> ${esc(i.notes)}</div>`:""}
-    ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}</div>`:""}
+    ${j.assign?`<div class="small muted">${sb&&S.me&&j.assign.id===S.me.id?"Assigned to you":"Assigned to "+esc(j.assign.name)}${(j.crew||[]).length?" · with "+esc((j.crew||[]).map(c=>sb&&S.me&&c.id===S.me.id?"you":c.name).join(", ")):""}</div>`:""}
     ${!(j.revs||[]).length&&i.date&&i.date>today()?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Scheduled for ${esc(new Date(i.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</b>, today is ${esc(new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))}. Today's work is recorded as today's audit.</div>`:""}
     ${miss.length?`<div class="small" style="color:var(--warn-ink,#8a5a00)"><b>Needed for the report:</b> ${esc(miss.join(", "))}</div>`:""}</div>
     <button class="btn ${open?"":"ghost"} sm" data-showdetails="1" aria-expanded="${open}">${open?"Close":"Details"}</button></div>
@@ -4269,7 +4293,7 @@ function startDb(d){
       if(saving[id]||dirty[id])continue;
       const data=ch.doc.data();const prev=S.jobs[id];
       if(prev&&prev.updatedAt>=data.updatedAt&&ch.type!=="added")continue;
-      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));changed=true;
+      S.jobs[id]=normalizeJob(JSON.parse(JSON.stringify(data)));jobBase[id]=JSON.parse(JSON.stringify(data));changed=true;
     }
     if(!S.loaded){S.loaded=true;ensureCustNos();migrateLegacyCusts();setTimeout(()=>{importStripePayments();importShareResponses()},1500)}
     snapRender(changed||first);
@@ -4453,9 +4477,9 @@ function notifList(){const L=[];if(!sb||!S.me||S.training||S.mode!=="db")return 
     const nc=Object.values(S.jobs).filter(j=>j.info&&!j.info.customer&&!j.info.address).length;
     if(nc)L.push({t:`${nc} job${nc===1?"":"s"} missing customer details`,s:"Shown on the Customers tab",b:`<button class="btn ghost sm" data-notgo="customers">Open</button>`})}
   {const seen=seenMap();const latest={};(S.responses||[]).forEach(r=>{if(!latest[r.job_id])latest[r.job_id]=r});
-    Object.values(latest).forEach(r=>{const j=S.jobs[r.job_id];if(!j||seen["resp:"+r.id])return;if(!isOffice()&&!(j.assign&&j.assign.id===S.me.id))return;
+    Object.values(latest).forEach(r=>{const j=S.jobs[r.job_id];if(!j||seen["resp:"+r.id])return;if(!isOffice()&&!onCrew(j,S.me.id))return;
       L.push({t:`${j.info.customer||"Customer"} ${r.choice==="decline"?"said not right now":"approved "+CHOICE_L[r.choice]}`,s:`${jobTitle(j)} · ${new Date(r.created_at).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`,b:`<button class="btn sm" data-open="${j.id}">Open</button>`})})}
-  const seen=seenMap();Object.values(S.jobs).filter(j=>j.assign&&j.assign.id===S.me.id&&!seen[j.id]&&j.createdBy!==S.me.id&&j.info.status!=="Completed"&&j.info.status!=="Declined").forEach(j=>L.push({t:`New job: ${jobTitle(j)}`,s:`${j.info.customer||"Customer"}${j.info.date?" · "+new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):""}`,b:`<button class="btn sm" data-open="${j.id}">Open</button>`}));
+  const seen=seenMap();Object.values(S.jobs).filter(j=>onCrew(j,S.me.id)&&!seen[j.id]&&j.createdBy!==S.me.id&&j.info.status!=="Completed"&&j.info.status!=="Declined").forEach(j=>L.push({t:`New job: ${jobTitle(j)}`,s:`${j.info.customer||"Customer"}${j.info.date?" · "+new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):""}`,b:`<button class="btn sm" data-open="${j.id}">Open</button>`}));
   return L}
 function bellChip(){if(!sb||!S.me||S.mode!=="db")return "";const L=notifList();
   return `<div class="acct"><button class="bellbtn" data-bell="1" aria-expanded="${!!S.bellOpen}" aria-label="Notifications${L.length?": "+L.length+" new":""}"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.5L4.5 15v1h15v-1L18 12.5V9a6 6 0 0 0-6-6zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21z" fill="currentColor"/></svg>${L.length?`<span class="bellct">${L.length}</span>`:""}</button>
@@ -4682,6 +4706,7 @@ app.addEventListener("change",ev=>{
   if(t.dataset.csmodst!=null&&S.ctlDraft){S.ctlDraft.modules[+t.dataset.csmodst].status=t.value;rr();return}
   if(t.dataset.cs&&S.ctlDraft){S.ctlDraft[t.dataset.cs]=t.value;if(t.dataset.cs==="line"){S.ctlDraft.variant="";S.ctlDraft.modules=[];applyCtlSpec(S.ctlDraft,S.ctlDraft.brand)}if(t.dataset.csrr){rr();return}if(t.dataset.cs==="zones"){const n=Math.max(1,Math.min(99,num(t.value)||1));S.ctlDraft.drip=S.ctlDraft.drip.filter(z=>z<=n);S.ctlDraft.zones=n;rr()}return}
   if(t.dataset.terms&&job()){const j=job();if(t.checked)Object.assign(j.info,{termsAgreed:true,termsVer:termsVer(),termsAt:Date.now()});else{j.info.termsAgreed=false;delete j.info.termsAt}scheduleSave(S.cur);rr();return}
+  if(t.dataset.crewadd&&job()){const j=job();const p=techList().find(x=>x.id===t.value);if(p&&!onCrew(j,p.id)){j.crew=(j.crew||[]).concat([{id:p.id,name:p.name||String(p.email).split("@")[0],email:p.email}]);scheduleSave(S.cur);rr();toast(`${p.name||p.email} added to the job`)}return}
   if(t.dataset.assign&&job()){const j=job();const p=techList().find(x=>x.id===t.value);if(p){assignTo(j,p);try{localStorage.setItem("irr.lastAssign",p.id)}catch(e){}scheduleSave(S.cur);rr()}return}
   if(t.dataset.cfcheck&&S.custEdit){setNested(S.custEdit,t.dataset.cfcheck,t.checked);if(t.dataset.cfcheck==="billTo.on")rr();return}
   if(t.dataset.pfcheck&&S.propEdit){setNested(S.propEdit.p,t.dataset.pfcheck,t.checked);rr();return}
@@ -4889,6 +4914,7 @@ app.addEventListener("click",ev=>{
   if(d.addctl){const c=newController(j.controllers.length+1);c.zones="";j.controllers.push(c);S.tab="controllers";scheduleSave(S.cur);render();setTimeout(()=>{const cs=document.querySelectorAll('main [data-camctx^="controllers."]');const el=cs[cs.length-1];if(el)el.scrollIntoView({block:"start"})},50);toast(c.name+" added");return}
   if(d.addprog!=null){const c=j.controllers[+d.addprog];const used=c.programs.map(p=>p.name);let n=PROGS.find(x=>!used.includes(x));if(!n){let k=1;while(used.includes(String(k))&&k<50)k++;n=String(k)}c.programs.push({id:uid("p"),name:n,starts:"",days:[],seasonal:100,runtimes:{}});scheduleSave(S.cur);rr();return}
   if(d.addzone){const z=newZone(j);if(S.zoneOpen){const cur=j.zones.find(x=>x.id===S.zoneOpen);if(cur){z.ctl=cur.ctl;const used=j.zones.filter(x=>x.ctl===cur.ctl).map(x=>+x.num);let n=1;while(used.includes(n))n++;z.num=String(n);z.soil=cur.soil}}j.zones.push(z);S.zoneOpen=z.id;scheduleSave(S.cur);rr();return}
+  if(d.crewdel!=null&&j){j.crew=(j.crew||[]).filter(c=>c.id!==d.crewdel);scheduleSave(S.cur);rr();return}
   if(d.zfold!=null){S.zonesFold=!S.zonesFold;rr();return}
   if(d.zone){S.zoneOpen=d.znav?d.zone:S.zoneOpen===d.zone?null:d.zone;rr();if(d.znav)window.scrollTo(0,0);return}
   if(d.skipsetup){j.setupDone=true;S.ctlDraft=null;S.tab="mainline";scheduleSave(S.cur);render();window.scrollTo(0,0);toast("Job saved. Set up the controller on the Controllers tab when you're on site");return}

@@ -31,6 +31,20 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 3, 2026
+
+### Several technicians on one job
+- **What**: Details tab → Dispatch now has **Lead technician** plus **Also on this job**: add more technicians
+  (tap a name to take them off). Everyone on the crew sees the job in their Jobs list and Dispatch docket and gets the
+  new-job alert; the Jobs list technician filter finds the job under any of them. To work together safely, saving a job
+  now merges in what the other person saved: two people editing different zones, mainlines, controllers, payments or
+  fields at the same time both keep their work (if both change the very same field, the last one to save wins).
+- **Where**: Job → Details → Dispatch
+- **Check**: Add a second tech; both phones open the job; one edits Zone 1, the other Zone 2: both edits stay.
+- **Status**: Not checked yet (merge tested on Claude's copy; crew picker needs the live team list)
+- **Who**: Bradley
+- **Code**: Crew on a job
+
 ## Dec 2, 2026
 
 ### Bank, check and cash discount
