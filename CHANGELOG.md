@@ -46,7 +46,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Schedule a job for a tech today; on their phone Today shows it; Clock in is greyed out until on site.
 - **Status**: Not checked yet (tested on a demo copy with a fake location)
 - **Who**: Bradley
-- **Code**: Today page
+- **Code**: c85aa25
 
 ### Day board: drag, drop and stretch
 - **What**: On the Dispatch day board, press a job and drag it to another time or technician (it snaps to the half
