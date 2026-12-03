@@ -48,7 +48,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
   job's Details show that date, tech and window.
 - **Status**: Not checked yet (tested on a demo copy)
 - **Who**: Bradley
-- **Code**: c12797e
+- **Code**: c12797e, cdeb39e
 
 ### Several technicians on one job
 - **What**: Details tab → Dispatch now has **Lead technician** plus **Also on this job**: add more technicians
