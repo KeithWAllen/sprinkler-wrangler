@@ -123,6 +123,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pill.warn{background:var(--warn-soft);color:var(--warn)}
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill.neutral{background:var(--sunk);color:var(--muted)}
+.board{padding:8px}.bwrap{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.btimes{position:sticky;left:0;z-index:2;background:var(--card,#fff);flex:0 0 52px}.btimes span{position:absolute;left:0;font-size:.7rem;color:var(--muted);transform:translateY(-50%)}
+.bcol{flex:0 0 150px;border-left:1px solid var(--line)}.bhead{height:40px;padding:2px 6px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line)}
+.bbody{position:relative;background:repeating-linear-gradient(to bottom,transparent 0,transparent 25px,var(--line) 25px,var(--line) 26px)}
+.bbody.drop{background-color:var(--accent-soft);cursor:copy}
+.bjob{position:absolute;left:3px;right:3px;border-radius:8px;border:1px solid var(--line);background:var(--sunk);text-align:left;padding:3px 6px;overflow:hidden;display:flex;flex-direction:column;gap:1px;font-size:.75rem;line-height:1.15;color:inherit}
+.bjob b{font-size:.8rem}.bjob.ok{background:var(--accent-soft)}.bjob.warn{background:var(--warn-soft)}.bjob.bad{background:var(--bad-soft)}
+.bjob.helper{border-style:dashed;opacity:.8;left:40%}.bjob.on{outline:3px solid var(--accent);z-index:1}
+.bsel{position:sticky;top:0;z-index:5}
 .note{border-left:4px solid var(--warn);background:var(--warn-soft);padding:9px 12px;border-radius:0 8px 8px 0;font-size:.92rem}
 .note.bad{border-color:var(--bad);background:var(--bad-soft)}
 .note.info{border-color:var(--water);background:var(--sunk)}
@@ -1378,13 +1387,13 @@ function invoicesView(){const jobs=Object.values(S.jobs).filter(Boolean);const i
 function homeView(){
   if(S.me&&!isOffice()&&(S.home==="reminders"||S.home==="customers"||S.home==="invoices"))S.home="jobs";
   if(S.home==="invoices"&&!homeView._imp){homeView._imp=1;setTimeout(()=>{homeView._imp=0;importStripePayments()},50)}
-  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch docket"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
+  const tabs=[...(isOffice()?[["customers","Customers"]]:[]),["jobs","Jobs"],...(isOffice()?[["invoices","Invoices"]]:[]),...(isOffice()?[["reminders","Reminders"]]:[]),["docket","Dispatch"],["inventory","Inventory"],...(SHOW_UPSELLS?[["upsells","Upgrades"]]:[])];
   let body="";
   if(S.mode==="loading"||(S.mode==="db"&&!S.loaded))body=`<div class="card empty"><h2>Loading jobs…</h2><p class="muted">Your saved jobs will appear here.</p></div>`;
   else if(S.home==="jobs")body=jobsList();else if(S.home==="docket")body=docketView();else if(S.home==="inventory")body=inventoryView();else if(S.home==="upsells")body=upsellPipeline();else if(S.home==="reminders")body=remindersView();else if(S.home==="customers")body=customersView();else if(S.home==="invoices")body=invoicesView();else if(S.home==="team"&&sb)body=teamView();else if(S.home==="import"&&sb)body=importView();else if(S.home==="clients"&&sb)body=clientsView();else body=pricesView();
   if(S.home==="prices"&&!canSettings())S.home="jobs";
   const side=S.home==="team"||S.home==="import"||S.home==="prices"||S.home==="clients";
-  return `<div class="top"><header class="bar"><div class="wrap">${side?`<button class="iconbtn" data-home="jobs" aria-label="Back to jobs">‹ Jobs</button>`:""}<div style="flex:1;min-width:0"><div class="sub">Sprinkler Wrangler</div><h1>${S.home==="prices"?"Admin settings":S.home==="docket"?"Dispatch docket":S.home==="upsells"?"Upgrades":S.home==="reminders"?"Reminders":S.home==="customers"?(S.custPick?"New job":"Customers"):S.home==="team"?(isAdmin()?"Team & account":"Your account"):S.home==="import"?"Review saved jobs":S.home==="clients"?"Clients":"Jobs"}</h1></div>
+  return `<div class="top"><header class="bar"><div class="wrap">${side?`<button class="iconbtn" data-home="jobs" aria-label="Back to jobs">‹ Jobs</button>`:""}<div style="flex:1;min-width:0"><div class="sub">Sprinkler Wrangler</div><h1>${S.home==="prices"?"Admin settings":S.home==="docket"?"Dispatch":S.home==="upsells"?"Upgrades":S.home==="reminders"?"Reminders":S.home==="customers"?(S.custPick?"New job":"Customers"):S.home==="team"?(isAdmin()?"Team & account":"Your account"):S.home==="import"?"Review saved jobs":S.home==="clients"?"Clients":"Jobs"}</h1></div>
     ${side||S.custEdit||S.custPick?"":S.home==="customers"&&isOffice()?`<button class="iconbtn" data-newcust="1">+ New customer</button>`:`<button class="iconbtn" data-new="1">+ New job</button>`}${acctChip()}</div></header>
   ${side?"":`<nav class="tabs"><div class="inner">${tabs.map(([k,l])=>`<button class="tab" data-home="${k}" aria-current="${S.home===k}">${l}</button>`).join("")}</div></nav>`}</div>
   <div class="wrap"><main>${banner()}${body}</main></div>`;
@@ -1459,7 +1468,53 @@ function jobsList(){
     <div class="amt">${j.info.propType==="commercial"?'<span class="pill neutral">Commercial</span>':""}${phasePill(j)}${(()=>{const inv=j.inv||{};const billed=inv.kind==="invoice"&&inv.no;const amt=billed?num(inv.amount!=null?inv.amount:invoiceEstimate(j).total):e.total;
       return `<span class="num" style="font-weight:700">${money(amt)}</span>${billed?`<div class="small muted">invoice</div>`:j.outcome==="declined"?`<div class="small muted">estimate, declined</div>`:""}`})()}</div></button>`}).join("")||`<p class="muted">${q?"No jobs match your search.":"No jobs here. Try All."}</p>`}</div>${moreBtn("jobs",list.length,filtered.length)}`;
 }
-function docketView(){
+/* ---- Dispatch day board (Bradley, Dec 3 2026), like Jobber / Housecall Pro / ServiceTitan: one column per technician,
+   7 AM–7 PM in half hours, jobs as blocks sized by their time. Tap a job to pick it up, tap a time in any column to drop
+   it there (sets date, start, technician). Unscheduled / unassigned jobs wait in the tray. Admins move jobs; technicians
+   see the board read-only. A job's time lives in info.start ("08:00") + info.dur (minutes); the arrival window text is
+   kept in step. ---- */
+const BD0=7*60,BD1=19*60,BSLOT=30,BPX=26;
+const hm=m=>{const h=Math.floor(m/60),mi=m%60;return `${(h+11)%12+1}:${String(mi).padStart(2,"0")}`};
+const ampm=m=>(Math.floor(m/60)>=12?"PM":"AM");
+function jobTime(j){const i=j.info||{};if(i.start&&/^\d{1,2}:\d\d$/.test(i.start)){const [h,m]=i.start.split(":").map(Number);return {s:h*60+m,d:num(i.dur)||120}}
+  const w=/(\d{1,2})(?::(\d\d))?\s*(am|pm|a|p)?\s*[–-]\s*(\d{1,2})(?::(\d\d))?\s*(am|pm|a|p)?/i.exec(i.window||"");if(!w)return null;
+  const pm2=/p/i.test(w[6]||w[3]||""),pm1=w[3]?/p/i.test(w[3]):pm2;let a=(+w[1]%12)+(pm1?12:0),b=(+w[4]%12)+(pm2?12:0);if(!w[3]&&!pm2&&a<7)a+=12;if(b<=a)b+=12;
+  const s0=a*60+(+w[2]||0),e0=b*60+(+w[5]||0);return {s:s0,d:Math.max(30,e0-s0)}}
+function setJobTime(j,s0,d){j.info.start=`${String(Math.floor(s0/60)).padStart(2,"0")}:${String(s0%60).padStart(2,"0")}`;j.info.dur=d;
+  const e=s0+d;j.info.window=`${hm(s0)}${ampm(s0)!==ampm(e)?" "+ampm(s0):""}–${hm(e)} ${ampm(e)}`}
+function boardCols(){const off=!sb||isOffice();if(sb&&!S.team){loadTeam();return null}
+  let cols=sb?techList().map(p=>({id:p.id,name:p.name||String(p.email).split("@")[0],p})):[...new Set(Object.values(S.jobs).map(j=>(j.assign||{}).name||j.info.tech).filter(Boolean))].map(n=>({id:"n:"+n,name:n}));
+  if(!cols.length)cols=[{id:"n:Technician",name:"Technician"}];
+  if(sb&&!off)cols=cols.filter(c=>c.id===S.me.id);return cols}
+const jobCol=j=>j.assign?j.assign.id:(j.info.tech?"n:"+j.info.tech:"");
+const openJob=j=>!["Completed","Declined"].includes(jobStatus(j));
+function boardView(){const off=!sb||isOffice();const day=S.docketDate;const cols=boardCols();
+  if(!cols)return `<div class="card"><p class="muted" style="margin:0">Loading the team…</p></div>`;
+  const all=Object.values(S.jobs).filter(myJob);const dayJobs=all.filter(j=>j.info.date===day);
+  const placed=dayJobs.filter(j=>jobTime(j)&&cols.some(c=>c.id===jobCol(j)));
+  const tray=off?all.filter(j=>openJob(j)&&(!j.info.date||(j.info.date===day&&!placed.includes(j)))).sort((a,b)=>(a.info.date?0:1)-(b.info.date?0:1)):[];
+  const sel=S.bSel&&S.jobs[S.bSel];const H=(BD1-BD0)/BSLOT*BPX;
+  const blk=(j,helper)=>{const t=jobTime(j);const top=(Math.max(t.s,BD0)-BD0)/BSLOT*BPX;const h=Math.max(BPX,Math.min(t.s+t.d,BD1)-Math.max(t.s,BD0))/BSLOT*BPX;const ph=jobPhase(j);
+    return `<button type="button" class="bjob ${ph.cls} ${S.bSel===j.id?"on":""} ${helper?"helper":""}" style="top:${top}px;height:${h-2}px" data-bpick="${j.id}"><b>${esc(j.info.customer||"Unnamed")}</b><span>${hm(t.s)}${ampm(t.s)!==ampm(t.s+t.d)?" "+ampm(t.s):""}–${hm(t.s+t.d)} ${ampm(t.s+t.d)}${helper?" · helping":""}</span><span>${esc(j.info.city||j.info.address||"")}</span></button>`};
+  const colHtml=c=>{const mine=placed.filter(j=>jobCol(j)===c.id);const help=dayJobs.filter(j=>jobTime(j)&&(j.crew||[]).some(x=>x.id===c.id));const hrs=mine.reduce((a,j)=>a+jobTime(j).d,0)/60;
+    return `<div class="bcol"><div class="bhead"><b>${esc(c.name)}</b><span class="small muted">${mine.length} job${mine.length===1?"":"s"} · ${hrs%1?hrs.toFixed(1):hrs} h</span></div>
+      <div class="bbody ${sel&&off?"drop":""}" style="height:${H}px" data-bcol="${esc(c.id)}">${mine.map(j=>blk(j,false)).join("")}${help.map(j=>blk(j,true)).join("")}</div></div>`};
+  const prev=d=>{const x=new Date(day+"T12:00");x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
+  const label=new Date(day+"T12:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
+  return `<div class="card"><div class="row" style="align-items:center;gap:6px"><button class="btn ghost sm" data-bday="${prev(-1)}" aria-label="Previous day">‹</button><b class="spacer" style="text-align:center">${esc(label)}</b><button class="btn ghost sm" data-bday="${prev(1)}" aria-label="Next day">›</button></div>
+    <div class="row" style="gap:6px;margin-top:6px"><input type="date" data-docket="1" value="${esc(day)}" style="flex:1"><button class="btn quiet sm" data-bday="${today()}">Today</button></div></div>
+  ${sel&&off?`<div class="note info small bsel"><b>Moving: ${esc(sel.info.customer||"Unnamed")}</b>${jobTime(sel)?` (${Math.round(jobTime(sel).d/30)/2} h)`:""}. Tap a time in a technician's column.
+    <div class="row" style="gap:6px;margin-top:6px">${jobTime(sel)?`<button class="btn quiet sm" data-bdur="-30">− 30 min</button><button class="btn quiet sm" data-bdur="30">+ 30 min</button>`:""}<button class="btn quiet sm" data-open="${sel.id}">Open job</button>${sel.info.date?`<button class="btn quiet sm" data-bunsched="1">Unschedule</button>`:""}<button class="btn quiet sm" data-bpick="">Cancel</button></div></div>`:""}
+  ${off&&tray.length?`<div class="card"><div class="cardhead"><h2>Waiting to be scheduled</h2><span class="muted small">${tray.length}</span></div><div class="chips">${tray.map(j=>`<button type="button" class="chip ${S.bSel===j.id?"on":""}" aria-pressed="${S.bSel===j.id}" data-bpick="${j.id}">${esc(j.info.customer||"Unnamed")}<span class="small muted"> · ${j.info.date?(j.assign?"no time":"no tech"):"no date"}</span></button>`).join("")}</div></div>`:""}
+  <div class="card board"><div class="bwrap"><div class="btimes"><div class="bhead"></div><div style="height:${H}px;position:relative">${Array.from({length:(BD1-BD0)/60},(_,i)=>`<span style="top:${i*2*BPX}px">${hm(BD0+i*60)} ${ampm(BD0+i*60)}</span>`).join("")}</div></div>${cols.map(colHtml).join("")}</div>
+    <p class="small muted" style="margin:6px 0 0">${off?"Tap a job, then tap a time in any technician's column to move it there. Helpers show as dashed blocks.":"Your jobs for the day. The office moves jobs."}</p></div>`}
+function boardDrop(colId,y){const j=S.bSel&&S.jobs[S.bSel];if(!j)return;const t=jobTime(j)||{d:120};let s0=BD0+Math.floor(y/BPX)*BSLOT;s0=Math.min(s0,BD1-30);
+  const c=(boardCols()||[]).find(x=>x.id===colId);if(!c)return;
+  if(c.p)assignTo(j,c.p);else{j.info.tech=c.name;if(j.assign&&j.assign.name!==c.name)delete j.assign}
+  j.info.date=S.docketDate;setJobTime(j,s0,t.d);scheduleSave(j.id);S.bSel=null;rr();toast(`${j.info.customer||"Job"}: ${c.name}, ${j.info.window}`)}
+function docketView(){if(S.dockMode!=="route")return `<div class="chips" style="margin-bottom:8px"><button class="chip" aria-pressed="true">Day board</button><button class="chip" data-dockmode="route">Route &amp; load</button></div>`+boardView();
+  return `<div class="chips" style="margin-bottom:8px"><button class="chip" data-dockmode="board">Day board</button><button class="chip" aria-pressed="true">Route &amp; load</button></div>`+docketRoute()}
+function docketRoute(){
   const day=Object.values(S.jobs).filter(myJob).filter(j=>j.info.date===S.docketDate).sort((a,b)=>(a.info.window||"").localeCompare(b.info.window||""));
   const load={};
   day.forEach(j=>buildEstimate(j).lines.filter(l=>l.m).forEach(l=>{const k=l.key?PRICE_DEFAULTS[l.key].l:l.label;const u=l.unit;const key=k+"|"+u;load[key]=load[key]||{label:k,unit:u,qty:0,jobs:new Set()};load[key].qty+=l.qty;load[key].jobs.add(j.info.customer||"Unnamed")}));
@@ -2933,6 +2988,9 @@ async function shareClick(d){const sh=S.sh;const x=sh.d;if(!x)return;
     let r;try{r=await sb.rpc("submit_share",{p_token:SHARE.token,p_items:its.map((i,ix)=>[i.k,sh.picks[ix]]),p_name:name,p_sig:S.cvSig,p_agree:true,p_total:t.total,p_ua:navigator.userAgent||""})}catch(e){r={error:{message:String(e)}}}
     sh.busy=false;if(r.error){rr();toast(String(r.error.message||"Couldn't save. Please try again.").replace(/^P0001:\s*/,""));return}
     x.answer={name,at:(r.data&&r.data.at)||new Date().toISOString(),items:its.map((i,ix)=>[i.k,sh.picks[ix]]),total:t.total};x.status="answered";sh.just=true;render();window.scrollTo(0,0);toast("Thank you! Your answer is saved.");return}}
+/* day board: tapping an empty spot in a technician's column drops the picked-up job there */
+document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-bcol]");if(!b||ev.target.closest("[data-bpick]")||!S.bSel)return;if(sb&&!isOffice())return;
+  const r=b.getBoundingClientRect();boardDrop(b.dataset.bcol,ev.clientY-r.top)},true);
 document.addEventListener("click",ev=>{if(S.mode!=="share")return;const t=ev.target.closest("[data-shpick],[data-shall],[data-shconfirm],[data-shpay],[data-shprint],[data-cvclear]");if(!t)return;ev.preventDefault();ev.stopPropagation();shareClick(t.dataset)},true);
 function invPreviewJob(j){return Object.assign({},j,{inv:Object.assign({},j.inv||{},{kind:"invoice"})})}
 function invoiceTab(){if(!bizReady())return `<div class="card"><p class="small muted" style="margin:0">Loading business details…</p></div>`;const j=job();const miss=missingCustomer(j);const bm=bizMissing();const inv=j.inv||{};const cur=currentRev(j);const revs=j.revs||[];
@@ -4849,6 +4907,11 @@ app.addEventListener("click",ev=>{
   if(d.remdone||d.remsent){const [ck,rid]=(d.remdone||d.remsent).split("|");const c=customers().find(x=>x.key===ck);if(c){const lj=c.jobs[0];lj.reminders=Object.assign({},lj.reminders||{},{[rid]:Date.now()});scheduleSave(lj.id);if(d.remdone){rr();toast("Marked handled")}else setTimeout(rr,400)}if(d.remdone)return}
   if(d.ltier!=null){if(!isAdmin())return;const i=d.ltier.lastIndexOf("|");const key=d.ltier.slice(0,i),t=d.ltier.slice(i+1);S.pricing._lineTiers=Object.assign({},S.pricing._lineTiers||{});S.pricing._lineTiers[key]=t||"none";savePricing();rr();return}
   if(d.tier!=null){if(!isAdmin())return;const [bn,t]=d.tier.split("|");S.pricing._brandTiers=Object.assign({},S.pricing._brandTiers||{});S.pricing._brandTiers[bn]=t||"none";savePricing();rr();return}
+  if(d.bpick!=null){if(!(!sb||isOffice())){if(d.bpick){S.cur=d.bpick;S.tab="details";render();window.scrollTo(0,0)}return}S.bSel=d.bpick&&S.bSel!==d.bpick?d.bpick:null;rr();return}
+  if(d.bday){S.docketDate=d.bday;rr();return}
+  if(d.dockmode){S.dockMode=d.dockmode;rr();return}
+  if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
+  if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
   if(d.locked){toast("On hold until a backflow preventer is installed. See the Status tab.");return}
   if(d.tab){if(bfHold(j||{})&&HOLD_TABS.has(d.tab)){toast("On hold until a backflow preventer is installed. See the Status tab.");return}S.tab=d.tab;S.drawLine=null;render();window.scrollTo(0,0);return}
   if(!j)return;

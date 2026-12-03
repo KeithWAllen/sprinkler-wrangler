@@ -33,6 +33,21 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 3, 2026
 
+### Dispatch day board
+- **What**: The **Dispatch** tab (was "Dispatch docket") opens on a **Day board** like Jobber / Housecall Pro /
+  ServiceTitan: one column per technician, 7 AM–7 PM in half hours, each job a colored block sized by its time, with
+  each tech's job count and hours. ‹ / › / Today / date picker to change day. **Waiting to be scheduled** lists open
+  jobs with no date, no tech or no time. Tap a job, then tap a time in any tech's column: it moves there (date, start,
+  technician; the arrival window updates to match). While a job is picked up: −30 / +30 min, Open job, Unschedule,
+  Cancel. Helpers on a crew show as dashed blocks in their column. Technicians see only their own column, read-only.
+  The old route list and truck load list are under **Route & load**.
+- **Where**: Home → Dispatch
+- **Check**: Pick a job from "Waiting to be scheduled", tap 9:00 in a tech's column: the block appears there and the
+  job's Details show that date, tech and window.
+- **Status**: Not checked yet (tested on a demo copy)
+- **Who**: Bradley
+- **Code**: Dispatch day board
+
 ### Several technicians on one job
 - **What**: Details tab → Dispatch now has **Lead technician** plus **Also on this job**: add more technicians
   (tap a name to take them off). Everyone on the crew sees the job in their Jobs list and Dispatch docket and gets the
