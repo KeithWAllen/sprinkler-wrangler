@@ -46,7 +46,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Say "no", "spray", "four", "replace two nozzles", "done", "none": Zone shows 2 × replace 4" spray nozzle.
 - **Status**: Not checked yet (tested on a demo copy with a simulated voice)
 - **Who**: Bradley
-- **Code**: Talk-through audit
+- **Code**: 94d5066
 
 ## Dec 3, 2026
 
