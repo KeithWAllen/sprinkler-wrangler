@@ -44,7 +44,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Turn it on, do the training, then use 🎙 on the Zones tab; words it missed before should come through.
 - **Status**: Not checked yet (tested on a demo copy with a simulated voice)
 - **Who**: Bradley
-- **Code**: Voice control setting and voice training
+- **Code**: 0a444a8
 
 ### Talk-through hears you better, plus tap answers
 - **What**: Bradley: "it seems to have a hard time understanding me". It now waits a moment after it stops talking
