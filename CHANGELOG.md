@@ -31,6 +31,23 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 4, 2026
+
+### Talk-through audit (voice)
+- **What**: A 🎙 button on the Zones tab (bottom left). Tap it and the app reads each question out loud and fills in
+  what you say, zone by zone: "Zone 2. Is it fully working?" (yes → next zone) → "What's wrong with it?" (won't turn
+  on, won't shut off, low pressure, broken, leak, misting) → "What head types?" (spray, rotor, MP, shrub, drip,
+  bubbler) → "What sizes?" (4 / 6 / 12) → "What repairs?" (e.g. "replace two nozzles and raise one four inch spray
+  head", "replace one six inch rotor"; it repeats back what it added; say "done") → "Valve repair? Solenoid, rebuild,
+  replace, or none" → next zone. Anytime: "stop", "skip", "repeat", "undo", "next zone", "zone 7". A bar shows the
+  question and what it heard, with Repeat / Skip / Undo / Stop buttons. Repairs drop map pins like tapping +.
+  Uses the phone's own speech (Chrome on Android, Safari on iPhone); works through a Bluetooth headset.
+- **Where**: Job → Zones → 🎙
+- **Check**: Say "no", "spray", "four", "replace two nozzles", "done", "none": Zone shows 2 × replace 4" spray nozzle.
+- **Status**: Not checked yet (tested on a demo copy with a simulated voice)
+- **Who**: Bradley
+- **Code**: Talk-through audit
+
 ## Dec 3, 2026
 
 ### Dispatch tab moved left of Jobs

@@ -223,6 +223,11 @@ tr.sec td{background:var(--sunk);font-family:var(--display);font-weight:700;font
 .me-pal{display:flex;gap:6px;overflow-x:auto;align-items:center;padding-bottom:2px;scrollbar-width:thin}
 .me-sep{flex:none;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 2px 0 6px}
 .me-pal .tool{min-height:44px}
+.micfab{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;border:0;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.micfab.on{background:var(--bad);animation:micpulse 1.4s infinite}@keyframes micpulse{50%{box-shadow:0 0 0 10px rgba(200,60,60,.25)}}
+.vobar{position:fixed;left:8px;right:8px;bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:21;background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.vobar .vq{font-weight:700}.vobar .vh{font-size:.85rem;color:var(--muted);margin-top:4px}
+@media print{.micfab,.vobar{display:none!important}}
 .camfab{touch-action:none;user-select:none;-webkit-user-select:none;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 @media print{.camfab{display:none!important}}
 .phstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:-2px}
@@ -1684,7 +1689,7 @@ function jobView(){
   return `<div class="top"><header class="bar"><div class="wrap"><button class="iconbtn" data-back="1" aria-label="Back to jobs">‹ Jobs</button>
     <div style="flex:1;min-width:0"><div class="sub">${jobTitle(j)?esc(jobTitle(j))+" · ":""}${j.info.propType==="commercial"?"Commercial":"Residential"} · ${esc(jobPhase(j).label)}${(j.revs||[]).length?" · "+(currentRev(j)?"Rev "+revNo(currentRev(j).n):"Changed since Rev "+revNo(j.revs[j.revs.length-1].n)):""}</div><h1>${esc(j.info.customer||("Job · "+(j.info.date?new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"new")))}</h1></div>${jobMenu(j)}${acctChip()}</div></header>
   <nav class="tabs"><div class="inner">${(()=>{const dn={};jobSteps(j).forEach(s=>dn[s.k]=s.done);const hold=bfHold(j);return tabs.map(([k,l,c])=>{const st=k==="details"?(miss.length?"need":"done"):k in dn?(dn[k]?"done":"need"):"";if(hold&&HOLD_TABS.has(k))return `<button class="tab tab-locked" data-locked="${k}" aria-disabled="true" title="On hold: no backflow preventer">🔒 ${l}</button>`;return `<button class="tab ${st?"tab-"+st:""}" data-tab="${k}" aria-current="${S.tab===k}">${st==="done"?'<span class="tabok" aria-label="complete">✓</span>':st==="need"?'<span class="tabdot" aria-label="needs details"></span>':""}${l}${c?`<span class="ct">${c}</span>`:""}</button>`}).join("")})()}</div></nav></div>
-  <div class="wrap"><main>${banner()}${v}${guideBar(j)}</main></div>${camFab(j)}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
+  <div class="wrap"><main>${banner()}${v}${guideBar(j)}</main></div>${camFab(j)}${micFab(j)}${S.custView?custViewHtml(j):""}${S.bfConfirm?bfConfirmModal():""}`;
 }
 const REQ=[["info.customer","Customer name"],["info.address","Street address"],["info.city","City"]];
 function missingCustomer(j){const m=REQ.filter(([p])=>!String(getP(j,p)||"").trim()).map(r=>r[1]);if(!String(j.info.phone||"").trim()&&!String(j.info.email||"").trim())m.push("Phone or email");if(SHOW_JOB_TERMS&&!j.info.termsAgreed)m.push("Terms of Service agreement");return m}
@@ -4267,6 +4272,87 @@ function camPosStyle(){if(!CAMPOS)return "";const x=Math.max(4,Math.min(innerWid
   const end=ev=>{if(!st||ev.pointerId!==st.id)return;if(moved){const r=st.f.getBoundingClientRect();CAMPOS={x:r.left/innerWidth,y:r.top/innerHeight};try{localStorage.setItem("sw.camPos",JSON.stringify(CAMPOS))}catch(e){}}st=null};
   document.addEventListener("pointerup",end,true);document.addEventListener("pointercancel",end,true);
   document.addEventListener("click",ev=>{if(moved&&ev.target.closest&&ev.target.closest(".camfab")){ev.preventDefault();ev.stopPropagation();moved=false}},true)})();
+
+/* ---- Talk-through audit (Bradley, Dec 4 2026). 🎙 on the Zones tab: the app reads each question out loud and fills in
+   the spoken answer, zone by zone: working? → what's wrong → head types → sizes → repairs (loop, "done" to finish) →
+   valve repair → next zone. Anytime: "stop", "skip", "repeat", "undo", "next zone", "zone 7". Uses the phone's own
+   speech (Chrome on Android, Safari on iPhone); works through a Bluetooth headset. ---- */
+const VO={on:false,stage:"",zid:"",q:"",heard:"",last:null,miss:0};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const NUMW={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,twenty:20};
+function micFab(j){if(!j||S.custView||S.tab!=="zones")return "";
+  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
+  <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":"Talk through the zones"}">🎙</button>`}
+let voRec=null;
+function voSay(text,cb){VO.q=text;VO.heard="";VO.listening=false;rr();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/(\d+)"/g,"$1 inch").replace(/\(|\)/g,", "));u.lang="en-US";u.rate=1.05;u.onend=()=>{if(VO.on&&cb)cb()};u.onerror=()=>{if(VO.on&&cb)cb()};speechSynthesis.speak(u)}catch(e){if(cb)cb()}}
+function voListen(){if(!VO.on)return;try{if(voRec)voRec.abort()}catch(e){}
+  const r=new SR();voRec=r;r.lang="en-US";r.interimResults=false;r.maxAlternatives=3;let got=false;
+  r.onresult=e=>{got=true;const alts=[...e.results[0]].map(a=>a.transcript.toLowerCase().trim());VO.heard=alts[0];VO.listening=false;voHandle(alts)};
+  r.onerror=e=>{if(e.error==="not-allowed"){voStop();toast("Allow the microphone for this site to use voice");}};
+  r.onend=()=>{if(!VO.on||got)return;VO.miss++;if(VO.miss>=2){VO.listening=false;VO.q=VO.q.replace(/ \(tap 🎙.*$/,"");voSay("I didn't catch that. Say it again.",voListen);VO.miss=0}else voListen()};
+  VO.listening=true;rr();try{r.start()}catch(e){}}
+function voStop(){VO.on=false;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}try{if(voRec)voRec.abort()}catch(e){}rr()}
+function voStart(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}
+  const j=job();if(!j||!j.zones.length){toast("Add the zones first (Controllers tab, number of zones)");return}
+  const z=j.zones.find(x=>x.id===S.zoneOpen)||voZones(j).find(x=>!x.works)||voZones(j)[0];VO.on=true;VO.miss=0;voGo(z,"works")}
+const voZones=j=>j.zones.slice().sort((a,b)=>ctlName(j,a.ctl).localeCompare(ctlName(j,b.ctl))||num(a.num)-num(b.num)||num(a.vno)-num(b.vno));
+const voZ=()=>{const j=job();return j&&j.zones.find(z=>z.id===VO.zid)};
+const zName=z=>`Zone ${z.num}${z.vno?" valve "+z.vno:""}`;
+function voGo(z,stage){if(!z){voSay("All zones are done.",()=>voStop());return}VO.zid=z.id;VO.stage=stage;S.zoneOpen=z.id;S.zonesFold=true;const j=job();
+  const sized=z.types.filter(t=>SIZED.includes(t));
+  const Q={works:`${zName(z)}. Is it fully working?`,symptoms:"What's wrong with it?",types:"What head types?",sizes:"What sizes? Four, six or twelve inch.",
+    repairs:"What repairs? For example, replace two nozzles. Say done when finished.",valve:"Valve repair? Solenoid, rebuild, replace, or none."}[stage];
+  if(stage==="sizes"&&!sized.length)return voGo(z,"repairs");
+  voSay(Q,voListen)}
+function voNextZone(){const j=job();const L=voZones(j);const i=L.findIndex(z=>z.id===VO.zid);const n=L.slice(i+1).find(z=>!z.works)||L.slice(i+1)[0];voGo(n,"works")}
+const voNext={works:"symptoms",symptoms:"types",types:"sizes",sizes:"repairs",repairs:"valve",valve:null};
+function voAdvance(){const z=voZ();const nx=voNext[VO.stage];if(!nx){voSay(`${zName(z)} done.`,voNextZone);return}voGo(z,nx)}
+const has=(t,...w)=>w.some(x=>new RegExp("\\b"+x+"\\b").test(t));
+function voNum(t){const m=t.match(/\b(\d+)\b/);if(m)return +m[1];for(const w of t.split(/\s+/))if(NUMW[w]!=null&&w!=="for"&&w!=="to"&&w!=="too"&&w!=="a"&&w!=="an")return NUMW[w];return null}
+function voHandle(alts){const t=alts[0];const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
+  if(has(t,"stop","quit","cancel","exit"))return voStop();
+  if(has(t,"repeat","say again"))return voGo(z,VO.stage);
+  if(has(t,"undo","take that back"))return voUndo();
+  if(/\bnext zone\b/.test(t))return voNextZone();
+  {const m=t.match(/\bzone (\d+|\w+)\b/);if(m&&VO.stage!=="repairs"){const n=/^\d+$/.test(m[1])?+m[1]:NUMW[m[1]];const zz=n&&voZones(j).find(x=>+x.num===n&&!x.vno);if(zz)return voGo(zz,"works")}}
+  if(has(t,"skip","next"))return voAdvance();
+  const set=(path,v)=>{VO.last={path,old:JSON.parse(JSON.stringify(getP(j,path)===undefined?null:getP(j,path)))};setP(j,path,v);scheduleSave(S.cur)};
+  const zi=j.zones.indexOf(z),b=`zones.${zi}`;
+  if(VO.stage==="works"){
+    if(has(t,"no","nope","not","isn't","isnt","doesn't","broken","bad"))  {set(b+".works","no");return voGo(z,"symptoms")}
+    if(has(t,"yes","yeah","yep","yup","working","good","works","correct","fine"))  {set(b+".works","yes");return voSay(`${zName(z)} working.`,voNextZone)}
+    return voSay("Say yes or no.",voListen)}
+  if(VO.stage==="symptoms"){const m=[["noon",["won't turn on","not turning on","no water","won't come on","not coming on","doesn't come on"]],["nooff",["won't shut off","won't turn off","stays on","doesn't shut off"]],["lowpress",["low pressure","poor coverage","weak","coverage"]],["broken",["broken","missing"]],["leak",["leak","leaking","soggy","wet"]],["mist","mist|misting|overspray".split("|")]];
+    const pick=m.filter(([,w])=>w.some(x=>t.includes(x))).map(x=>x[0]);set(b+".symptoms",[...new Set((z.symptoms||[]).concat(pick.length?pick:["other"]))]);
+    return voSay(`Got it: ${pick.length?pick.map(k=>SYMPTOMS.find(s=>s[0]===k)[1]).join(", "):"other"}.`,()=>voGo(z,"types"))}
+  if(VO.stage==="types"){const m=[["spray",["spray","sprays","pop up","popup"]],["mp",["mp","m p","rotator","rotators","empty"]],["rotor",["rotor","rotors","rotary"]],["shrub",["shrub","riser","risers"]],["drip",["drip"]],["bubbler",["bubbler","bubblers"]],["cap",["cap"]]];
+    const pick=m.filter(([,w])=>w.some(x=>has(t,x))).map(x=>x[0]);if(!pick.length)return voSay("Say spray, rotor, MP, shrub, drip or bubbler.",voListen);
+    set(b+".types",[...new Set(z.types.concat(pick))]);return voSay(pick.map(k=>HEAD_TYPES.find(h=>h[0]===k)[1]).join(" and ")+".",()=>voGo(z,"sizes"))}
+  if(VO.stage==="sizes"){const pick=[];if(has(t,"4","four","for"))pick.push("4");if(has(t,"6","six"))pick.push("6");if(has(t,"12","twelve"))pick.push("12");
+    if(!pick.length)return voSay("Say four, six or twelve inch.",voListen);set(b+".sizes",[...new Set(z.sizes.concat(pick))]);return voSay(pick.join(" and ")+" inch.",()=>voGo(z,"repairs"))}
+  if(VO.stage==="repairs"){if(has(t,"done","that's it","thats it","nothing","none","no","finished","that's all"))return voAdvance();
+    const parts=t.split(/\band\b|,|\bthen\b/).map(x=>x.trim()).filter(Boolean);const said=[];VO.lastMany=[];
+    for(const ph of parts){const r=voRepair(z,ph);if(!r){continue}const path=`${b}.acts.${r.key}`;const old=num(getP(j,path));VO.lastMany.push({path,old});setP(j,path,old+r.q);
+      z.actPins=z.actPins||{};const L=z.actPins[r.key]=z.actPins[r.key]||[];for(let k=0;k<r.q;k++)L.push(pinRepair(`${zTag(z)} · ${actName(r.key).split(" (")[0]}`,`Zone ${z.num}: ${actName(r.key)}`));said.push(`${r.q} ${actName(r.key)}`)}
+    VO.last=null;scheduleSave(S.cur);
+    if(!said.length)return voSay("I didn't get a repair. Try: replace two nozzles, or raise one head. Or say done.",voListen);
+    return voSay(`Added ${said.join(", ")}. Anything else?`,voListen)}
+  if(VO.stage==="valve"){const a=has(t,"solenoid")?"sol":has(t,"rebuild","diaphragm")?"rebuild":has(t,"replace","new valve")?"replace":has(t,"none","no","nothing","good")?"none":"";
+    if(!a)return voSay("Say solenoid, rebuild, replace, or none.",voListen);set(b+".valve.action",a);if(a!=="none"){z.valve.actionAuto=false}
+    return voSay(a==="none"?"No valve work.":`Valve: ${{sol:"replace solenoid",rebuild:"rebuild",replace:"replace valve"}[a]}.`,voAdvance)}}
+function voRepair(z,ph){const q=voNum(ph)||1;
+  const sizedT=z.types.filter(t=>SIZED.includes(t));
+  let t=has(ph,"rotor","rotors")?"rotor":has(ph,"mp","rotator","rotators")?"mp":has(ph,"spray","sprays")?"spray":has(ph,"shrub","riser")?"shrub":has(ph,"bubbler","bubblers")?"bubbler":has(ph,"drip")?"drip":has(ph,"cap","caps")?"cap":(sizedT[0]||z.types[0]);
+  if(!t)return null;if(!z.types.includes(t))z.types.push(t);
+  if(SIZED.includes(t)){let s=has(ph,"12","twelve")?"12":has(ph,"6","six")?"6":has(ph,"4","four")?"4":(z.sizes[0]||"4");if(!z.sizes.includes(s))z.sizes.push(s);
+    const a=has(ph,"raise","raised","lift")?"raise":has(ph,"lower","lowered")?"lower":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)&&t!=="mp"?"cnozmp":/(six inch|6 inch|6\b).*(body)|(body).*(six|6)/.test(ph)?"chead6":t==="rotor"&&/(mp|rotator)/.test(ph)?"cheadmp":/nozzle/.test(ph)?"rnoz":/(head|replace|new|broken)/.test(ph)?"rhead":"";
+    if(!a||!headActs(t,s).includes(a))return null;return {key:`${t}_${s}_${a}`,q}}
+  const O=OTHER_ACTS[t]||[];const k=t==="shrub"?(has(ph,"extend")?"sh_extend":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)?"sh_mp":/nozzle/.test(ph)?"sh_noz":"sh_replace")
+    :t==="bubbler"?(has(ph,"add","new")?"bub_add":"bub_replace"):t==="drip"?(has(ph,"flush")?"drip_flush":has(ph,"indicator")?"drip_ind":has(ph,"retrofit")?"drip_retro":has(ph,"run","new")?"drip_new":has(ph,"replace")?"drip_replace":"drip_repair"):t==="cap"?"cap":"";
+  return O.some(o=>o[0]===k)?{key:k,q}:null}
+function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length){VO.lastMany.forEach(x=>{setP(j,x.path,x.old);const key=x.path.split(".acts.")[1];const L=(z.actPins||{})[key]||[];while(L.length>x.old)unpin(j,L.pop())});VO.lastMany=null;scheduleSave(S.cur);return voSay("Removed the last repairs.",()=>voGo(z,VO.stage))}
+  if(VO.last){setP(j,VO.last.path,VO.last.old);VO.last=null;scheduleSave(S.cur);return voSay("Undone.",()=>voGo(z,VO.stage==="symptoms"?"works":VO.stage))}
+  return voSay("Nothing to undo.",()=>voGo(z,VO.stage))}
 function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" ${camPosStyle()} aria-label="Take a photo (drag to move)">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
   return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
@@ -4998,6 +5084,7 @@ app.addEventListener("click",ev=>{
   if(d.dockmode){S.dockMode=d.dockmode;rr();return}
   if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
   if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
+  if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
   if(d.herenow){hereNow(true);toast("Checking your location…");return}
   if(d.clockin){const jj=S.jobs[d.clockin];if(!jj)return;const spot=jobSpot(jj);const h=S.here;const dist=spot&&h?Math.round(distM(h,spot)):null;
     if(openClock(jj)){toast("Already clocked in");return}
