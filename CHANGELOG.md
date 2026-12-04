@@ -41,7 +41,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Say a word the phone gets wrong, then Say it again: ✓.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Voice training: clearer message when the phone mishears
+- **Code**: 68a5bdf
 
 ### Voice control setting and voice training
 - **What**: Voice control is now a setting for each tech. Tap your name (top right) → **🎙 Enable voice control**.
