@@ -33,6 +33,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 4, 2026
 
+### Voice control setting and voice training
+- **What**: Voice control is now a setting for each tech. Tap your name (top right) → **🎙 Enable voice control**.
+  The 🎙 button on the Zones tab only shows when it's on. The first time you turn it on, **Voice training** opens:
+  it shows 52 job words one at a time (yes, done, spray, rotor, nozzle, solenoid, loam, PGV, Rain Bird…); tap and
+  say each one. When the phone writes down something else (say "roter" for rotor), the app saves that for you and
+  fixes it during the voice walk-through from then on. Redo it any time with **Voice training** in the same menu;
+  **Forget everything it learned** clears it. Saved per tech on that phone.
+- **Where**: Your name (top right) → Enable voice control / Voice training
+- **Check**: Turn it on, do the training, then use 🎙 on the Zones tab; words it missed before should come through.
+- **Status**: Not checked yet (tested on a demo copy with a simulated voice)
+- **Who**: Bradley
+- **Code**: Voice control setting and voice training
+
 ### Talk-through hears you better, plus tap answers
 - **What**: Bradley: "it seems to have a hard time understanding me". It now waits a moment after it stops talking
   before listening (so it doesn't hear itself), keeps listening through short pauses instead of cutting you off,

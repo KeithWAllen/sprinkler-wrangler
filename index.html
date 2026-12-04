@@ -226,6 +226,7 @@ tr.sec td{background:var(--sunk);font-family:var(--display);font-weight:700;font
 .micfab{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;border:0;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .micfab.on{background:var(--bad);animation:micpulse 1.4s infinite}@keyframes micpulse{50%{box-shadow:0 0 0 10px rgba(200,60,60,.25)}}
 .vobar{position:fixed;left:8px;right:8px;bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:21;background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.vtrain{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}.vtbox{background:var(--surface);color:var(--ink);border-radius:14px;padding:16px;width:100%;max-width:420px;display:grid;gap:10px}.vtword{font-size:2rem;font-weight:800;text-align:center;padding:14px 0}
 .vobar .vq{font-weight:700}.vobar .chips{max-height:30vh;overflow:auto}.vobar .vh{font-size:.85rem;color:var(--muted);margin-top:4px}
 @media print{.micfab,.vobar{display:none!important}}
 .camfab{touch-action:none;user-select:none;-webkit-user-select:none;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
@@ -4280,7 +4281,7 @@ function camPosStyle(){if(!CAMPOS)return "";const x=Math.max(4,Math.min(innerWid
 const VO={on:false,stage:"",zid:"",q:"",heard:"",last:null,miss:0};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NUMW={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,twenty:20};
-function micFab(j){if(!j||S.custView||S.tab!=="zones")return "";
+function micFab(j){if(!j||S.custView||S.tab!=="zones"||!voPref().on)return "";
   return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
   <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":"Talk through the zones"}">🎙</button>`}
 let voRec=null;
@@ -4307,6 +4308,59 @@ function voListen(){if(!VO.on)return;try{if(voRec)voRec.abort()}catch(e){}VO.lis
   r.onend=()=>{if(!VO.on||done||voRec!==r)return;if(fin.length||last)return finish();done=true;miss()};
   setTimeout(()=>{if(!done&&voRec===r&&(fin.length||last))finish()},20000);
   try{r.start()}catch(e){}},350)}
+/* Voice control setting + voice training (Bradley, Dec 4 2026). Account menu (your name, top right) → "Enable voice control".
+   Turning it on the first time opens Voice training: the tech says each irrigation word; whatever the phone writes down
+   instead (e.g. "router" for rotor) is saved for that tech and fixed before every answer. The phone's speech engine can't
+   be retrained, so the app learns how it hears this tech. Saved per tech on this phone (localStorage sw.voice.<user>). */
+const voUser=()=>String((S.me&&(S.me.id||S.me.email))||"local");
+/* local / demo mode has no account menu: voice control stays on there */
+function voPref(){const d={on:!S.me,map:[]};try{return JSON.parse(localStorage.getItem("sw.voice."+voUser()))||d}catch(e){return d}}
+function voSavePref(v){try{localStorage.setItem("sw.voice."+voUser(),JSON.stringify(v))}catch(e){}}
+const voEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==VO.stage)return;t=t.replace(new RegExp("\\b"+voEsc(m.h)+"\\b","g"),m.w)});return t}
+/* [shown, what the app wants to read, question it applies to (blank = all)] */
+const VT_WORDS=[["Yes","yes"],["No","no"],["Done","done"],["Skip","skip"],["Repeat","repeat"],["Next zone","next zone"],
+  ["Spray","spray"],["Rotor","rotor"],["MP rotator","mp rotator"],["Shrub riser","shrub riser"],["Drip","drip"],["Bubbler","bubbler"],
+  ["Nozzle","nozzle"],["Raise","raise"],["Lower","lower"],["Replace","replace"],["Head","head"],["Four inch","4 inch"],["Six inch","6 inch"],["Twelve inch","12 inch"],
+  ["Clay","clay","soil"],["Loam","loam","soil"],["Sandy","sandy","soil"],["Rocky","rocky","soil"],["Mixed","mixed"],["Partial","partial","sun"],["Half","half","sun"],["Full","full","sun"],
+  ["Solenoid","solenoid"],["Rebuild","rebuild"],["Good","good","vcond"],["Fair","fair","vcond"],["Poor","poor","vcond"],["Failed","failed","vcond"],["Unknown","unknown","vcond"],
+  ["Three quarter inch","three quarter inch"],["One inch","one inch"],["Inch and a half","inch and a half"],["Two inch","two inch"],["Feet","feet"],["Zone splitter","zone splitter"],
+  ["Hunter","hunter"],["Rain Bird","rain bird"],["Toro","toro"],["K-Rain","k-rain"],["Weathermatic","weathermatic"],["Orbit","orbit"],["Irritrol","irritrol"],
+  ["PGV","pgv"],["Pro-Spray","pro spray"],["PGP Ultra","pgp ultra"],["1800 spray","1800 spray"]];
+const VT={i:0,res:{},busy:false,msg:""};
+const vtClean=x=>String(x||"").toLowerCase().replace(/[“”".,!?]/g,"").replace(/-/g," ").replace(/\s+/g," ").trim();
+function vtOpen(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}VT.i=0;VT.res={};VT.msg="";VT.busy=false;vtDraw()}
+function vtClose(){VT.busy=false;try{speechSynthesis.cancel()}catch(e){}try{if(VT.rec)VT.rec.abort()}catch(e){}const el=document.getElementById("vtrain");if(el)el.remove()}
+function vtDraw(){let el=document.getElementById("vtrain");if(!el){el=document.createElement("div");el.id="vtrain";el.className="vtrain";document.body.appendChild(el);el.addEventListener("click",vtClick)}
+  const w=VT_WORDS[VT.i],n=VT_WORDS.length,learned=(voPref().map||[]).length;const fin=VT.i>=n;
+  el.innerHTML=`<div class="vtbox" role="dialog" aria-label="Voice training"><div class="cardhead"><h2 style="margin:0">Voice training</h2><button class="btn quiet sm" data-vt="close">✕</button></div>
+   ${fin?`<p><b>All done.</b> It learned ${learned} way${learned===1?"":"s"} the phone hears you. Voice control will fix those words for you.</p><div class="row"><button class="btn" data-vt="close">Finish</button><button class="btn ghost sm" data-vt="restart">Go again</button></div>`
+   :`<p class="small muted" style="margin:0">Say each word the way you'd say it on a job, at normal speed, where you'll use it. ${VT.i+1} of ${n}.</p>
+   <div class="vtword">${esc(w[0])}</div><div class="small" style="min-height:1.4em">${VT.msg}</div>
+   <div class="row" style="gap:6px"><button class="btn" data-vt="say" ${VT.busy?"disabled":""}>${VT.busy?"Listening…":VT.res[VT.i]?"🎙 Say it again":"🎙 Tap and say it"}</button><button class="btn ghost sm" data-vt="next">${VT.res[VT.i]?"Next ›":"Skip ›"}</button>${VT.i>0?`<button class="btn quiet sm" data-vt="back">‹ Back</button>`:""}</div>`}
+   <p class="small muted" style="margin:6px 0 0">Learned so far: ${learned}. ${learned?`<button class="linkbtn small" data-vt="forget">Forget everything it learned</button>`:""}</p></div>`}
+function vtClick(ev){const b=ev.target.closest("[data-vt]");if(!b)return;const a=b.dataset.vt;
+  if(a==="close"){const v=voPref();if(VT.i>0||Object.keys(VT.res).length){v.trained=v.trained||new Date().toISOString().slice(0,10)}voSavePref(v);vtClose();render();return}
+  if(a==="restart"){VT.i=0;VT.res={};VT.msg="";return vtDraw()}
+  if(a==="next"){VT.i++;VT.msg="";if(VT.i>=VT_WORDS.length){const v=voPref();v.trained=new Date().toISOString().slice(0,10);voSavePref(v)}return vtDraw()}
+  if(a==="back"){VT.i=Math.max(0,VT.i-1);VT.msg="";return vtDraw()}
+  if(a==="forget"){if(!confirm("Forget every word voice training learned for you on this phone?"))return;const v=voPref();v.map=[];v.trained="";voSavePref(v);VT.msg="Cleared.";return vtDraw()}
+  if(a==="say")vtListen()}
+function vtListen(){if(VT.busy)return;const w=VT_WORDS[VT.i];if(!w)return;VT.busy=true;VT.msg="";vtDraw();try{speechSynthesis.cancel()}catch(e){}
+  const r=new SR();VT.rec=r;r.lang="en-US";r.interimResults=false;r.maxAlternatives=5;let got=false;
+  r.onresult=e=>{got=true;VT.busy=false;const alts=[...e.results[0]].map(x=>vtClean(x.transcript)).filter(Boolean);vtLearn(w,alts);vtDraw();
+    if(VT.res[VT.i]==="ok")setTimeout(()=>{if(document.getElementById("vtrain")&&VT_WORDS[VT.i]===w){VT.i++;VT.msg="";if(VT.i>=VT_WORDS.length){const v=voPref();v.trained=new Date().toISOString().slice(0,10);voSavePref(v)}vtDraw();if(VT.i<VT_WORDS.length)vtListen()}},700)};
+  r.onerror=e=>{VT.busy=false;VT.msg=e.error==="not-allowed"||e.error==="service-not-allowed"?"Allow the microphone for this site, then try again.":"Didn't hear anything. Tap and say it again.";vtDraw()};
+  r.onend=()=>{if(!got&&VT.busy){VT.busy=false;VT.msg="Didn't hear anything. Tap and say it again.";vtDraw()}};
+  try{r.start()}catch(e){VT.busy=false;vtDraw()}}
+function vtLearn(w,alts){const want=vtClean(w[1]),st=w[2]||"";const others=new Set(VT_WORDS.filter(x=>x!==w).map(x=>vtClean(x[1])));
+  const ok=x=>voNorm(x)===voNorm(want);const top=alts[0]||"";
+  if(ok(top)){VT.res[VT.i]="ok";VT.msg=`✓ Heard “${esc(top)}”.`;return}
+  if(alts.slice(1).some(ok)){VT.res[VT.i]="ok"}
+  const v=voPref();v.map=v.map||[];const add=[];
+  alts.slice(0,3).forEach(h=>{if(!h||ok(h)||others.has(h)||h.length<2)return;v.map=v.map.filter(m=>!(m.h===h&&m.st===st));v.map.push({h,w:want,st});add.push(h)});
+  voSavePref(v);if(!VT.res[VT.i])VT.res[VT.i]=add.length?"learned":"clash";
+  VT.msg=add.length?`The phone heard “${esc(top)}”. Learned: that means ${esc(w[0])}. Say it again to check, or go on.`:`The phone heard “${esc(top)}”, which is another word on the list. Try saying it a bit slower.`}
 /* sound-alikes the phone often writes instead of irrigation words */
 const VO_FIX=[[/\b(router|routers|motor|motors|roder|rotter|rotar|roto|rota)\b/g,"rotor"],[/\b(spread|spreads|sprain|sprite|sprey|spra)\b/g,"spray"],[/\b(muzzle|muzzles|nozel|nozels|nozzel|nozzels|noodle|noodles|nozzles)\b/g,"nozzle"],
   [/\b(razor|razors|rise her|risers)\b/g,"riser"],[/\bsol[ae]? ?(annoyed|noid|annoy|knoid)s?\b|\bsolenoids\b|\bsolar noid\b/g,"solenoid"],[/\b(m\.? ?p\.?|emp|mpr|mp's|mps|em p|m p|amp|empties)\b/g,"mp"],
@@ -4318,7 +4372,7 @@ const VO_STAGE_FIX={soil:[[/\b(loan|lone|lome|loom|lawn)\b/g,"loam"],[/\b(play|c
   sun:[[/\b(parcel|partially|parshal|part)\b/g,"partial"],[/\b(fool|fall|pull)\b/g,"full"],[/\b(have|half sun)\b/g,"half"]],
   types:[[/\btrip\b/g,"drip"],[/\b(shrug|shrubs)\b/g,"shrub"]],vcond:[[/\b(fare|fear)\b/g,"fair"],[/\b(pour|pore|poor)\b/g,"poor"],[/\b(fail|fails)\b/g,"failed"]],
   vsize:[[/\b(three-quarter|3 quarter|3\/4 inch|three quarters)\b/g,"three quarter"],[/\b(one and a half|one and one half|1 and a half|1 and 1\/2|inch and half)\b/g,"inch and a half"]]};
-function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();VO_FIX.concat(VO_STAGE_FIX[VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
+function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
 /* the guess that best fits the question wins */
 const VO_KEYS={works:/\b(yes|no|working|works|broken|not)\b/,soil:/\b(clay|loam|sandy|rocky|mixed)\b/,sun:/\b(partial|half|full|mixed|shade)\b/,types:/\b(spray|rotor|mp|rotator|shrub|riser|drip|bubbler|cap)\b/,sizes:/\b(4|6|12|four|six|twelve)\b/,
   repairs:/\b(nozzle|raise|lower|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
@@ -4853,7 +4907,7 @@ function bellChip(){if(!sb||!S.me||S.mode!=="db")return "";const L=notifList();
 function acctChip(){if(!sb||!S.me)return "";const n=S.me.name||S.me.email;const ini=(n.match(/\b\w/g)||["?"]).slice(0,2).join("").toUpperCase();
   return `${bellChip()}<div class="acct"><button class="acctbtn" data-acct="1" aria-expanded="${!!S.acctOpen}" aria-label="Account: ${esc(n)}"><span class="avatar">${esc(ini)}</span><span class="acctname">${esc(n.split(/[ @]/)[0])}</span></button>
   ${S.acctOpen?`<div class="acctmenu" role="menu"><div><b>${esc(n)}</b><div class="small muted">${esc(S.me.email)}</div><span class="pill ${S.me.admin?"ok":"neutral"}">${S.me.chief?"Chief admin":S.me.canDel&&S.me.admin?"Assistant chief":S.me.admin?"Admin":"Technician"}</span></div>
-    ${S.mode==="db"&&!S.training?`<button class="btn quiet sm" data-accnotifs="1">Notifications${(n=>n?` (${n})`:"")(notifList().length)}</button>`:""}<button class="btn quiet sm" data-accteam="1">${S.me.admin?"Team & account":"Your account"}</button>${canSettings()?`<button class="btn quiet sm" data-accsettings="1">Admin settings</button>`:""}${S.me.platform&&!S.training?`<button class="btn quiet sm" data-accclients="1">Clients (all companies)</button>`:""}${S.training?`<button class="btn sm" data-exittrain="1">Exit training</button>`:`<button class="btn ghost sm" data-entertrain="1">Training mode</button>`}<button class="btn danger sm" data-signout="1">Sign out</button></div>`:""}</div>`}
+    ${S.mode==="db"&&!S.training?`<button class="btn quiet sm" data-accnotifs="1">Notifications${(n=>n?` (${n})`:"")(notifList().length)}</button>`:""}<button class="btn quiet sm" data-accteam="1">${S.me.admin?"Team & account":"Your account"}</button>${canSettings()?`<button class="btn quiet sm" data-accsettings="1">Admin settings</button>`:""}${S.me.platform&&!S.training?`<button class="btn quiet sm" data-accclients="1">Clients (all companies)</button>`:""}<label class="row small" style="gap:8px;align-items:center;margin:0"><input type="checkbox" data-accvoice="1" ${voPref().on?"checked":""}> 🎙 Enable voice control</label>${voPref().on?`<button class="btn quiet sm" data-accvtrain="1">Voice training${voPref().trained?" ✓":""}</button>`:""}${S.training?`<button class="btn sm" data-exittrain="1">Exit training</button>`:`<button class="btn ghost sm" data-entertrain="1">Training mode</button>`}<button class="btn danger sm" data-signout="1">Sign out</button></div>`:""}</div>`}
 
 /* ---------- Training mode: practice jobs on this phone only ---------- */
 function trainingSample(){const j=withDefaults(newJob());j.training=true;delete j.intake;
@@ -5101,7 +5155,7 @@ app.addEventListener("submit",ev=>{
   if(f.dataset.addstaff){ev.preventDefault();const el=document.getElementById("staff-email");const v=(el.value||"").trim();if(v)setStaff(v,true);return}
 });
 app.addEventListener("click",ev=>{
-  const ab=ev.target.closest("[data-asstchief],[data-notseen],[data-paynow],[data-presp],[data-pchange],[data-bell],[data-notgo],[data-accnotifs],[data-accsettings],[data-accclients],[data-auth],[data-who],[data-signout],[data-popen],[data-pback],[data-pprint],[data-impgo],[data-mkadmin],[data-acct],[data-accteam],[data-entertrain],[data-exittrain],[data-jobmenu]");
+  const ab=ev.target.closest("[data-asstchief],[data-notseen],[data-paynow],[data-presp],[data-pchange],[data-bell],[data-notgo],[data-accnotifs],[data-accsettings],[data-accclients],[data-auth],[data-who],[data-signout],[data-popen],[data-pback],[data-pprint],[data-impgo],[data-mkadmin],[data-acct],[data-accvoice],[data-accvtrain],[data-accteam],[data-entertrain],[data-exittrain],[data-jobmenu]");
   if(ab){const d=ab.dataset;
     if(d.bell){S.bellOpen=!S.bellOpen;S.acctOpen=false;S.jobMenu=false;render();return}
     if(d.notseen){markSeen(d.notseen);render();return}
@@ -5114,6 +5168,8 @@ app.addEventListener("click",ev=>{
     if(d.who!==undefined){S.auth=Object.assign(S.auth,{who:d.who,err:"",msg:""});render();return}
     if(d.auth){if(d.auth==="signup"){S.auth.who="";loadSignupTerms()}if(d.auth==="resend"){authSubmit("resend");return}S.auth=Object.assign(S.auth,{step:d.auth,err:"",msg:""});render();return}
     if(d.signout){signOut();return}
+    if(d.accvoice){const v=voPref();v.on=ab.checked;voSavePref(v);if(!v.on&&VO.on)voStop();S.acctOpen=false;render();if(v.on&&!v.trained)vtOpen();else toast(v.on?"Voice control on: 🎙 is on the Zones tab":"Voice control off");return}
+    if(d.accvtrain){S.acctOpen=false;render();vtOpen();return}
     if(d.acct){S.acctOpen=!S.acctOpen;S.jobMenu=false;S.bellOpen=false;render();return}
     if(d.jobmenu){S.jobMenu=!S.jobMenu;S.acctOpen=false;render();return}
     if(d.entertrain){enterTraining();return}
