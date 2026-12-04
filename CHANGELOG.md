@@ -44,7 +44,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Answer a few questions out loud in the yard; if one is misheard, tap the answer on the bar instead.
 - **Status**: Not checked yet (tested on a demo copy with a simulated voice)
 - **Who**: Bradley
-- **Code**: Talk-through hears you better, plus tap answers
+- **Code**: 1f53d33
 
 ### Talk-through audit asks every zone question
 - **What**: Bradley: "it skips over valuable information". The voice walk-through now asks everything on the Zones
