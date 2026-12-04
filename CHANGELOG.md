@@ -33,6 +33,20 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 4, 2026
 
+### Talk-through audit asks every zone question
+- **What**: Bradley: "it skips over valuable information". The voice walk-through now asks everything on the Zones
+  page, in page order: location, soil, sun, head brand and line, head types and sizes, repairs, line breaks (size,
+  feet, tree roots), heads to add, tied-valve fix, valve size / brand / line / condition, passing water, valve
+  repair, new valve, locate valve, notes. Questions already filled in on screen are skipped. Working zones still get
+  the setup questions (no repair questions). Anything it can't match (extra symptom detail, a repair it can't price,
+  an unknown product line) is saved in the zone notes instead of dropped. "Next", "stop" etc. only count as commands
+  when they are the whole answer, so "next to the front door" is saved as the location.
+- **Where**: Job → Zones → 🎙
+- **Check**: Talk through one zone that isn't working and one that is; the zone page and estimate match what you said.
+- **Status**: Not checked yet (tested on a demo copy with a simulated voice)
+- **Who**: Bradley
+- **Code**: 5a66fab
+
 ### Talk-through audit (voice)
 - **What**: A 🎙 button on the Zones tab (bottom left). Tap it and the app reads each question out loud and fills in
   what you say, zone by zone: "Zone 2. Is it fully working?" (yes → next zone) → "What's wrong with it?" (won't turn
