@@ -226,7 +226,7 @@ tr.sec td{background:var(--sunk);font-family:var(--display);font-weight:700;font
 .micfab{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;border:0;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .micfab.on{background:var(--bad);animation:micpulse 1.4s infinite}@keyframes micpulse{50%{box-shadow:0 0 0 10px rgba(200,60,60,.25)}}
 .vobar{position:fixed;left:8px;right:8px;bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:21;background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.vobar .vq{font-weight:700}.vobar .vh{font-size:.85rem;color:var(--muted);margin-top:4px}
+.vobar .vq{font-weight:700}.vobar .chips{max-height:30vh;overflow:auto}.vobar .vh{font-size:.85rem;color:var(--muted);margin-top:4px}
 @media print{.micfab,.vobar{display:none!important}}
 .camfab{touch-action:none;user-select:none;-webkit-user-select:none;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 @media print{.camfab{display:none!important}}
@@ -4281,16 +4281,61 @@ const VO={on:false,stage:"",zid:"",q:"",heard:"",last:null,miss:0};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NUMW={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,twenty:20};
 function micFab(j){if(!j||S.custView||S.tab!=="zones")return "";
-  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div><div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
+  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
   <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":"Talk through the zones"}">🎙</button>`}
 let voRec=null;
 function voSay(text,cb){VO.q=text;VO.heard="";VO.listening=false;rr();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/(\d+)"/g,"$1 inch").replace(/\(|\)/g,", "));u.lang="en-US";u.rate=1.05;u.onend=()=>{if(VO.on&&cb)cb()};u.onerror=()=>{if(VO.on&&cb)cb()};speechSynthesis.speak(u)}catch(e){if(cb)cb()}}
-function voListen(){if(!VO.on)return;try{if(voRec)voRec.abort()}catch(e){}
-  const r=new SR();voRec=r;r.lang="en-US";r.interimResults=false;r.maxAlternatives=3;let got=false;
-  r.onresult=e=>{got=true;const alts=[...e.results[0]].map(a=>a.transcript.toLowerCase().trim());VO.heard=alts[0];VO.listening=false;voHandle(alts)};
-  r.onerror=e=>{if(e.error==="not-allowed"){voStop();toast("Allow the microphone for this site to use voice");}};
-  r.onend=()=>{if(!VO.on||got)return;VO.miss++;if(VO.miss>=2){VO.listening=false;VO.q=VO.q.replace(/ \(tap 🎙.*$/,"");voSay("I didn't catch that. Say it again.",voListen);VO.miss=0}else voListen()};
-  VO.listening=true;rr();try{r.start()}catch(e){}}
+/* Listening (Bradley, Dec 4 2026: "it has a hard time understanding me"): waits a moment after the app stops talking so it
+   doesn't hear itself, keeps listening through short pauses (answer ends after ~1.5 s of quiet), shows the words live,
+   and tries every guess the phone gives, keeping the one that makes sense for the question. Sound-alikes are fixed
+   (router → rotor, spread → spray, loan → loam…). Every question also has tap buttons on the bar. */
+function voListen(){if(!VO.on)return;try{if(voRec)voRec.abort()}catch(e){}VO.listening=true;rr();
+  setTimeout(()=>{if(!VO.on||!VO.listening)return;
+  const r=new SR();voRec=r;r.lang="en-US";r.interimResults=true;r.maxAlternatives=5;try{r.continuous=true}catch(e){}
+  let fin=[],last="",timer=null,done=false;const t0=Date.now();
+  const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{r.stop()}catch(e){}const alts=fin.length?fin:last?[last]:[];if(!alts.length)return miss();
+    VO.listening=false;VO.miss=0;const pick=voPick(alts);VO.heard=pick;voHandle([pick].concat(alts.filter(x=>x!==pick)))};
+  const miss=()=>{if(!VO.on)return;VO.miss++;if(VO.miss>=2){VO.miss=0;voSay("I didn't catch that. Say it again, or tap an answer.",voListen)}else voListen()};
+  r.onresult=e=>{const res=[...e.results];const finals=res.filter(x=>x.isFinal);
+    /* some phones repeat the whole answer in every result: keep the longest, not the sum */
+    const join=k=>{let out="";finals.forEach(x=>{const tx=((x[k]||x[0]).transcript||"").trim();if(!tx)return;if(tx.toLowerCase().startsWith(out.toLowerCase()))out=tx;else if(!out.toLowerCase().includes(tx.toLowerCase()))out=(out+" "+tx).trim()});return out.toLowerCase()};
+    if(finals.length){const n=Math.max(...finals.map(x=>x.length));fin=[...new Set(Array.from({length:n},(_,k)=>join(k)).filter(Boolean))]}
+    last=res.map(x=>x[0].transcript).join(" ").replace(/\s+/g," ").trim().toLowerCase();
+    const el=document.getElementById("vo-heard");if(el)el.textContent="Hearing: “"+last+"”";
+    clearTimeout(timer);timer=setTimeout(finish,fin.length&&fin[0]===last?1100:1600)};
+  r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){done=true;voStop();toast("Allow the microphone for this site to use voice")}};
+  r.onend=()=>{if(!VO.on||done||voRec!==r)return;if(fin.length||last)return finish();done=true;miss()};
+  setTimeout(()=>{if(!done&&voRec===r&&(fin.length||last))finish()},20000);
+  try{r.start()}catch(e){}},350)}
+/* sound-alikes the phone often writes instead of irrigation words */
+const VO_FIX=[[/\b(router|routers|motor|motors|roder|rotter|rotar|roto|rota)\b/g,"rotor"],[/\b(spread|spreads|sprain|sprite|sprey|spra)\b/g,"spray"],[/\b(muzzle|muzzles|nozel|nozels|nozzel|nozzels|noodle|noodles|nozzles)\b/g,"nozzle"],
+  [/\b(razor|razors|rise her|risers)\b/g,"riser"],[/\bsol[ae]? ?(annoyed|noid|annoy|knoid)s?\b|\bsolenoids\b|\bsolar noid\b/g,"solenoid"],[/\b(m\.? ?p\.?|emp|mpr|mp's|mps|em p|m p|amp|empties)\b/g,"mp"],
+  [/\b(re build|rebuilt|rebuilding|re-build)\b/g,"rebuild"],[/\b(bubble|bubbles|bubblers)\b/g,"bubbler"],[/\b(drips|trip line|drip line)\b/g,"drip"],
+  [/\bfor[ -]inch\b/g,"4 inch"],[/\bsix[ -]inch\b/g,"6 inch"],[/\btwelve[ -]inch\b/g,"12 inch"],[/\bfour[ -]inch\b/g,"4 inch"],[/(\d+)-inch\b/g,"$1 inch"],
+  [/\b(rainbow|rain bow|rainbird|rain-bird)\b/g,"rain bird"],[/\b(pgb|pdv|pg v|p g v|pgp v)\b/g,"pgv"],[/\b(k rain|kay rain|cane|kraine)\b/g,"k-rain"],
+  [/\b(uh huh|yes sir|yes ma'am|affirmative|yeah it is|yes it is)\b/g,"yes"],[/\b(no sir|nah|nope|negative|no it's not|no it isn't)\b/g,"no"],[/\b(dun|dunn|don|done done)\b$/g,"done"]];
+const VO_STAGE_FIX={soil:[[/\b(loan|lone|lome|loom|lawn)\b/g,"loam"],[/\b(play|clé|clae|klay)\b/g,"clay"],[/\b(sand)\b/g,"sandy"],[/\b(rock|rocks)\b/g,"rocky"]],
+  sun:[[/\b(parcel|partially|parshal|part)\b/g,"partial"],[/\b(fool|fall|pull)\b/g,"full"],[/\b(have|half sun)\b/g,"half"]],
+  types:[[/\btrip\b/g,"drip"],[/\b(shrug|shrubs)\b/g,"shrub"]],vcond:[[/\b(fare|fear)\b/g,"fair"],[/\b(pour|pore|poor)\b/g,"poor"],[/\b(fail|fails)\b/g,"failed"]],
+  vsize:[[/\b(three-quarter|3 quarter|3\/4 inch|three quarters)\b/g,"three quarter"],[/\b(one and a half|one and one half|1 and a half|1 and 1\/2|inch and half)\b/g,"inch and a half"]]};
+function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();VO_FIX.concat(VO_STAGE_FIX[VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
+/* the guess that best fits the question wins */
+const VO_KEYS={works:/\b(yes|no|working|works|broken|not)\b/,soil:/\b(clay|loam|sandy|rocky|mixed)\b/,sun:/\b(partial|half|full|mixed|shade)\b/,types:/\b(spray|rotor|mp|rotator|shrub|riser|drip|bubbler|cap)\b/,sizes:/\b(4|6|12|four|six|twelve)\b/,
+  repairs:/\b(nozzle|raise|lower|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
+  vact:/\b(solenoid|rebuild|replace|none)\b/,passing:/\b(yes|no)\b/,locate:/\b(yes|no)\b/,laterals:/\b(feet|foot|inch|quarter|no)\b/,adds:/\b(spray|rotor|mp|feet|no)\b/,tie:/\b(wire|splitter)\b/,
+  hbrand:new RegExp("\\b("+BRANDS.heads.map(b=>b.toLowerCase().replace("-","[- ]?")).join("|")+")\\b"),vbrand:new RegExp("\\b("+BRANDS.valve.map(b=>b.toLowerCase()).join("|")+")\\b")};
+function voPick(alts){const fixed=alts.map(voFix);const re=VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
+  let best=fixed[0],bs=sc(best);fixed.forEach(t=>{const v=sc(t);if(v>bs){best=t;bs=v}});return best}
+/* tap answers for each question (label, what it counts as saying) */
+function voChoices(z){const v=z.valve||{};const YNo=[["Yes","yes"],["No","no"]];
+  const L=(cat,br)=>voLines(cat,br).map(x=>[x.split(" (")[0],x.toLowerCase()]).concat([["Not sure","not sure"]]);
+  return ({works:YNo,soil:["Clay","Loam","Sandy","Rocky","Mixed"].map(x=>[x]),sun:["Partial","Half","Full","Mixed"].map(x=>[x]),
+    types:HEAD_TYPES.map(h=>[h[1],h[0]==="mp"?"mp":h[1].toLowerCase()]),sizes:[['4"',"4"],['6"',"6"],['12"',"12"]],
+    hbrand:BRANDS.heads.map(b=>[b]).concat([["Not sure","not sure"]]),vbrand:BRANDS.valve.map(b=>[b]).concat([["Not sure","not sure"]]),
+    hline:L("heads",z.headBrand),vline:L("valve",v.brand),repairs:[["Done","done"]],laterals:[["No more","no"]],adds:[["No more","no"]],
+    tie:[["Run new wire","new wire"],["Zone splitter","zone splitter"]],vsize:[['3/4"',"three quarter"],['1"',"one inch"],['1 1/2"',"inch and a half"],['2"',"two inch"]],
+    vcond:["Good","Fair","Poor","Failed","Unknown"].map(x=>[x]),passing:YNo,vact:[["None","none"],["Solenoid","solenoid"],["Rebuild","rebuild"],["Replace","replace"]],
+    vnew:[["Same as old","yes"]],locate:YNo,notes:[["No notes","no"]]}[VO.stage])||[]}
 function voStop(){VO.on=false;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}try{if(voRec)voRec.abort()}catch(e){}rr()}
 function voStart(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}
   const j=job();if(!j||!j.zones.length){toast("Add the zones first (Controllers tab, number of zones)");return}
@@ -4363,7 +4408,7 @@ function voCmd(t){t=t.replace(/[.,!?]/g,"").trim();
   if(/^(stop|stop voice|stop listening|quit|cancel|exit)$/.test(t))return "stop";if(/^(repeat|say again|say that again|what)$/.test(t))return "repeat";
   if(/^(undo|take that back|go back)$/.test(t))return "undo";if(/^(next zone|skip zone)$/.test(t))return "nextzone";if(/^(skip|next|pass|skip it|next question)$/.test(t))return "skip";
   const m=t.match(/^(go to )?zone (\d+|\w+)$/);if(m){const n=/^\d+$/.test(m[2])?+m[2]:NUMW[m[2]];if(n)return "zone:"+n}return ""}
-function voHandle(alts){const t=alts[0].replace(/[.!?]+$/,"");const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
+function voHandle(alts){const t=voFix(alts[0]);const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
   const c=voCmd(t);
   if(c==="stop")return voStop();if(c==="repeat")return voGo(z,VO.stage);if(c==="undo")return voUndo();if(c==="nextzone")return voNextZone();if(c==="skip")return voAdvance();
   if(c.startsWith("zone:")){const zz=voZones(j).find(x=>+x.num===+c.slice(5)&&!x.vno);if(zz)return voGo(zz,"works")}
@@ -5175,6 +5220,7 @@ app.addEventListener("click",ev=>{
   if(d.dockmode){S.dockMode=d.dockmode;rr();return}
   if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
   if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
+  if(d.vosay!=null){if(VO.on){try{if(voRec)voRec.abort()}catch(e){}voRec=null;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}VO.heard=d.vosay;voHandle([d.vosay])}return}
   if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
   if(d.herenow){hereNow(true);toast("Checking your location…");return}
   if(d.clockin){const jj=S.jobs[d.clockin];if(!jj)return;const spot=jobSpot(jj);const h=S.here;const dist=spot&&h?Math.round(distM(h,spot)):null;

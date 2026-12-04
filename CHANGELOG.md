@@ -33,6 +33,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 4, 2026
 
+### Talk-through hears you better, plus tap answers
+- **What**: Bradley: "it seems to have a hard time understanding me". It now waits a moment after it stops talking
+  before listening (so it doesn't hear itself), keeps listening through short pauses instead of cutting you off,
+  shows the words as it hears them, fixes common sound-alikes (router → rotor, spread → spray, muzzle → nozzle,
+  loan → loam, solar noid → solenoid, PGB → PGV, rainbow → Rain Bird…), and checks every guess the phone makes,
+  keeping the one that fits the question. Every question also shows tap buttons on the bar (Yes / No, soil, sun,
+  head types, sizes, brands, product lines, valve size / condition / repair, Done) for when it's noisy.
+- **Where**: Job → Zones → 🎙
+- **Check**: Answer a few questions out loud in the yard; if one is misheard, tap the answer on the bar instead.
+- **Status**: Not checked yet (tested on a demo copy with a simulated voice)
+- **Who**: Bradley
+- **Code**: Talk-through hears you better, plus tap answers
+
 ### Talk-through audit asks every zone question
 - **What**: Bradley: "it skips over valuable information". The voice walk-through now asks everything on the Zones
   page, in page order: location, soil, sun, head brand and line, head types and sizes, repairs, line breaks (size,
