@@ -4298,60 +4298,151 @@ function voStart(){if(!SR||!window.speechSynthesis){toast("Voice isn't available
 const voZones=j=>j.zones.slice().sort((a,b)=>ctlName(j,a.ctl).localeCompare(ctlName(j,b.ctl))||num(a.num)-num(b.num)||num(a.vno)-num(b.vno));
 const voZ=()=>{const j=job();return j&&j.zones.find(z=>z.id===VO.zid)};
 const zName=z=>`Zone ${z.num}${z.vno?" valve "+z.vno:""}`;
-function voGo(z,stage){if(!z){voSay("All zones are done.",()=>voStop());return}VO.zid=z.id;VO.stage=stage;S.zoneOpen=z.id;S.zonesFold=true;const j=job();
-  const sized=z.types.filter(t=>SIZED.includes(t));
-  const Q={works:`${zName(z)}. Is it fully working?`,symptoms:"What's wrong with it?",types:"What head types?",sizes:"What sizes? Four, six or twelve inch.",
-    repairs:"What repairs? For example, replace two nozzles. Say done when finished.",valve:"Valve repair? Solenoid, rebuild, replace, or none."}[stage];
-  if(stage==="sizes"&&!sized.length)return voGo(z,"repairs");
+/* Every question on the Zones page is asked (Bradley, Dec 4 2026: "it skips over valuable information"), in page order.
+   A question already answered on screen is skipped. Working zones still get the setup questions (location, soil, sun,
+   heads, valve), only the repair questions are left out. Anything that can't be matched is kept in the zone notes. */
+const VO_ORDER=["works","symptoms","loc","soil","sun","hbrand","hline","types","sizes","repairs","laterals","adds","tie","tieft","vsize","vbrand","vline","vcond","passing","vact","vnew","locate","notes"];
+const voBad=z=>z.works==="no";
+const voLeakAny=j=>(j.mainline||[]).some(m=>hasLeak(m));
+const voLines=(cat,brand)=>((PRODUCT_LINES[cat]||{})[brand]||[]).map(x=>x[0]);
+const VO_WANT={works:z=>!z.works||VO.stage==="works",symptoms:z=>voBad(z),loc:z=>!z.loc,soil:z=>!z.soil,sun:z=>!z.sun,
+  hbrand:z=>!z.headBrand,hline:z=>!z.headLine&&voLines("heads",z.headBrand).length,types:z=>!z.types.length,sizes:z=>z.types.some(t=>SIZED.includes(t))&&!z.sizes.length,
+  repairs:voBad,laterals:voBad,adds:voBad,
+  tie:z=>{const zc=zoneCtl(job(),z);return !!(zc&&!z.vno&&(zc.multiV||{})[z.num]&&!(z.tie||{}).fix)},tieft:z=>!!((z.tie||{}).fix&&!num((z.tie||{}).ft)),
+  vsize:z=>!(z.valve||{}).size,vbrand:z=>!(z.valve||{}).brand,vline:z=>!(z.valve||{}).line&&voLines("valve",(z.valve||{}).brand).length,vcond:z=>!(z.valve||{}).condition,
+  passing:z=>!(z.valve||{}).passing&&(voBad(z)||voLeakAny(job())),vact:voBad,
+  vnew:z=>(z.valve||{}).action==="replace"&&!((z.valve||{}).newAsm||{}).size,locate:z=>(z.valve||{}).condition==="Unknown"&&(z.valve||{}).locate!=="yes",notes:()=>true};
+function voGo(z,stage){if(!z){voSay("All zones are done.",()=>voStop());return}if(VO.stage!==stage||VO.zid!==z.id)VO.tries=0;VO.zid=z.id;VO.stage=stage;S.zoneOpen=z.id;S.zonesFold=true;const j=job();const v=z.valve||{};
+  const hb=brandName(z.headBrand,z.headBrandOther),vb=brandName(v.brand,v.brandOther);
+  const Q={works:`${zName(z)}. Is it fully working?`,symptoms:"What's wrong with it?",loc:"Where is the zone? For example, front yard left side.",
+    soil:"Soil type? Clay, loam, sandy, rocky or mixed.",sun:"Sun? Partial, half, full or mixed.",
+    hbrand:"Head brand?",hline:`Which ${hb} heads? Say not sure to skip.`,types:"What head types?",sizes:"What sizes? Four, six or twelve inch.",
+    repairs:"What repairs? For example, replace two nozzles. Say done when finished.",
+    laterals:"Any lateral line breaks? Say the pipe size and feet, like three quarter inch, five feet. Or say no.",
+    adds:"Any heads to add? Like add two four inch sprays, ten feet. Or say no.",
+    tie:"Two valves share this zone's wire. Run new wire, or zone splitter?",tieft:"How many feet of wire?",
+    vsize:"Zone valve size? Three quarter, one inch, inch and a half, or two inch.",vbrand:"Valve brand?",vline:`Which ${vb} valve?`,
+    vcond:"Valve condition? Good, fair, poor, failed, or unknown.",passing:"Is the valve passing water when it's off?",
+    vact:`Valve repair? Solenoid, rebuild, replace, or none.${v.passing==="yes"&&v.actionAuto?" Rebuild is picked because it's passing water.":""}`,
+    vnew:"New valve the same size and brand?",locate:"The valve wasn't found. Add locate valve to the estimate?",
+    notes:"Any notes for this zone? Or say no."}[stage];
+  if(!VO_WANT[stage](z))return voAdvance();
   voSay(Q,voListen)}
 function voNextZone(){const j=job();const L=voZones(j);const i=L.findIndex(z=>z.id===VO.zid);const n=L.slice(i+1).find(z=>!z.works)||L.slice(i+1)[0];voGo(n,"works")}
-const voNext={works:"symptoms",symptoms:"types",types:"sizes",sizes:"repairs",repairs:"valve",valve:null};
-function voAdvance(){const z=voZ();const nx=voNext[VO.stage];if(!nx){voSay(`${zName(z)} done.`,voNextZone);return}voGo(z,nx)}
+function voAdvance(){const z=voZ();if(!z)return voStop();let i=VO_ORDER.indexOf(VO.stage)+1;VO.stage="";
+  while(i<VO_ORDER.length&&!VO_WANT[VO_ORDER[i]](z))i++;
+  if(i>=VO_ORDER.length){voSay(`${zName(z)} done.`,voNextZone);return}voGo(z,VO_ORDER[i])}
 const has=(t,...w)=>w.some(x=>new RegExp("\\b"+x+"\\b").test(t));
 function voNum(t){const m=t.match(/\b(\d+)\b/);if(m)return +m[1];for(const w of t.split(/\s+/))if(NUMW[w]!=null&&w!=="for"&&w!=="to"&&w!=="too"&&w!=="a"&&w!=="an")return NUMW[w];return null}
-function voHandle(alts){const t=alts[0];const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
-  if(has(t,"stop","quit","cancel","exit"))return voStop();
-  if(has(t,"repeat","say again"))return voGo(z,VO.stage);
-  if(has(t,"undo","take that back"))return voUndo();
-  if(/\bnext zone\b/.test(t))return voNextZone();
-  {const m=t.match(/\bzone (\d+|\w+)\b/);if(m&&VO.stage!=="repairs"){const n=/^\d+$/.test(m[1])?+m[1]:NUMW[m[1]];const zz=n&&voZones(j).find(x=>+x.num===n&&!x.vno);if(zz)return voGo(zz,"works")}}
-  if(has(t,"skip","next"))return voAdvance();
-  const set=(path,v)=>{VO.last={path,old:JSON.parse(JSON.stringify(getP(j,path)===undefined?null:getP(j,path)))};setP(j,path,v);scheduleSave(S.cur)};
-  const zi=j.zones.indexOf(z),b=`zones.${zi}`;
-  if(VO.stage==="works"){
-    if(has(t,"no","nope","not","isn't","isnt","doesn't","broken","bad"))  {set(b+".works","no");return voGo(z,"symptoms")}
-    if(has(t,"yes","yeah","yep","yup","working","good","works","correct","fine"))  {set(b+".works","yes");return voSay(`${zName(z)} working.`,voNextZone)}
+const voYes=t=>!voNo(t)&&has(t,"yes","yeah","yep","yup","sure","correct","right","it is","they are","add it","please","ok","okay");
+const voNo=t=>has(t,"no","nope","not","isn't","isnt","doesn't","none","nothing","negative","nah");
+/* feet: the number right before feet / foot / ft; returns [feet, text without it] */
+function voFt(t){const m=t.match(/\b(\d+|[a-z]+)[ -]?(feet|foot|ft)\b/);if(!m)return [0,t];const n=/^\d+$/.test(m[1])?+m[1]:NUMW[m[1]]||0;return [n,t.replace(m[0]," ")]}
+/* pipe / valve size code from speech: 05 075 1 125 15 2 */
+function voPipe(t){t=t.replace(/-/g," ");
+  if(/\b(1|one|an?) (inch )?and (a |one )?half\b|\b1 1\/2\b|\b1\.5\b|inch and a half|one and a half/.test(t))return "15";
+  if(/\b(1|one|an?) (inch )?and (a |one )?quarter\b|\b1 1\/4\b|\b1\.25\b/.test(t))return "125";
+  if(/\b3\/4\b|three quarters?|3 quarters?|\.75\b/.test(t))return "075";
+  if(/\b(2|two)\b/.test(t))return "2";
+  if(/\b1\/2\b|\bhalf\b/.test(t))return "05";
+  if(/\b(1|one)\b|\ban inch\b|^inch\b/.test(t))return "1";return ""}
+const LAT_SIZE={"05":"1/2\"","075":"3/4\"","1":"1\"","125":"1.25\"","15":"1.5\"","2":"2\""};
+const VO_BRAND_ALIAS={"rainbird":"Rain Bird","krain":"K-Rain","weathermatic":"Weathermatic","weathermatics":"Weathermatic","toto":"Toro","hunters":"Hunter","irritrol":"Irritrol","irritroll":"Irritrol","orbits":"Orbit"};
+const voNorm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
+function voBrand(t,cat){if(has(t,"not sure","don't know","dont know","unknown","no idea"))return ["Not sure",""];
+  const n=voNorm(t);const b=BRANDS[cat].find(x=>n.includes(voNorm(x)))||VO_BRAND_ALIAS[Object.keys(VO_BRAND_ALIAS).find(k=>n.includes(k))];
+  if(b&&BRANDS[cat].includes(b))return [b,""];if(!VO.tries){VO.tries=1;return null}const o=t.replace(/^(it'?s|it is|a|an|the)\s+/,"").trim();return o?["Other",o.replace(/\b\w/g,c=>c.toUpperCase())]:null}
+function voLine(t,cat,brand){if(has(t,"not sure","don't know","dont know","unknown","skip"))return "Not sure";const L=voLines(cat,brand);const n=voNorm(t);
+  let best=L.find(x=>n.includes(voNorm(x)));if(best)return best;
+  const firsts=L.map(x=>[x,voNorm(x.split(/[ /(]/)[0])]).filter(([,f])=>f.length>=2&&n.includes(f)).sort((a,b)=>b[1].length-a[1].length);
+  return firsts.length?firsts[0][0]:"Other / not listed"}
+const voCap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function voNote(z,j,b,text){const cur=z.notes||"";setP(j,b+".notes",(cur?cur.replace(/\s+$/,"")+"\n":"")+text);scheduleSave(S.cur)}
+/* commands only when they are the whole answer, so "next to the driveway" or "won't stop" aren't taken as commands */
+function voCmd(t){t=t.replace(/[.,!?]/g,"").trim();
+  if(/^(stop|stop voice|stop listening|quit|cancel|exit)$/.test(t))return "stop";if(/^(repeat|say again|say that again|what)$/.test(t))return "repeat";
+  if(/^(undo|take that back|go back)$/.test(t))return "undo";if(/^(next zone|skip zone)$/.test(t))return "nextzone";if(/^(skip|next|pass|skip it|next question)$/.test(t))return "skip";
+  const m=t.match(/^(go to )?zone (\d+|\w+)$/);if(m){const n=/^\d+$/.test(m[2])?+m[2]:NUMW[m[2]];if(n)return "zone:"+n}return ""}
+function voHandle(alts){const t=alts[0].replace(/[.!?]+$/,"");const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
+  const c=voCmd(t);
+  if(c==="stop")return voStop();if(c==="repeat")return voGo(z,VO.stage);if(c==="undo")return voUndo();if(c==="nextzone")return voNextZone();if(c==="skip")return voAdvance();
+  if(c.startsWith("zone:")){const zz=voZones(j).find(x=>+x.num===+c.slice(5)&&!x.vno);if(zz)return voGo(zz,"works")}
+  const set=(path,v)=>{VO.last={path,old:JSON.parse(JSON.stringify(getP(j,path)===undefined?null:getP(j,path)))};VO.lastMany=null;VO.lastPush=null;setP(j,path,v);scheduleSave(S.cur)};
+  const zi=j.zones.indexOf(z),b=`zones.${zi}`;const v=z.valve=z.valve||{};const st=VO.stage;const ok=(msg)=>voSay(msg,voAdvance);
+  if(st==="works"){
+    if(voNo(t)||has(t,"broken","bad","leaking"))  {set(b+".works","no");return voAdvance()}
+    if(voYes(t)||has(t,"working","good","works","fine"))  {set(b+".works","yes");return ok(`${zName(z)} working.`)}
     return voSay("Say yes or no.",voListen)}
-  if(VO.stage==="symptoms"){const m=[["noon",["won't turn on","not turning on","no water","won't come on","not coming on","doesn't come on"]],["nooff",["won't shut off","won't turn off","stays on","doesn't shut off"]],["lowpress",["low pressure","poor coverage","weak","coverage"]],["broken",["broken","missing"]],["leak",["leak","leaking","soggy","wet"]],["mist","mist|misting|overspray".split("|")]];
+  if(st==="symptoms"){const m=[["noon",["won't turn on","not turning on","no water","won't come on","not coming on","doesn't come on","dead"]],["nooff",["won't shut off","won't turn off","stays on","doesn't shut off","won't stop","runs all the time"]],["lowpress",["low pressure","poor coverage","weak","coverage","dry spot","dry spots"]],["broken",["broken","missing"]],["leak",["leak","leaking","soggy","wet","puddle"]],["mist","mist|misting|overspray|fogging".split("|")]];
     const pick=m.filter(([,w])=>w.some(x=>t.includes(x))).map(x=>x[0]);set(b+".symptoms",[...new Set((z.symptoms||[]).concat(pick.length?pick:["other"]))]);
-    return voSay(`Got it: ${pick.length?pick.map(k=>SYMPTOMS.find(s=>s[0]===k)[1]).join(", "):"other"}.`,()=>voGo(z,"types"))}
-  if(VO.stage==="types"){const m=[["spray",["spray","sprays","pop up","popup"]],["mp",["mp","m p","rotator","rotators","empty"]],["rotor",["rotor","rotors","rotary"]],["shrub",["shrub","riser","risers"]],["drip",["drip"]],["bubbler",["bubbler","bubblers"]],["cap",["cap"]]];
+    if(!pick.length||t.split(/\s+/).length>4)voNote(z,j,b,"Reported: "+t);
+    return ok(`Got it: ${pick.length?pick.map(k=>SYMPTOMS.find(s=>s[0]===k)[1]).join(", "):"saved in the notes"}.`)}
+  if(st==="loc"){set(b+".loc",voCap(t));return ok("Location saved.")}
+  if(st==="soil"){const s=has(t,"clay")?"Clay":has(t,"loam","loamy","topsoil")?"Loam":has(t,"sand","sandy")?"Sandy":has(t,"rock","rocky","rocks","caliche","limestone")?"Rocky":has(t,"mixed","mix")?"Mixed":"";
+    if(!s)return voSay("Say clay, loam, sandy, rocky or mixed.",voListen);set(b+".soil",s);return ok(s+".")}
+  if(st==="sun"){const s=has(t,"partial","part","shade","shady")?"partial":has(t,"half")?"half":has(t,"full","all day","sunny")?"full":has(t,"mixed","mix")?"mixed":"";
+    if(!s)return voSay("Say partial, half, full or mixed.",voListen);set(b+".sun",s);return ok({partial:"Partial",half:"Half",full:"Full",mixed:"Mixed"}[s]+" sun.")}
+  if(st==="hbrand"||st==="vbrand"){const r=voBrand(t,st==="hbrand"?"heads":"valve");if(!r)return voSay("I don't know that brand. Say it again, or say not sure.",voListen);
+    const p=st==="hbrand"?b+".headBrand":b+".valve.brand";set(p,r[0]);if(r[1])setP(j,p+"Other",r[1]);return ok(r[1]||r[0]+".")}
+  if(st==="hline"||st==="vline"){const cat=st==="hline"?"heads":"valve";const br=cat==="heads"?z.headBrand:v.brand;const l=voLine(t,cat,br);set(cat==="heads"?b+".headLine":b+".valve.line",l);
+    if(l==="Other / not listed")voNote(z,j,b,`${cat==="heads"?"Heads":"Valve"}: ${br} ${t}`);return ok(l==="Other / not listed"?"Not on my list, saved in the notes.":l+".")}
+  if(st==="types"){const m=[["spray",["spray","sprays","pop up","popup","pop ups"]],["mp",["mp","m p","rotator","rotators","empty","mps"]],["rotor",["rotor","rotors","rotary"]],["shrub",["shrub","shrubs","riser","risers"]],["drip",["drip"]],["bubbler",["bubbler","bubblers"]],["cap",["cap"]]];
     const pick=m.filter(([,w])=>w.some(x=>has(t,x))).map(x=>x[0]);if(!pick.length)return voSay("Say spray, rotor, MP, shrub, drip or bubbler.",voListen);
-    set(b+".types",[...new Set(z.types.concat(pick))]);return voSay(pick.map(k=>HEAD_TYPES.find(h=>h[0]===k)[1]).join(" and ")+".",()=>voGo(z,"sizes"))}
-  if(VO.stage==="sizes"){const pick=[];if(has(t,"4","four","for"))pick.push("4");if(has(t,"6","six"))pick.push("6");if(has(t,"12","twelve"))pick.push("12");
-    if(!pick.length)return voSay("Say four, six or twelve inch.",voListen);set(b+".sizes",[...new Set(z.sizes.concat(pick))]);return voSay(pick.join(" and ")+" inch.",()=>voGo(z,"repairs"))}
-  if(VO.stage==="repairs"){if(has(t,"done","that's it","thats it","nothing","none","no","finished","that's all"))return voAdvance();
-    const parts=t.split(/\band\b|,|\bthen\b/).map(x=>x.trim()).filter(Boolean);const said=[];VO.lastMany=[];
-    for(const ph of parts){const r=voRepair(z,ph);if(!r){continue}const path=`${b}.acts.${r.key}`;const old=num(getP(j,path));VO.lastMany.push({path,old});setP(j,path,old+r.q);
-      z.actPins=z.actPins||{};const L=z.actPins[r.key]=z.actPins[r.key]||[];for(let k=0;k<r.q;k++)L.push(pinRepair(`${zTag(z)} · ${actName(r.key).split(" (")[0]}`,`Zone ${z.num}: ${actName(r.key)}`));said.push(`${r.q} ${actName(r.key)}`)}
-    VO.last=null;scheduleSave(S.cur);
-    if(!said.length)return voSay("I didn't get a repair. Try: replace two nozzles, or raise one head. Or say done.",voListen);
-    return voSay(`Added ${said.join(", ")}. Anything else?`,voListen)}
-  if(VO.stage==="valve"){const a=has(t,"solenoid")?"sol":has(t,"rebuild","diaphragm")?"rebuild":has(t,"replace","new valve")?"replace":has(t,"none","no","nothing","good")?"none":"";
-    if(!a)return voSay("Say solenoid, rebuild, replace, or none.",voListen);set(b+".valve.action",a);if(a!=="none"){z.valve.actionAuto=false}
-    return voSay(a==="none"?"No valve work.":`Valve: ${{sol:"replace solenoid",rebuild:"rebuild",replace:"replace valve"}[a]}.`,voAdvance)}}
-function voRepair(z,ph){const q=voNum(ph)||1;
+    set(b+".types",[...new Set(z.types.concat(pick))]);return ok(pick.map(k=>HEAD_TYPES.find(h=>h[0]===k)[1]).join(" and ")+".")}
+  if(st==="sizes"){const pick=[];if(has(t,"4","four","for"))pick.push("4");if(has(t,"6","six"))pick.push("6");if(has(t,"12","twelve"))pick.push("12");
+    if(!pick.length)return voSay("Say four, six or twelve inch.",voListen);set(b+".sizes",[...new Set(z.sizes.concat(pick))]);return ok(pick.join(" and ")+" inch.")}
+  if(st==="repairs"){if(/^(done|that's it|thats it|nothing|none|no|nope|finished|that's all|thats all|all done|no more)$/.test(t))return voAdvance();
+    const parts=t.split(/\band\b|,|\bthen\b|\balso\b/).map(x=>x.trim()).filter(Boolean);const said=[],kept=[];VO.lastMany=[];VO.last=null;VO.lastPush=null;
+    for(const ph of parts){const r=voRepair(z,ph);if(!r){if(ph.split(/\s+/).length>1)kept.push(ph);continue}const path=`${b}.acts.${r.key}`;const old=num(getP(j,path));VO.lastMany.push({path,old});setP(j,path,old+r.q);
+      z.actPins=z.actPins||{};const L=z.actPins[r.key]=z.actPins[r.key]||[];for(let k=0;k<r.q;k++)L.push(pinRepair(`${zTag(z)} · ${actName(r.key).split(" (")[0]}`,`Zone ${z.num}: ${actName(r.key)}`));said.push(`${r.q} ${voActSay(r.key)}`)}
+    if(kept.length)voNote(z,j,b,"Repair noted: "+kept.join("; "));scheduleSave(S.cur);
+    if(!said.length&&!kept.length)return voSay("I didn't get a repair. Try: replace two nozzles, or raise one head. Or say done.",voListen);
+    return voSay(`${said.length?"Added "+said.join(", ")+". ":""}${kept.length?"I couldn't price "+kept.join(" and ")+", so it's in the notes. ":""}Anything else?`,voListen)}
+  if(st==="laterals"||st==="adds"){if(/^(no|nope|none|nothing|done|no more|that's it|thats it|that's all|finished)$/.test(t)||(voNo(t)&&t.split(/\s+/).length<=3))return voAdvance();
+    const [ft,rest]=voFt(t);const arr=(getP(j,`${b}.${st}`)||[]).slice();let said;
+    if(st==="laterals"){const sc=voPipe(rest)||"075";const o=Object.assign(TPL.lateral(),{size:LAT_SIZE[sc],ft:ft?String(ft):"",tree:has(t,"tree","trees","root","roots")?"yes":"no"});
+      o.pin=pinRepair(`${zTag(z)} · Line break`,`Zone ${z.num}: lateral line break`);arr.push(o);VO.lastPush={path:`${b}.${st}`,n:1};said=`Added a ${LAT_SIZE[sc].replace('"'," inch")} break${ft?", "+ft+" feet":""}${o.tree==="yes"?", tree roots":""}.`}
+    else{const sm=rest.match(/\b(4|6|12|four|six|twelve)[ -]?inch(es)?\b/);const s=sm?({four:"4",six:"6",twelve:"12"}[sm[1]]||sm[1]):(z.sizes[0]||"4");
+      const ty=has(rest,"rotor","rotors")?"rotor":has(rest,"mp","rotator","rotators","mps")?"mp":"spray";const q=Math.min(20,voNum(sm?rest.replace(sm[0]," "):rest)||1);
+      for(let k=0;k<q;k++)arr.push(Object.assign(TPL.add(),{type:ty,size:s,ft:ft?String(ft):"",pin:pinRepair(`${zTag(z)} · Add head`,`Zone ${z.num}: added head`)}));VO.lastPush={path:`${b}.${st}`,n:q};
+      said=`Added ${q} ${s} inch ${HEAD_TYPES.find(h=>h[0]===ty)[1].toLowerCase()}${q>1?"s":""}${ft?", "+ft+" feet":""}.`}
+    VO.last=null;VO.lastMany=null;setP(j,`${b}.${st}`,arr);scheduleSave(S.cur);return voSay(said+" Another one?",voListen)}
+  if(st==="tie"){const f=has(t,"splitter","split","module")?"zone_splitter":has(t,"wire","new wire","run")?"wire_run":"";if(!f)return voSay("Say new wire, or zone splitter.",voListen);
+    set(b+".tie",Object.assign({},z.tie||{},{fix:f}));return ok(f==="wire_run"?"Run new wire.":"Zone splitter.")}
+  if(st==="tieft"){const n=voNum(t);if(!n)return voSay("Say the number of feet.",voListen);set(b+".tie.ft",String(n));return ok(n+" feet.")}
+  if(st==="vsize"){let sc=voPipe(t);if(sc==="125")sc="15";if(!["075","1","15","2"].includes(sc))return voSay("Say three quarter, one inch, inch and a half, or two inch.",voListen);
+    set(b+".valve.size",sizeLabel(sc));return ok(sizeLabel(sc).replace('"'," inch")+".")}
+  if(st==="vcond"){const s=has(t,"unknown","don't know","dont know","not sure","can't find","cant find","didn't find","not found","buried")?"Unknown":has(t,"failed","dead","bad","broken")?"Failed":has(t,"poor")?"Poor":has(t,"fair","ok","okay","average")?"Fair":has(t,"good","great","fine")?"Good":"";
+    if(!s)return voSay("Say good, fair, poor, failed, or unknown.",voListen);set(b+".valve.condition",s);return ok(s+".")}
+  if(st==="passing"){const p=voNo(t)?"no":voYes(t)||has(t,"passing","leaking","weeping","dripping")?"yes":"";if(!p)return voSay("Say yes or no.",voListen);
+    set(b+".valve.passing",p);
+    if(p==="yes"){if(!v.action||v.action==="none"){v.action="rebuild";v.actionAuto=true}}else if(v.actionAuto){v.action="none";v.actionAuto=false}
+    (j.mainline||[]).forEach(mvAutoFail);scheduleSave(S.cur);return ok(p==="yes"?"Passing water.":"Not passing.")}
+  if(st==="vact"){const a=has(t,"solenoid")?"sol":has(t,"rebuild","diaphragm")?"rebuild":has(t,"replace","new valve")?"replace":has(t,"none","no","nothing","good","no work")?"none":(v.actionAuto&&voYes(t)?v.action:"");
+    if(!a)return voSay("Say solenoid, rebuild, replace, or none.",voListen);set(b+".valve.action",a);v.actionAuto=false;scheduleSave(S.cur);
+    return ok(a==="none"?"No valve work.":`Valve: ${{sol:"replace solenoid",rebuild:"rebuild",replace:"replace valve"}[a]}.`)}
+  if(st==="vnew"){const n=v.newAsm||{};if(voYes(t)&&!voPipe(t)){set(b+".valve.newAsm",Object.assign({},n,{size:v.size||"",brand:v.brand||"",brandOther:v.brandOther||"",line:v.line||""}));return ok("Same as the old one.")}
+    let sc=voPipe(t);if(sc==="125")sc="15";const br=voBrand(t,"valve");const na=Object.assign({},n);if(["075","1","15","2"].includes(sc))na.size=sizeLabel(sc);else na.size=v.size||"";
+    if(br&&br[0]!=="Other"){na.brand=br[0];const l=voLine(t,"valve",br[0]);if(l!=="Other / not listed")na.line=l}else{na.brand=v.brand||"";na.brandOther=v.brandOther||""}
+    set(b+".valve.newAsm",na);return ok(`New valve: ${[na.size.replace('"'," inch"),brandName(na.brand,na.brandOther),na.line].filter(Boolean).join(" ")}.`)}
+  if(st==="locate"){if(voYes(t)){set(b+".valve.locate","yes");return ok("Locate valve added.")}if(voNo(t))return voAdvance();return voSay("Say yes or no.",voListen)}
+  if(st==="notes"){if(/^(no|nope|none|nothing|no notes|that's it|thats it|done)$/.test(t))return voAdvance();VO.last={path:b+".notes",old:z.notes||""};voNote(z,j,b,voCap(t));return ok("Note saved.")}
+  voAdvance()}
+function voActSay(k){const m=/^(\w+?)_(\d+)_(\w+)$/.exec(k);if(!m)return actName(k).toLowerCase().replace(/\(ft\)/,"");return `${(ACT_L[m[3]]||m[3]).replace(/"/g," inch").toLowerCase()} on ${m[2]} inch ${(HEAD_TYPES.find(h=>h[0]===m[1])||[0,m[1]])[1].toLowerCase()}`}
+function voRepair(z,ph){const sm=ph.match(/\b(4|6|12|four|six|twelve)[ -]?inch(es)?\b/);const q=voNum(sm?ph.replace(sm[0]," "):ph)||1;
   const sizedT=z.types.filter(t=>SIZED.includes(t));
   let t=has(ph,"rotor","rotors")?"rotor":has(ph,"mp","rotator","rotators")?"mp":has(ph,"spray","sprays")?"spray":has(ph,"shrub","riser")?"shrub":has(ph,"bubbler","bubblers")?"bubbler":has(ph,"drip")?"drip":has(ph,"cap","caps")?"cap":(sizedT[0]||z.types[0]);
   if(!t)return null;if(!z.types.includes(t))z.types.push(t);
-  if(SIZED.includes(t)){let s=has(ph,"12","twelve")?"12":has(ph,"6","six")?"6":has(ph,"4","four")?"4":(z.sizes[0]||"4");if(!z.sizes.includes(s))z.sizes.push(s);
+  if(SIZED.includes(t)){let s=has(ph,"12","twelve")?"12":has(ph,"6","six")?"6":has(ph,"4","four")?"4":(z.sizes[0]||"4");
     const a=has(ph,"raise","raised","lift")?"raise":has(ph,"lower","lowered")?"lower":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)&&t!=="mp"?"cnozmp":/(six inch|6 inch|6\b).*(body)|(body).*(six|6)/.test(ph)?"chead6":t==="rotor"&&/(mp|rotator)/.test(ph)?"cheadmp":/nozzle/.test(ph)?"rnoz":/(head|replace|new|broken)/.test(ph)?"rhead":"";
-    if(!a||!headActs(t,s).includes(a))return null;return {key:`${t}_${s}_${a}`,q}}
+    if(!a||!headActs(t,s).includes(a))return null;if(!z.sizes.includes(s))z.sizes.push(s);return {key:`${t}_${s}_${a}`,q}}
   const O=OTHER_ACTS[t]||[];const k=t==="shrub"?(has(ph,"extend")?"sh_extend":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)?"sh_mp":/nozzle/.test(ph)?"sh_noz":"sh_replace")
     :t==="bubbler"?(has(ph,"add","new")?"bub_add":"bub_replace"):t==="drip"?(has(ph,"flush")?"drip_flush":has(ph,"indicator")?"drip_ind":has(ph,"retrofit")?"drip_retro":has(ph,"run","new")?"drip_new":has(ph,"replace")?"drip_replace":"drip_repair"):t==="cap"?"cap":"";
   return O.some(o=>o[0]===k)?{key:k,q}:null}
 function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length){VO.lastMany.forEach(x=>{setP(j,x.path,x.old);const key=x.path.split(".acts.")[1];const L=(z.actPins||{})[key]||[];while(L.length>x.old)unpin(j,L.pop())});VO.lastMany=null;scheduleSave(S.cur);return voSay("Removed the last repairs.",()=>voGo(z,VO.stage))}
-  if(VO.last){setP(j,VO.last.path,VO.last.old);VO.last=null;scheduleSave(S.cur);return voSay("Undone.",()=>voGo(z,VO.stage==="symptoms"?"works":VO.stage))}
+  if(VO.lastPush){const arr=getP(j,VO.lastPush.path)||[];for(let k=0;k<VO.lastPush.n&&arr.length;k++){const o=arr.pop();if(o&&o.pin)unpin(j,o.pin)}VO.lastPush=null;scheduleSave(S.cur);return voSay("Removed.",()=>voGo(z,VO.stage))}
+  if(VO.last){setP(j,VO.last.path,VO.last.old);const back=VO_ORDER.find(s=>VO.last.path.endsWith({works:".works",symptoms:".symptoms",loc:".loc",soil:".soil",sun:".sun",hbrand:".headBrand",hline:".headLine",types:".types",sizes:".sizes",vsize:".valve.size",vbrand:".valve.brand",vline:".valve.line",vcond:".valve.condition",passing:".valve.passing",vact:".valve.action",notes:".notes"}[s]||"@"));
+    VO.last=null;scheduleSave(S.cur);return voSay("Undone.",()=>voGo(z,back||VO.stage))}
   return voSay("Nothing to undo.",()=>voGo(z,VO.stage))}
 function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" ${camPosStyle()} aria-label="Take a photo (drag to move)">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
