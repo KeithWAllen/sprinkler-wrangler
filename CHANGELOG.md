@@ -33,6 +33,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 4, 2026
 
+### Voice training: clearer message when the phone mishears
+- **What**: Bradley said "clay" and the phone wrote "play"; the screen made that look like a mistake. It now says
+  "The phone wrote 'play'. That's OK: from now on the app reads 'play' as Clay…", and saying the word again shows a ✓
+  instead of learning it twice.
+- **Where**: Your name (top right) → Voice training
+- **Check**: Say a word the phone gets wrong, then Say it again: ✓.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Voice training: clearer message when the phone mishears
+
 ### Voice control setting and voice training
 - **What**: Voice control is now a setting for each tech. Tap your name (top right) → **🎙 Enable voice control**.
   The 🎙 button on the Zones tab only shows when it's on. The first time you turn it on, **Voice training** opens:

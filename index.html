@@ -4356,11 +4356,12 @@ function vtListen(){if(VT.busy)return;const w=VT_WORDS[VT.i];if(!w)return;VT.bus
 function vtLearn(w,alts){const want=vtClean(w[1]),st=w[2]||"";const others=new Set(VT_WORDS.filter(x=>x!==w).map(x=>vtClean(x[1])));
   const ok=x=>voNorm(x)===voNorm(want);const top=alts[0]||"";
   if(ok(top)){VT.res[VT.i]="ok";VT.msg=`✓ Heard “${esc(top)}”.`;return}
+  {const known=(voPref().map||[]).some(m=>m.h===top&&m.w===want&&m.st===st);if(known){VT.res[VT.i]="ok";VT.msg=`✓ The phone writes “${esc(top)}”, and the app now reads that as ${esc(w[0])}.`;return}}
   if(alts.slice(1).some(ok)){VT.res[VT.i]="ok"}
   const v=voPref();v.map=v.map||[];const add=[];
   alts.slice(0,3).forEach(h=>{if(!h||ok(h)||others.has(h)||h.length<2)return;v.map=v.map.filter(m=>!(m.h===h&&m.st===st));v.map.push({h,w:want,st});add.push(h)});
   voSavePref(v);if(!VT.res[VT.i])VT.res[VT.i]=add.length?"learned":"clash";
-  VT.msg=add.length?`The phone heard “${esc(top)}”. Learned: that means ${esc(w[0])}. Say it again to check, or go on.`:`The phone heard “${esc(top)}”, which is another word on the list. Try saying it a bit slower.`}
+  VT.msg=add.length?`The phone wrote “${esc(top)}”. That's OK: from now on the app reads “${esc(top)}” as ${esc(w[0])}${st?" when it asks that question":""}. Tap Next.`:`The phone heard “${esc(top)}”, which is another word on the list. Try saying it a bit slower.`}
 /* sound-alikes the phone often writes instead of irrigation words */
 const VO_FIX=[[/\b(router|routers|motor|motors|roder|rotter|rotar|roto|rota)\b/g,"rotor"],[/\b(spread|spreads|sprain|sprite|sprey|spra)\b/g,"spray"],[/\b(muzzle|muzzles|nozel|nozels|nozzel|nozzels|noodle|noodles|nozzles)\b/g,"nozzle"],
   [/\b(razor|razors|rise her|risers)\b/g,"riser"],[/\bsol[ae]? ?(annoyed|noid|annoy|knoid)s?\b|\bsolenoids\b|\bsolar noid\b/g,"solenoid"],[/\b(m\.? ?p\.?|emp|mpr|mp's|mps|em p|m p|amp|empties)\b/g,"mp"],
