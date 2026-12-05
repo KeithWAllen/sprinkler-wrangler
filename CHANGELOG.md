@@ -31,6 +31,18 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 5, 2026
+
+### Locate valve on the master valve
+- **What**: The master valve now has the same **Valve buried? Add with the repair → Locate valve** button as zone
+  valves, priced as "Locate buried valve — master valve" (same price as the zone valve locate). Its Condition list
+  also has **Unknown**, which reminds you to tap Locate valve.
+- **Where**: Job → Mainline → Master valve (Present: Yes)
+- **Check**: Tap Locate valve; the Estimate shows "Locate buried valve — master valve" under that mainline.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Locate valve on the master valve
+
 ## Dec 4, 2026
 
 ### Voice training: clearer message when the phone mishears
