@@ -41,7 +41,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Tap Locate valve; the Estimate shows "Locate buried valve — master valve" under that mainline.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Locate valve on the master valve
+- **Code**: 205db70
 
 ## Dec 4, 2026
 
