@@ -31,6 +31,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 12, 2026
+
+### Move head
+- **What**: Each head type and size on a zone (spray, MP, rotor) now has **Move head**, and shrub risers have
+  **Move shrub riser**. Starting price $65 each (change it on the Price sheet: "Move head (relocate)" and
+  "Move shrub riser (relocate)"). The estimate shows e.g. "Move head (relocate) — 4" spray". Saying "move two heads"
+  in the voice walk-through works too.
+- **Where**: Job → Zones → pick the head type and size → Move head (+ / −)
+- **Check**: Tap + on Move head; the Estimate shows the line under that zone.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Move head
+
 ## Dec 5, 2026
 
 ### Locate valve on the master valve

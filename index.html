@@ -431,8 +431,8 @@ const HEAD_TYPES=[["spray","Spray"],["mp","MP rotator"],["rotor","Rotor"],["shru
 const SIZED=["spray","mp","rotor"];
 /* Pop-up body heights for spray, MP and rotor heads. Anything taller is a shrub riser. */
 const SIZES=["4","6","12"];
-const ACT_L={raise:"Raise",lower:"Lower",rhead:"Replace head",rnoz:"Replace nozzle",cnozmp:"Convert nozzle to MP",chead6:"Convert to 6\" head",cheadmp:"Convert head to MP"};
-const BASIC=["raise","lower","rhead","rnoz"];
+const ACT_L={raise:"Raise",lower:"Lower",move:"Move head",rhead:"Replace head",rnoz:"Replace nozzle",cnozmp:"Convert nozzle to MP",chead6:"Convert to 6\" head",cheadmp:"Convert head to MP"};
+const BASIC=["raise","lower","move","rhead","rnoz"];
 function headActs(t,s){
   if(t==="spray"){ if(s==="4")return [...BASIC,"cnozmp","chead6"]; if(s==="6"||s==="12")return [...BASIC,"cnozmp"]; return BASIC;}
   if(t==="mp"){ if(s==="4")return [...BASIC,"chead6"]; return BASIC;}
@@ -440,10 +440,10 @@ function headActs(t,s){
   return [];
 }
 function headPriceKey(t,s,a){
-  return {raise:"head_raise",lower:"head_lower",rhead:`rhead_${t}_${s}`,rnoz:`rnoz_${t}`,cnozmp:"cnoz_mp",chead6:`chead6_${t}`,cheadmp:`rotor_to_mp_${s}`}[a];
+  return {raise:"head_raise",lower:"head_lower",move:"head_move",rhead:`rhead_${t}_${s}`,rnoz:`rnoz_${t}`,cnozmp:"cnoz_mp",chead6:`chead6_${t}`,cheadmp:`rotor_to_mp_${s}`}[a];
 }
 const OTHER_ACTS={
-  shrub:[["sh_replace","Replace shrub riser"],["sh_extend","Extend riser"],["sh_noz","Replace nozzle"],["sh_mp","Convert to MP nozzle"]],
+  shrub:[["sh_replace","Replace shrub riser"],["sh_extend","Extend riser"],["sh_move","Move shrub riser"],["sh_noz","Replace nozzle"],["sh_mp","Convert to MP nozzle"]],
   bubbler:[["bub_replace","Replace bubbler"],["bub_add","Add tree bubbler"]],
   drip:[["drip_repair","Repair dripline"],["drip_replace","Replace dripline (ft)"],["drip_new","Run new dripline (ft)"],["drip_ind","Add indicator"],["drip_flush","Add flush valve"],["drip_retro","Retrofit zone to drip"]],
   cap:[["cap","Heads to cap"]]
@@ -469,6 +469,7 @@ const PRICE_DEFAULTS=(()=>{
   add("labor_hour","Service","Additional labor","hour",95);
   add("head_raise","Heads","Raise head to grade","each",35);
   add("head_lower","Heads","Lower head to grade","each",35);
+  add("head_move","Heads","Move head (relocate)","each",65);
   const rh={spray:[40,48,62],mp:[55,62,78],rotor:[55,65,85]};
   const tn={spray:"spray",mp:"MP rotator",rotor:"rotor"};
   for(const t of SIZED)SIZES.forEach((s,i)=>add(`rhead_${t}_${s}`,"Replace heads",`Replace ${s}" ${tn[t]} head`,"each",rh[t][i],1));
@@ -481,6 +482,7 @@ const PRICE_DEFAULTS=(()=>{
   [["4",62],["6",70],["12",85]].forEach(([s,p])=>add(`rotor_to_mp_${s}`,"Nozzles & conversions",`Convert ${s}" rotor to MP head`,"each",p,1));
   add("sh_replace","Shrub & bubblers","Replace shrub riser","each",35,1);
   add("sh_extend","Shrub & bubblers","Extend shrub riser","each",28,1);
+  add("sh_move","Shrub & bubblers","Move shrub riser (relocate)","each",65,1);
   add("sh_noz","Shrub & bubblers","Replace shrub nozzle","each",15,1);
   add("sh_mp","Shrub & bubblers","Convert shrub to MP nozzle","each",28,1);
   add("bub_replace","Shrub & bubblers","Replace tree bubbler","each",30,1);
@@ -1000,7 +1002,7 @@ function buildEstimate(j){
   zs.forEach(z=>{
     const sec=zoneSecName(j,Object.assign({},z,{num:z.num||"?"}));
     for(const t of SIZED)if(z.types.includes(t))for(const s of z.sizes)for(const a of headActs(t,s)){const q=z.acts[`${t}_${s}_${a}`];if(q){
-      const k=headPriceKey(t,s,a);const d=PRICE_DEFAULTS[k];if(d&&(a==="raise"||a==="lower"))add(sec,k,q,`${s}" ${t==="mp"?"MP":t}`);else add(sec,k,q)}}
+      const k=headPriceKey(t,s,a);const d=PRICE_DEFAULTS[k];if(d&&(a==="raise"||a==="lower"||a==="move"))add(sec,k,q,`${s}" ${t==="mp"?"MP":t}`);else add(sec,k,q)}}
     for(const t of Object.keys(OTHER_ACTS))if(z.types.includes(t))for(const [k] of OTHER_ACTS[t])add(sec,k,z.acts[k]);
     const v=z.valve||{};
     if(v.locate==="yes")add(sec,"valve_locate",1);
@@ -4323,7 +4325,7 @@ function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==VO.stage)retur
 /* [shown, what the app wants to read, question it applies to (blank = all)] */
 const VT_WORDS=[["Yes","yes"],["No","no"],["Done","done"],["Skip","skip"],["Repeat","repeat"],["Next zone","next zone"],
   ["Spray","spray"],["Rotor","rotor"],["MP rotator","mp rotator"],["Shrub riser","shrub riser"],["Drip","drip"],["Bubbler","bubbler"],
-  ["Nozzle","nozzle"],["Raise","raise"],["Lower","lower"],["Replace","replace"],["Head","head"],["Four inch","4 inch"],["Six inch","6 inch"],["Twelve inch","12 inch"],
+  ["Nozzle","nozzle"],["Raise","raise"],["Lower","lower"],["Move","move"],["Replace","replace"],["Head","head"],["Four inch","4 inch"],["Six inch","6 inch"],["Twelve inch","12 inch"],
   ["Clay","clay","soil"],["Loam","loam","soil"],["Sandy","sandy","soil"],["Rocky","rocky","soil"],["Mixed","mixed"],["Partial","partial","sun"],["Half","half","sun"],["Full","full","sun"],
   ["Solenoid","solenoid"],["Rebuild","rebuild"],["Good","good","vcond"],["Fair","fair","vcond"],["Poor","poor","vcond"],["Failed","failed","vcond"],["Unknown","unknown","vcond"],
   ["Three quarter inch","three quarter inch"],["One inch","one inch"],["Inch and a half","inch and a half"],["Two inch","two inch"],["Feet","feet"],["Zone splitter","zone splitter"],
@@ -4378,7 +4380,7 @@ const VO_STAGE_FIX={soil:[[/\b(loan|lone|lome|loom|lawn)\b/g,"loam"],[/\b(play|c
 function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
 /* the guess that best fits the question wins */
 const VO_KEYS={works:/\b(yes|no|working|works|broken|not)\b/,soil:/\b(clay|loam|sandy|rocky|mixed)\b/,sun:/\b(partial|half|full|mixed|shade)\b/,types:/\b(spray|rotor|mp|rotator|shrub|riser|drip|bubbler|cap)\b/,sizes:/\b(4|6|12|four|six|twelve)\b/,
-  repairs:/\b(nozzle|raise|lower|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
+  repairs:/\b(nozzle|raise|lower|move|relocate|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
   vact:/\b(solenoid|rebuild|replace|none)\b/,passing:/\b(yes|no)\b/,locate:/\b(yes|no)\b/,laterals:/\b(feet|foot|inch|quarter|no)\b/,adds:/\b(spray|rotor|mp|feet|no)\b/,tie:/\b(wire|splitter)\b/,
   hbrand:new RegExp("\\b("+BRANDS.heads.map(b=>b.toLowerCase().replace("-","[- ]?")).join("|")+")\\b"),vbrand:new RegExp("\\b("+BRANDS.valve.map(b=>b.toLowerCase()).join("|")+")\\b")};
 function voPick(alts){const fixed=alts.map(voFix);const re=VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
@@ -4536,9 +4538,9 @@ function voRepair(z,ph){const sm=ph.match(/\b(4|6|12|four|six|twelve)[ -]?inch(e
   let t=has(ph,"rotor","rotors")?"rotor":has(ph,"mp","rotator","rotators")?"mp":has(ph,"spray","sprays")?"spray":has(ph,"shrub","riser")?"shrub":has(ph,"bubbler","bubblers")?"bubbler":has(ph,"drip")?"drip":has(ph,"cap","caps")?"cap":(sizedT[0]||z.types[0]);
   if(!t)return null;if(!z.types.includes(t))z.types.push(t);
   if(SIZED.includes(t)){let s=has(ph,"12","twelve")?"12":has(ph,"6","six")?"6":has(ph,"4","four")?"4":(z.sizes[0]||"4");
-    const a=has(ph,"raise","raised","lift")?"raise":has(ph,"lower","lowered")?"lower":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)&&t!=="mp"?"cnozmp":/(six inch|6 inch|6\b).*(body)|(body).*(six|6)/.test(ph)?"chead6":t==="rotor"&&/(mp|rotator)/.test(ph)?"cheadmp":/nozzle/.test(ph)?"rnoz":/(head|replace|new|broken)/.test(ph)?"rhead":"";
+    const a=has(ph,"raise","raised","lift")?"raise":has(ph,"lower","lowered")?"lower":has(ph,"move","moved","relocate","relocated")?"move":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)&&t!=="mp"?"cnozmp":/(six inch|6 inch|6\b).*(body)|(body).*(six|6)/.test(ph)?"chead6":t==="rotor"&&/(mp|rotator)/.test(ph)?"cheadmp":/nozzle/.test(ph)?"rnoz":/(head|replace|new|broken)/.test(ph)?"rhead":"";
     if(!a||!headActs(t,s).includes(a))return null;if(!z.sizes.includes(s))z.sizes.push(s);return {key:`${t}_${s}_${a}`,q}}
-  const O=OTHER_ACTS[t]||[];const k=t==="shrub"?(has(ph,"extend")?"sh_extend":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)?"sh_mp":/nozzle/.test(ph)?"sh_noz":"sh_replace")
+  const O=OTHER_ACTS[t]||[];const k=t==="shrub"?(has(ph,"extend")?"sh_extend":has(ph,"move","moved","relocate")?"sh_move":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)?"sh_mp":/nozzle/.test(ph)?"sh_noz":"sh_replace")
     :t==="bubbler"?(has(ph,"add","new")?"bub_add":"bub_replace"):t==="drip"?(has(ph,"flush")?"drip_flush":has(ph,"indicator")?"drip_ind":has(ph,"retrofit")?"drip_retro":has(ph,"run","new")?"drip_new":has(ph,"replace")?"drip_replace":"drip_repair"):t==="cap"?"cap":"";
   return O.some(o=>o[0]===k)?{key:k,q}:null}
 function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length){VO.lastMany.forEach(x=>{setP(j,x.path,x.old);const key=x.path.split(".acts.")[1];const L=(z.actPins||{})[key]||[];while(L.length>x.old)unpin(j,L.pop())});VO.lastMany=null;scheduleSave(S.cur);return voSay("Removed the last repairs.",()=>voGo(z,VO.stage))}

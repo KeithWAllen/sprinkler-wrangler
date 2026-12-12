@@ -60,6 +60,7 @@ Read this first. It tells you how the app works and the rules the owners have se
 - **Training mode survives a refresh** (Bradley, Dec 1 2026): remembered for the browser tab (`sessionStorage` `sw.training`) and resumed after sign-in on the same practice job and tab; **Exit training** and signing out clear it.
 - **Zones list folds** (Bradley, Dec 2 2026): tap **Zones ▾** to hide the zone buttons (`S.zonesFold`); folded shows count, working count, the open zone and ‹ previous / next › buttons.
 - **Details tab** (Bradley, Dec 2 2026): job status bar, customer card and the details form live on their own **Details** tab, first, left of Mainline (`detailsTab`); they are not shown on top of the other tabs. The tab shows "need" until the report's customer fields are filled.
+- **Move head** (Bradley, Dec 12 2026): every spray / MP / rotor size has **Move head** (`move` in `BASIC`, price `head_move` $65, estimate line "Move head (relocate) — 4\" spray") and shrub risers have **Move shrub riser** (`sh_move`); the talk-through understands "move" / "relocate".
 - Head types and sizes start blank on new zones.
 - Don't show "pricing notes" or recommendation preview boxes in the forms. Prices come from the price list behind the scenes.
 
