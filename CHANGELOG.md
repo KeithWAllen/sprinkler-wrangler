@@ -40,7 +40,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Tap + three times; the Estimate shows 3 × Add drip emitter.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Add emitter (drip)
+- **Code**: ae44fcf
 
 ### Move head
 - **What**: Each head type and size on a zone (spray, MP, rotor) now has **Move head**, and shrub risers have
