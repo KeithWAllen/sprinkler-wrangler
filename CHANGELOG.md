@@ -33,6 +33,15 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 12, 2026
 
+### Add emitter (drip)
+- **What**: Drip zones have **Add emitter** (+ / −), $8 each to start (Price sheet: "Add drip emitter").
+  The estimate shows "Add drip emitter" with the count. Saying "add six emitters" in the voice walk-through works too.
+- **Where**: Job → Zones → Drip → Add emitter
+- **Check**: Tap + three times; the Estimate shows 3 × Add drip emitter.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Add emitter (drip)
+
 ### Move head
 - **What**: Each head type and size on a zone (spray, MP, rotor) now has **Move head**, and shrub risers have
   **Move shrub riser**. Starting price $65 each (change it on the Price sheet: "Move head (relocate)" and

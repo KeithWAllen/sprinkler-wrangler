@@ -445,7 +445,7 @@ function headPriceKey(t,s,a){
 const OTHER_ACTS={
   shrub:[["sh_replace","Replace shrub riser"],["sh_extend","Extend riser"],["sh_move","Move shrub riser"],["sh_noz","Replace nozzle"],["sh_mp","Convert to MP nozzle"]],
   bubbler:[["bub_replace","Replace bubbler"],["bub_add","Add tree bubbler"]],
-  drip:[["drip_repair","Repair dripline"],["drip_replace","Replace dripline (ft)"],["drip_new","Run new dripline (ft)"],["drip_ind","Add indicator"],["drip_flush","Add flush valve"],["drip_retro","Retrofit zone to drip"]],
+  drip:[["drip_repair","Repair dripline"],["drip_replace","Replace dripline (ft)"],["drip_new","Run new dripline (ft)"],["drip_emit","Add emitter"],["drip_ind","Add indicator"],["drip_flush","Add flush valve"],["drip_retro","Retrofit zone to drip"]],
   cap:[["cap","Heads to cap"]]
 };
 /* Sized parts (Bradley): anything with "valve" in its name, and backflow preventers, are priced per size.
@@ -491,6 +491,7 @@ const PRICE_DEFAULTS=(()=>{
   add("drip_repair","Drip","Dripline repair","each",55,1);
   add("drip_replace","Drip","Replace dripline","ft",3.5,1);
   add("drip_new","Drip","Run new dripline","ft",4.5,1);
+  add("drip_emit","Drip","Add drip emitter","each",8,1);
   add("drip_ind","Drip","Drip indicator","each",25,1);
   add("drip_flush","Drip","Drip flush valve","each",40,1);
   add("drip_retro","Drip","Drip retrofit kit (per zone)","zone",350,1);
@@ -4535,13 +4536,13 @@ function voHandle(alts){const t=voFix(alts[0]);const j=job();const z=voZ();VO.mi
 function voActSay(k){const m=/^(\w+?)_(\d+)_(\w+)$/.exec(k);if(!m)return actName(k).toLowerCase().replace(/\(ft\)/,"");return `${(ACT_L[m[3]]||m[3]).replace(/"/g," inch").toLowerCase()} on ${m[2]} inch ${(HEAD_TYPES.find(h=>h[0]===m[1])||[0,m[1]])[1].toLowerCase()}`}
 function voRepair(z,ph){const sm=ph.match(/\b(4|6|12|four|six|twelve)[ -]?inch(es)?\b/);const q=voNum(sm?ph.replace(sm[0]," "):ph)||1;
   const sizedT=z.types.filter(t=>SIZED.includes(t));
-  let t=has(ph,"rotor","rotors")?"rotor":has(ph,"mp","rotator","rotators")?"mp":has(ph,"spray","sprays")?"spray":has(ph,"shrub","riser")?"shrub":has(ph,"bubbler","bubblers")?"bubbler":has(ph,"drip")?"drip":has(ph,"cap","caps")?"cap":(sizedT[0]||z.types[0]);
+  let t=has(ph,"emitter","emitters","dripper","drippers")?"drip":has(ph,"rotor","rotors")?"rotor":has(ph,"mp","rotator","rotators")?"mp":has(ph,"spray","sprays")?"spray":has(ph,"shrub","riser")?"shrub":has(ph,"bubbler","bubblers")?"bubbler":has(ph,"drip")?"drip":has(ph,"cap","caps")?"cap":(sizedT[0]||z.types[0]);
   if(!t)return null;if(!z.types.includes(t))z.types.push(t);
   if(SIZED.includes(t)){let s=has(ph,"12","twelve")?"12":has(ph,"6","six")?"6":has(ph,"4","four")?"4":(z.sizes[0]||"4");
     const a=has(ph,"raise","raised","lift")?"raise":has(ph,"lower","lowered")?"lower":has(ph,"move","moved","relocate","relocated")?"move":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)&&t!=="mp"?"cnozmp":/(six inch|6 inch|6\b).*(body)|(body).*(six|6)/.test(ph)?"chead6":t==="rotor"&&/(mp|rotator)/.test(ph)?"cheadmp":/nozzle/.test(ph)?"rnoz":/(head|replace|new|broken)/.test(ph)?"rhead":"";
     if(!a||!headActs(t,s).includes(a))return null;if(!z.sizes.includes(s))z.sizes.push(s);return {key:`${t}_${s}_${a}`,q}}
   const O=OTHER_ACTS[t]||[];const k=t==="shrub"?(has(ph,"extend")?"sh_extend":has(ph,"move","moved","relocate")?"sh_move":/nozzle/.test(ph)&&/(mp|rotator)/.test(ph)?"sh_mp":/nozzle/.test(ph)?"sh_noz":"sh_replace")
-    :t==="bubbler"?(has(ph,"add","new")?"bub_add":"bub_replace"):t==="drip"?(has(ph,"flush")?"drip_flush":has(ph,"indicator")?"drip_ind":has(ph,"retrofit")?"drip_retro":has(ph,"run","new")?"drip_new":has(ph,"replace")?"drip_replace":"drip_repair"):t==="cap"?"cap":"";
+    :t==="bubbler"?(has(ph,"add","new")?"bub_add":"bub_replace"):t==="drip"?(has(ph,"emitter","emitters","dripper","drippers")?"drip_emit":has(ph,"flush")?"drip_flush":has(ph,"indicator")?"drip_ind":has(ph,"retrofit")?"drip_retro":has(ph,"run","new")?"drip_new":has(ph,"replace")?"drip_replace":"drip_repair"):t==="cap"?"cap":"";
   return O.some(o=>o[0]===k)?{key:k,q}:null}
 function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length){VO.lastMany.forEach(x=>{setP(j,x.path,x.old);const key=x.path.split(".acts.")[1];const L=(z.actPins||{})[key]||[];while(L.length>x.old)unpin(j,L.pop())});VO.lastMany=null;scheduleSave(S.cur);return voSay("Removed the last repairs.",()=>voGo(z,VO.stage))}
   if(VO.lastPush){const arr=getP(j,VO.lastPush.path)||[];for(let k=0;k<VO.lastPush.n&&arr.length;k++){const o=arr.pop();if(o&&o.pin)unpin(j,o.pin)}VO.lastPush=null;scheduleSave(S.cur);return voSay("Removed.",()=>voGo(z,VO.stage))}
