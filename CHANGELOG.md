@@ -42,7 +42,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Tap + on Move head; the Estimate shows the line under that zone.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Move head
+- **Code**: 153d8a9
 
 ## Dec 5, 2026
 
