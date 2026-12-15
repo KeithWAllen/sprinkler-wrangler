@@ -42,7 +42,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Enter a program on the Controllers tab; the Report shows the Controller programming section.
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Controller programming has its own section on the report
+- **Code**: f8b3fd0
 
 ## Dec 12, 2026
 
