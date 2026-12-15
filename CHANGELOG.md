@@ -31,6 +31,19 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 15, 2026
+
+### Controller programming has its own section on the report
+- **What**: Programming moved out of the controller's findings into its own **Controller programming** section,
+  right after Issues and solutions. Each program is a table: start times, water days, seasonal adjust, minutes for
+  each zone and the total per cycle (controller name on top when there's more than one). The emailed text version
+  has it as its own block too.
+- **Where**: Job → Report (and the customer's link once the report is sent)
+- **Check**: Enter a program on the Controllers tab; the Report shows the Controller programming section.
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Controller programming has its own section on the report
+
 ## Dec 12, 2026
 
 ### Add emitter (drip)

@@ -2674,10 +2674,7 @@ function findings(j,tech){
     f.breaks.forEach(x=>it.push(`<span class="flag">2-wire path break likely</span>: ${esc(x.where)}`));
     if(c.wiring==="2wire"&&(c.legs||[]).length)it.push(twoWireTree(c));
     if(f.failedMods)it.push(`${f.failedMods} failed module${f.failedMods>1?"s":""}`);
-    /* Controller programming is always on the report (Bradley, Nov 30 2026). */
-    (c.programs||[]).forEach(p=>{const rt=Object.entries(p.runtimes||{}).filter(([,v])=>num(v)>0).sort((a,b)=>+a[0]-+b[0]);const tot=rt.reduce((s,[,v])=>s+num(v),0);const days=p.days||[];
-      if(!(p.starts||tot||days.length))return;
-      it.push(`<b>Program ${esc(p.name)}</b>: starts ${esc(p.starts||"—")} · ${days.length?esc(days.join(" ")):"no days set"}${p.seasonal!=null&&p.seasonal!==""?` · seasonal adjust ${esc(String(p.seasonal))}%`:""}${rt.length?` · run times ${rt.map(([z,v])=>`Z${esc(z)} ${esc(String(v))} min`).join(", ")} (${tot} min per cycle)`:""}`)});
+    /* Controller programming has its own report section (progSection; Bradley, Dec 15 2026). */
     if(c.notes)it.push(esc(c.notes));
     out.push([c.name||"Controller",it]);
   });
@@ -2709,6 +2706,18 @@ function techSection(j){if(!j.est.showTech)return "";const BL={short:"Short",ok:
       parts.push(`<h3>${esc(c.name||"Controller")}: zone wire readings</h3><div class="tbl"><table><thead><tr><th>Zone</th><th>Range</th><th>Exact reading</th></tr></thead><tbody>${rows}</tbody></table></div>`)}});
   return parts.length?`<section class="techsec"><h2>Technical readings</h2>${parts.join("")}</section>`:""}
 function docHead(title,sub,cells){return `<div class="dhead"><div class="dtitle">${title}</div>${sub?`<div class="dsub">${sub}</div>`:""}<div class="dgrid">${cells.map(([l,v])=>`<div class="dcell"><div class="dlab">${l}</div><div class="dval">${v}</div></div>`).join("")}</div></div>`}
+/* Controller programming: its own report section, always shown when any program has data (Bradley, Nov 30 / Dec 15 2026) */
+function progList(j){const out=[];(j.controllers||[]).forEach(c=>{const ps=(c.programs||[]).map(p=>{const rt=Object.entries(p.runtimes||{}).filter(([,v])=>num(v)>0).sort((a,b)=>+a[0]-+b[0]);
+  return {p,rt,tot:rt.reduce((t,[,v])=>t+num(v),0),days:p.days||[]}}).filter(x=>x.p.starts||x.tot||x.days.length);if(ps.length)out.push([c,ps])});return out}
+function progSection(j){const L=progList(j);if(!L.length)return "";const many=(j.controllers||[]).length>1;
+  return `<section><h2>Controller programming</h2>${L.map(([c,ps])=>`${many?`<h3>${esc(c.name||"Controller")}</h3>`:""}${ps.map(({p,rt,tot,days})=>`<div class="tbl" style="margin-bottom:10px"><table><thead><tr><th colspan="2">Program ${esc(p.name)}</th></tr></thead><tbody>
+    <tr><td>Start times</td><td>${esc(p.starts||"—")}</td></tr><tr><td>Water days</td><td>${days.length?esc(days.join(" ")):"No days set"}</td></tr>
+    ${p.seasonal!=null&&p.seasonal!==""?`<tr><td>Seasonal adjust</td><td>${esc(String(p.seasonal))}%</td></tr>`:""}
+    ${rt.map(([z,v])=>`<tr><td>Zone ${esc(z)}</td><td>${esc(String(v))} min</td></tr>`).join("")}
+    ${rt.length?`<tr><td><b>Total per cycle</b></td><td><b>${tot} min</b></td></tr>`:""}</tbody></table></div>`).join("")}`).join("")}</section>`}
+function progText(j){const L=progList(j);if(!L.length)return [];const o=["","CONTROLLER PROGRAMMING"];
+  L.forEach(([c,ps])=>ps.forEach(({p,rt,tot,days})=>{o.push(`  ${(j.controllers.length>1?(c.name||"Controller")+" · ":"")}Program ${p.name}: starts ${p.starts||"—"} · ${days.length?days.join(" "):"no days set"}${p.seasonal!=null&&p.seasonal!==""?" · seasonal adjust "+p.seasonal+"%":""}`);
+    if(rt.length)o.push("    Run times: "+rt.map(([z,v])=>`Z${z} ${v} min`).join(", ")+` (${tot} min per cycle)`)}));return o}
 function reportHtmlReal(j,rev){
   const e=buildEstimate(j);const d=j.info.date?new Date(j.info.date+"T12:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
   const f=findings(j,!!j.est.showTech);const hasMap=j.map.items.length||j.map.lines.length;
@@ -2734,6 +2743,7 @@ function reportHtmlReal(j,rev){
       <div><div class="eyebrow">Recommended solution</div>${sol.length?`<ul class="sol soltl">${sol.map(l=>`<li>${tlDot(lineColor(j,l))} ${esc(l.label)}${l.qty!==1||showU(l.unit)?` <span class="muted">× ${l.qty}${showU(l.unit)?" "+esc(l.unit):""}</span>`:""}</li>`).join("")}</ul>`:(sc==="r"||sc==="y")?'<p class="muted small">Nothing priced yet. See what we found.</p>':'<p class="muted small">No work needed.</p>'}</div></div>
       ${reportPhotos(j,ph||[])}</div>`}).join(""):'<p class="muted">Audit details will appear here.</p>'}
     ${other.length?`<div class="isec"><h3>Other recommended work</h3><ul class="sol">${other.map(l=>`<li>${esc(l.label)} <span class="muted">× ${l.qty}</span></li>`).join("")}</ul></div>`:""}</section>
+  ${progSection(j)}
   ${(()=>{const o=camOther(j);const ph=reportPhotos(j,o);return ph?`<section><h2>Other photos</h2>${ph}</section>`:""})()}
   ${techSection(j)}
   ${(()=>{const e=buildEstimate(j);return e.lines.length?`<section class="repest"><h2>Estimate</h2><p class="small muted" style="margin-top:0">Prices for the work above. Urgent items are needed to stop damage or water loss; Recommended items can be scheduled later.</p>${estTableTL(j,e,false)}${j.est.terms?`<p class="small">${esc(j.est.terms)}</p>`:""}</section>`:""})()}
@@ -2753,6 +2763,7 @@ function reportText(j,rev){
   L.push("ISSUES AND SOLUTIONS");
   findings(j,!!j.est.showTech).forEach(([h,it,ph])=>{const sol=e.lines.filter(l=>l.sec===h);L.push("");L.push(h.toUpperCase()+(sol.length?"  — needs repair":"  — OK"));
     it.forEach(x=>L.push("  Found: "+plain(x)));sol.forEach(l=>L.push("  Fix:   "+l.label+(l.qty!==1?" × "+l.qty:"")));if((ph||[]).some(t=>(getP(j,t.path+"_ph")||[]).length))L.push("  (Photos included in the full report)")});
+  progText(j).forEach(x=>L.push(x));
   const ups=SHOW_UPSELLS?(j.upsells||[]).filter(u=>u.status!=="declined"&&(u.desc||u.cat)):[];
   if(ups.length){L.push("");L.push("OPTIONAL UPGRADES");ups.forEach(u=>L.push("  - "+(u.desc||u.cat)+(num(u.price)?" (est. "+money(num(u.price)*Math.max(1,num(u.qty)||1))+")":"")+(u.status==="accepted"?" — approved":"")))}
   L.push("");L.push("Pricing for the recommended work is on your invoice/estimate.");
