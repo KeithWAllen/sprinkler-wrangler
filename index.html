@@ -4298,9 +4298,9 @@ function camPosStyle(){if(!CAMPOS)return "";const x=Math.max(4,Math.min(innerWid
 const VO={on:false,stage:"",zid:"",q:"",heard:"",last:null,miss:0};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NUMW={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,twenty:20};
-function micFab(j){if(!j||S.custView||!["zones","mainline"].includes(S.tab)||!voPref().on)return "";
-  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=VO.page==="mainline"?mlChoices():z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
-  <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":S.tab==="mainline"?"Talk through the mainline":"Talk through the zones"}">🎙</button>`}
+function micFab(j){if(!j||S.custView||!["zones","mainline","controllers"].includes(S.tab)||!voPref().on)return "";
+  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=VO.page!=="zones"?mlChoices():z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
+  <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":"Talk through the "+S.tab}">🎙</button>`}
 let voRec=null;
 function voSay(text,cb){VO.q=text;VO.heard="";VO.listening=false;rr();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/(\d+)"/g,"$1 inch").replace(/\(|\)/g,", "));u.lang="en-US";u.rate=1.05;u.onend=()=>{if(VO.on&&cb)cb()};u.onerror=()=>{if(VO.on&&cb)cb()};speechSynthesis.speak(u)}catch(e){if(cb)cb()}}
 /* Listening (Bradley, Dec 4 2026: "it has a hard time understanding me"): waits a moment after the app stops talking so it
@@ -4334,7 +4334,7 @@ const voUser=()=>String((S.me&&(S.me.id||S.me.email))||"local");
 function voPref(){const d={on:!S.me,map:[]};try{return JSON.parse(localStorage.getItem("sw.voice."+voUser()))||d}catch(e){return d}}
 function voSavePref(v){try{localStorage.setItem("sw.voice."+voUser(),JSON.stringify(v))}catch(e){}}
 const voEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==(VO.page==="mainline"?VO.fixKey:VO.stage))return;t=t.replace(new RegExp("\\b"+voEsc(m.h)+"\\b","g"),m.w)});return t}
+function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==(VO.page!=="zones"?VO.fixKey:VO.stage))return;t=t.replace(new RegExp("\\b"+voEsc(m.h)+"\\b","g"),m.w)});return t}
 /* [shown, what the app wants to read, question it applies to (blank = all)] */
 const VT_WORDS=[["Yes","yes"],["No","no"],["Done","done"],["Skip","skip"],["Repeat","repeat"],["Next zone","next zone"],
   ["Spray","spray"],["Rotor","rotor"],["MP rotator","mp rotator"],["Shrub riser","shrub riser"],["Drip","drip"],["Bubbler","bubbler"],
@@ -4391,13 +4391,13 @@ const VO_STAGE_FIX={soil:[[/\b(loan|lone|lome|loom|lawn)\b/g,"loam"],[/\b(play|c
   sun:[[/\b(parcel|partially|parshal|part)\b/g,"partial"],[/\b(fool|fall|pull)\b/g,"full"],[/\b(have|half sun)\b/g,"half"]],
   types:[[/\btrip\b/g,"drip"],[/\b(shrug|shrubs)\b/g,"shrub"]],vcond:[[/\b(fare|fear)\b/g,"fair"],[/\b(pour|pore|poor)\b/g,"poor"],[/\b(fail|fails)\b/g,"failed"]],
   vsize:[[/\b(three-quarter|3 quarter|3\/4 inch|three quarters)\b/g,"three quarter"],[/\b(one and a half|one and one half|1 and a half|1 and 1\/2|inch and half)\b/g,"inch and a half"]]};
-function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.page==="mainline"?VO.fixKey:VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
+function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.page!=="zones"?VO.fixKey:VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
 /* the guess that best fits the question wins */
 const VO_KEYS={works:/\b(yes|no|working|works|broken|not)\b/,soil:/\b(clay|loam|sandy|rocky|mixed)\b/,sun:/\b(partial|half|full|mixed|shade)\b/,types:/\b(spray|rotor|mp|rotator|shrub|riser|drip|bubbler|cap)\b/,sizes:/\b(4|6|12|four|six|twelve)\b/,
   repairs:/\b(nozzle|raise|lower|move|relocate|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
   vact:/\b(solenoid|rebuild|replace|none)\b/,passing:/\b(yes|no)\b/,locate:/\b(yes|no)\b/,laterals:/\b(feet|foot|inch|quarter|no)\b/,adds:/\b(spray|rotor|mp|feet|no)\b/,tie:/\b(wire|splitter)\b/,
   hbrand:new RegExp("\\b("+BRANDS.heads.map(b=>b.toLowerCase().replace("-","[- ]?")).join("|")+")\\b"),vbrand:new RegExp("\\b("+BRANDS.valve.map(b=>b.toLowerCase()).join("|")+")\\b")};
-function voPick(alts){const fixed=alts.map(voFix);const re=VO.page==="mainline"?mlKeyRe():VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
+function voPick(alts){const fixed=alts.map(voFix);const re=VO.page!=="zones"?mlKeyRe():VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
   let best=fixed[0],bs=sc(best);fixed.forEach(t=>{const v=sc(t);if(v>bs){best=t;bs=v}});return best}
 /* tap answers for each question (label, what it counts as saying) */
 function voChoices(z){const v=z.valve||{};const YNo=[["Yes","yes"],["No","no"]];
@@ -4411,7 +4411,7 @@ function voChoices(z){const v=z.valve||{};const YNo=[["Yes","yes"],["No","no"]];
     vnew:[["Same as old","yes"]],locate:YNo,notes:[["No notes","no"]]}[VO.stage])||[]}
 function voStop(){VO.on=false;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}try{if(voRec)voRec.abort()}catch(e){}rr()}
 function voStart(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}
-  if(S.tab==="mainline")return mlStart();VO.page="zones";
+  if(S.tab==="mainline")return mlStart();if(S.tab==="controllers")return ctStart(Math.max(0,[...document.querySelectorAll('main [data-camctx^="controllers."]')].findIndex(e=>e.getBoundingClientRect().bottom>80)));VO.page="zones";
   const j=job();if(!j||!j.zones.length){toast("Add the zones first (Controllers tab, number of zones)");return}
   const z=j.zones.find(x=>x.id===S.zoneOpen)||voZones(j).find(x=>!x.works)||voZones(j)[0];VO.on=true;VO.miss=0;voGo(z,"works")}
 const voZones=j=>j.zones.slice().sort((a,b)=>ctlName(j,a.ctl).localeCompare(ctlName(j,b.ctl))||num(a.num)-num(b.num)||num(a.vno)-num(b.vno));
@@ -4482,7 +4482,7 @@ function voCmd(t){t=t.replace(/[.,!?]/g,"").trim();
   if(/^(stop|stop voice|stop listening|quit|cancel|exit)$/.test(t))return "stop";if(/^(repeat|say again|say that again|what)$/.test(t))return "repeat";
   if(/^(undo|take that back|go back)$/.test(t))return "undo";if(/^(next zone|skip zone)$/.test(t))return "nextzone";if(/^(skip|next|pass|skip it|next question)$/.test(t))return "skip";
   const m=t.match(/^(go to )?zone (\d+|\w+)$/);if(m){const n=/^\d+$/.test(m[2])?+m[2]:NUMW[m[2]];if(n)return "zone:"+n}return ""}
-function voHandle(alts){if(VO.page==="mainline")return mlHandle(alts);const t=voFix(alts[0]);const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
+function voHandle(alts){if(VO.page!=="zones")return mlHandle(alts);const t=voFix(alts[0]);const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
   const c=voCmd(t);
   if(c==="stop")return voStop();if(c==="repeat")return voGo(z,VO.stage);if(c==="undo")return voUndo();if(c==="nextzone")return voNextZone();if(c==="skip")return voAdvance();
   if(c.startsWith("zone:")){const zz=voZones(j).find(x=>+x.num===+c.slice(5)&&!x.vno);if(zz)return voGo(zz,"works")}
@@ -4569,7 +4569,7 @@ function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length
    automatic picks (RPZ, master valve failed, insulation, repair pins) happen the same way. A question already answered
    on screen is skipped. Commands: stop, repeat, skip, undo. ---- */
 const ML_YN=[["yes","Yes",["yes"]],["no","No",["no"]]];
-const mlM=()=>{const j=job();return j&&j.mainline[VO.mi]};
+const mlM=()=>{const j=job();return j&&(VO.page==="controllers"?j.controllers:j.mainline)[VO.mi]};
 const mlW=m=>(m.meters||[])[0]||{};
 const mlBlank=(m,p)=>{const v=getP(m,p);return v==null||v===""};
 const mlRepIdx=m=>((m.leak||{}).list||[]).findIndex(r=>!r.size||!num(r.ft)||!r.pos);
@@ -4651,17 +4651,19 @@ const ML_STAGES=[
   {id:"notes",q:m=>`Any notes for ${m.name||"this mainline"}? Or say no.`,want:()=>true,once:1,kind:"notes"},
   {id:"more",q:()=>"Is there another water source?",want:()=>true,once:1,kind:"more"},
   {id:"looped",q:()=>"Is the mainline looped?",want:()=>VO.stage==="looped",kind:"looped"}]);
-const mlSt=id=>ML_STAGES.find(s=>s.id===id);
+const mlStages=()=>VO.page==="controllers"?CT_STAGES:ML_STAGES;const mlSt=id=>mlStages().find(s=>s.id===id);
 const mlOpts=(s,m)=>typeof s.o==="function"?s.o(m):s.o||[];
 function mlMatch(t,o){if(o===ML_YN)return voNo(t)?o[1]:voYes(t)?o[0]:null;const n=voNorm(t);for(const x of o)for(const w of x[2])if(w[0]==="#"?n.includes(w.slice(1)):has(t,w))return x;return null}
 function mlStart(){const j=job();if(!j||!j.mainline.length)return;VO.page="mainline";VO.on=true;VO.miss=0;VO.mi=Math.min(Math.max(0,S.mlOpen|0),j.mainline.length-1);VO.asked=new Set();VO.hist=[];VO.addRep=false;VO.ci=null;VO.custAgain=false;mlGo("src")}
-function mlGo(id){const j=job();const m=mlM();if(!m)return voStop();const s=mlSt(id);if(!s)return mlAdvance();if(VO.stage!==id)VO.tries=0;VO.stage=id;VO.fixKey=s.fix||(s.kind==="size"||s.kind==="rsize"?"vsize":"");S.mlOpen=VO.mi;
+function mlGo(id){const j=job();const m=mlM();if(!m)return voStop();const s=mlSt(id);if(!s)return mlAdvance();if(VO.stage!==id)VO.tries=0;VO.stage=id;VO.fixKey=s.fix||(s.kind==="size"||s.kind==="rsize"?"vsize":"");if(VO.page==="mainline")S.mlOpen=VO.mi;
   if(!s.want(m,j)||(s.once&&VO.asked.has(VO.mi+":"+id)))return mlAdvance();
   const pre=id==="src"&&j.mainline.length>1?`${m.name||"Mainline "+(VO.mi+1)}. `:"";voSay(pre+s.q(m),voListen)}
-function mlAdvance(){const m=mlM();if(!m)return voStop();if(VO.stage)VO.asked.add(VO.mi+":"+VO.stage);let i=ML_STAGES.findIndex(s=>s.id===VO.stage)+1;
-  while(i<ML_STAGES.length){const s=ML_STAGES[i];if(s.want(m,job())&&!(s.once&&VO.asked.has(VO.mi+":"+s.id)))break;i++}
-  if(i>=ML_STAGES.length){VO.stage="";voSay(`${job().mainline.length>1?(m.name||"Mainline"):"Mainline"} done.`,()=>voStop());return}mlGo(ML_STAGES[i].id)}
-function mlChoices(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return [];
+function mlAdvance(){const m=mlM();if(!m)return voStop();const L=mlStages();const cur=L.find(s=>s.id===VO.stage);if(VO.stage)VO.asked.add(VO.mi+":"+VO.stage);
+  const okS=s=>s.want(m,job())&&!(s.once&&VO.asked.has(VO.mi+":"+s.id));let i=L.findIndex(s=>s.id===VO.stage)+1;while(i<L.length&&!okS(L[i]))i++;
+  /* a loop (zone readings, run times, modules, recommendations) goes back to its first question that still needs an answer */
+  if(cur&&cur.grp&&!(i<L.length&&L[i].grp===cur.grp)){const g=L.find(s=>s.grp===cur.grp&&okS(s));if(g)return mlGo(g.id)}
+  if(i>=L.length){VO.stage="";return mlFinish()}mlGo(L[i].id)}
+function mlChoices(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return [];if(s.ch)return s.ch(m);
   if(s.kind==="choice")return mlOpts(s,m).map(x=>[x[1],x[2][0].replace(/^#/,"")]);
   if(s.kind==="size"||s.kind==="rsize")return (s.min34?["075","1","15","2"]:["075","1","15","2","3"]).filter(c=>sizeLabel(c)).map(c=>[sizeLabel(c),{"075":"three quarter inch","1":"one inch","15":"inch and a half","2":"two inch","3":"three inch"}[c]]);
   if(s.kind==="brand")return BRANDS[s.cat].map(b=>[b]).concat([["Not sure","not sure"]]);
@@ -4671,50 +4673,170 @@ function mlChoices(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return [];
   if(["rmore","more","looped"].includes(s.kind))return [["Yes","yes"],["No","no"]];
   if(s.kind==="text"||s.kind==="date")return [["Skip","skip"]];
   if(s.kind==="cust"||s.kind==="notes")return [["No","no"]];return []}
-function mlKeyRe(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return null;const w=s.kind==="choice"?mlOpts(s,m).flatMap(x=>x[2]).filter(x=>x[0]!=="#"):s.kind==="brand"?BRANDS[s.cat].map(b=>b.toLowerCase()):s.kind==="cause"?["break","pipe","master","valve","both"]:s.kind==="rpos"?["upstream","downstream","before","after"]:null;
+function mlKeyRe(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return null;const w=s.keys?s.keys:s.kind==="choice"?mlOpts(s,m).flatMap(x=>x[2]).filter(x=>x[0]!=="#"):s.kind==="brand"?BRANDS[s.cat].map(b=>b.toLowerCase()):s.kind==="cause"?["break","pipe","master","valve","both"]:s.kind==="rpos"?["upstream","downstream","before","after"]:null;
   return w&&w.length?new RegExp("\\b("+w.map(voEsc).join("|")+")\\b"):null}
 function voDate(t){t=t.replace(/(\d+)(st|nd|rd|th)\b/g,"$1");const MO=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];const now=new Date();
   let y,mo,d;const n=t.match(/\b(\d{1,2})[ \/-](\d{1,2})[ \/-](\d{2,4})\b/);
   if(n){mo=+n[1];d=+n[2];y=+n[3]}else{const k=MO.findIndex(x=>new RegExp("\\b"+x).test(t));if(k<0)return "";mo=k+1;const yy=t.match(/\b(19|20)\d\d\b/);const dd=t.replace(yy?yy[0]:"@@","").match(/\b(\d{1,2})\b/);d=dd?+dd[1]:1;
     y=yy?+yy[0]:(mo>now.getMonth()+1?now.getFullYear()-1:now.getFullYear())}
   if(y<100)y+=2000;if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return "";return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
-function mlSnap(){const j=job();VO.hist=VO.hist||[];VO.hist.push({stage:VO.stage,mi:VO.mi,ml:JSON.stringify(j.mainline),looped:j.mlLooped,pins:new Set((j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id))),asked:[...VO.asked],addRep:VO.addRep,ci:VO.ci,ciQty:VO.ciQty,custAgain:VO.custAgain,open:S.mlOpen});if(VO.hist.length>30)VO.hist.shift()}
+const VO_KEEP=["mi","addRep","ci","ciQty","custAgain","addMod","mk","oz","pi","noProg","repl"];
+function mlSnap(){const j=job();VO.hist=VO.hist||[];const o={stage:VO.stage,page:VO.page,data:JSON.stringify({mainline:j.mainline,controllers:j.controllers,zones:j.zones}),looped:j.mlLooped,pins:new Set((j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id))),asked:[...VO.asked],open:S.mlOpen};
+  VO_KEEP.forEach(k=>o["v_"+k]=VO[k]);VO.hist.push(o);if(VO.hist.length>30)VO.hist.shift()}
 function mlUndo(){const j=job();const h=(VO.hist||[]).pop();if(!h)return voSay("Nothing to undo.",()=>mlGo(VO.stage));
-  j.mainline=JSON.parse(h.ml);j.mlLooped=h.looped;(j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id)).forEach(id=>{if(!h.pins.has(id))unpin(j,id)});
-  Object.assign(VO,{mi:h.mi,asked:new Set(h.asked),addRep:h.addRep,ci:h.ci,ciQty:h.ciQty,custAgain:h.custAgain});S.mlOpen=h.open;VO.asked.delete(h.mi+":"+h.stage);scheduleSave(S.cur);voSay("Undone.",()=>mlGo(h.stage))}
+  Object.assign(j,JSON.parse(h.data));j.mlLooped=h.looped;(j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id)).forEach(id=>{if(!h.pins.has(id))unpin(j,id)});
+  VO_KEEP.forEach(k=>VO[k]=h["v_"+k]);VO.page=h.page;VO.asked=new Set(h.asked);S.mlOpen=h.open;VO.asked.delete(VO.mi+":"+h.stage);scheduleSave(S.cur);rr();voSay("Undone.",()=>mlGo(h.stage))}
 function mlHandle(alts){const t=voFix(alts[0]);const j=job();const m=mlM();VO.miss=0;if(!j||!m)return voStop();
-  const c=voCmd(t);if(c==="stop")return voStop();if(c==="repeat")return mlGo(VO.stage);if(c==="undo")return mlUndo();if(c==="skip"||c==="nextzone")return mlAdvance();
-  const s=mlSt(VO.stage);if(!s)return mlAdvance();const B=`mainline.${VO.mi}`,P=p=>`${B}.${p}`;const ok=msg=>{scheduleSave(S.cur);rr();voSay(msg,mlAdvance)};const again=msg=>voSay(msg,voListen);
+  const c=voCmd(t);if(c==="stop")return voStop();if(c==="repeat")return mlGo(VO.stage);if(c==="undo")return mlUndo();if(c==="skip"||c==="nextzone"){const s0=mlSt(VO.stage);if(s0&&s0.skipItem){s0.skipItem(m);return mlGo(VO.stage)}return mlAdvance()}
+  const s=mlSt(VO.stage);if(!s)return mlAdvance();const B=`${VO.page==="controllers"?"controllers":"mainline"}.${VO.mi}`,P=p=>`${B}.${p}`;const ok=msg=>{scheduleSave(S.cur);rr();msg?voSay(msg,mlAdvance):mlAdvance()};const again=msg=>{VO.hist.pop();voSay(msg,voListen)};
   const ndone=/^(no|nope|none|nothing|no more|done|that's it|thats it|that's all|finished|no notes)$/.test(t);
   mlSnap();
-  if(s.kind==="choice"){const x=mlMatch(t,mlOpts(s,m));if(!x){VO.hist.pop();return again("Say "+mlOpts(s,m).map(o=>o[1]).join(", or ")+".")}
+  if(s.kind==="fn")return s.h(t,m,j,P,ok,again);
+  if(s.kind==="choice"){const x=mlMatch(t,mlOpts(s,m));if(!x){return again("Say "+mlOpts(s,m).map(o=>o[1]).join(", or ")+".")}
     if(s.sel)applySel(j,P(s.p),x[0]);else applySet(j,P(s.p),x[0],true);return ok(x[1]+".")}
-  if(s.kind==="yn"){if(voYes(t)){applySet(j,P(s.p),s.yesV,true);return ok("Added.")}if(voNo(t)){VO.hist.pop();return mlAdvance()}VO.hist.pop();return again("Say yes or no.")}
+  if(s.kind==="yn"){if(voYes(t)){applySet(j,P(s.p),s.yesV,true);return ok("Added.")}if(voNo(t)){VO.hist.pop();return mlAdvance()}return again("Say yes or no.")}
   if(s.kind==="size"||s.kind==="rsize"){let sc=voPipe(t);if(s.min34&&sc==="125")sc="15";if(/\b(3|three) inch\b/.test(t))sc="3";const okC=s.min34?["075","1","15","2"]:["05","075","1","125","15","2","3"];
-    if(!sc||!okC.includes(sc)||!sizeLabel(sc)){VO.hist.pop();return again("Say the size, like three quarter, one inch, or inch and a half.")}
+    if(!sc||!okC.includes(sc)||!sizeLabel(sc)){return again("Say the size, like three quarter, one inch, or inch and a half.")}
     if(s.kind==="size"){applySel(j,P(s.p),sizeLabel(sc));return ok(sizeLabel(sc)+".")}
     const L=m.leak.list=m.leak.list||[];let i=mlRepIdx(m);if(VO.addRep||!L.length||i<0){const o=TPL.mainrep();o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · Leak`,`${m.name||"Mainline"}: mainline repair`);L.push(o);i=L.length-1;VO.addRep=false}
     L[i].size=sizeLabel(sc);const [ft]=voFt(t);if(ft)L[i].ft=String(ft);return ok(sizeLabel(sc)+(ft?", "+ft+" feet.":"."))}
-  if(s.kind==="rft"){const n=voFt(t)[0]||voNum(t);if(!n){VO.hist.pop();return again("Say the number of feet.")}m.leak.list[mlRepIdx(m)].ft=String(n);return ok(n+" feet.")}
-  if(s.kind==="rpos"){const up=has(t,"upstream","before","plumbing","house"),dn=has(t,"downstream","after","irrigation");if(!up&&!dn){VO.hist.pop();return again("Say upstream or downstream.")}
+  if(s.kind==="rft"){const n=voFt(t)[0]||voNum(t);if(!n){return again("Say the number of feet.")}m.leak.list[mlRepIdx(m)].ft=String(n);return ok(n+" feet.")}
+  if(s.kind==="rpos"){const up=has(t,"upstream","before","plumbing","house"),dn=has(t,"downstream","after","irrigation");if(!up&&!dn){return again("Say upstream or downstream.")}
     m.leak.list[mlRepIdx(m)].pos=up?"upstream":"downstream";return ok(up?"Upstream. A backflow test is added after the repair.":"Downstream.")}
-  if(s.kind==="rmore"){if(voYes(t)){VO.addRep=true;VO.asked.add(VO.mi+":rmore");scheduleSave(S.cur);return mlGo("rsize")}if(voNo(t)||ndone){VO.hist.pop();return mlAdvance()}VO.hist.pop();return again("Say yes or no.")}
+  if(s.kind==="rmore"){if(voYes(t)){VO.addRep=true;VO.asked.add(VO.mi+":rmore");scheduleSave(S.cur);return mlGo("rsize")}if(voNo(t)||ndone){VO.hist.pop();return mlAdvance()}return again("Say yes or no.")}
   if(s.kind==="cause"){const pipe=has(t,"both","break","broken","pipe","mainline","leak"),mv=has(t,"both","master");
-    if(!pipe&&!mv){if(has(t,"zone")){m.leak.cause=[];return ok("Mark the passing zone valve on the Zones page.")}VO.hist.pop();return again("Say mainline break, master valve, or both.")}
+    if(!pipe&&!mv){if(has(t,"zone")){m.leak.cause=[];return ok("Mark the passing zone valve on the Zones page.")}return again("Say mainline break, master valve, or both.")}
     m.leak.cause=[pipe&&"pipe",mv&&"mv"].filter(Boolean);m.leak.atZoneValve="";mvAutoFail(m);return ok(pipe&&mv?"Mainline break and master valve.":pipe?"Mainline break.":"Master valve not closing.")}
-  if(s.kind==="brand"){const r=voBrand(t,s.cat);if(!r){VO.hist.pop();return again("I don't know that brand. Say it again, or say not sure.")}applySel(j,P(s.p),r[0]);if(r[1])setP(j,P(s.p)+"Other",r[1]);return ok((r[1]||r[0])+".")}
+  if(s.kind==="brand"){const r=voBrand(t,s.cat);if(!r){return again("I don't know that brand. Say it again, or say not sure.")}applySel(j,P(s.p),r[0]);if(r[1])setP(j,P(s.p)+"Other",r[1]);return ok((r[1]||r[0])+".")}
   if(s.kind==="line"){const l=voLine(t,s.cat,getP(m,s.brandP));applySel(j,P(s.p),l);if(l==="Other / not listed"&&s.modelP){setP(j,P(s.modelP),mlCaps(t));return ok("Not on my list, saved as the model.")}return ok(l+".")}
   if(s.kind==="text"){if(ndone){VO.hist.pop();return mlAdvance()}let v=s.digits?t.replace(/(\w)\s+(?=\d)|(\d)\s+(?=\w)/g,"$1$2").replace(/\s+/g,"").toUpperCase():voCap(t);setP(j,P(s.p),v);
     return ok(s.digits?v.split("").join(" ")+".":"Saved.")}
-  if(s.kind==="date"){const d=voDate(t);if(!d){VO.hist.pop();return again("Say the month and year, like March twenty twenty five. Or say skip.")}setP(j,P(s.p),d);return ok("Last test "+fmtD(d)+(bfTestDue(m)?". That's over a year, so a test is added.":"."))}
+  if(s.kind==="date"){const d=voDate(t);if(!d){return again("Say the month and year, like March twenty twenty five. Or say skip.")}setP(j,P(s.p),d);return ok("Last test "+fmtD(d)+(bfTestDue(m)?". That's over a year, so a test is added.":"."))}
   if(s.kind==="cust"){if(ndone||voNo(t)&&t.split(/\s+/).length<=2){VO.hist.pop();return mlAdvance()}const arr=m.custom=m.custom||[];arr.push(Object.assign(TPL.custom(),{desc:voCap(t)}));VO.ci=arr.length-1;VO.ciQty=false;scheduleSave(S.cur);rr();return voSay("Quantity?",()=>{VO.stage="custqty";voListen()})}
-  if(s.kind==="custqty"){const n=voNum(t);if(!n){VO.hist.pop();return again("Say the quantity.")}m.custom[VO.ci].qty=n;VO.ciQty=true;scheduleSave(S.cur);rr();return voSay("Price each?",()=>{VO.stage="custprice";voListen()})}
-  if(s.kind==="custprice"){const mm=t.replace(/,/g,"").match(/\d+(\.\d+)?/);if(!mm){VO.hist.pop();return again("Say the price, like two hundred fifty.")}m.custom[VO.ci].price=mm[0];VO.ci=null;VO.ciQty=false;VO.custAgain=true;VO.asked.delete(VO.mi+":cust");scheduleSave(S.cur);rr();return voSay(`Added at ${money(num(mm[0]))} each.`,()=>mlGo("cust"))}
+  if(s.kind==="custqty"){const n=voNum(t);if(!n){return again("Say the quantity.")}m.custom[VO.ci].qty=n;VO.ciQty=true;scheduleSave(S.cur);rr();return voSay("Price each?",()=>{VO.stage="custprice";voListen()})}
+  if(s.kind==="custprice"){const mm=t.replace(/,/g,"").match(/\d+(\.\d+)?/);if(!mm){return again("Say the price, like two hundred fifty.")}m.custom[VO.ci].price=mm[0];VO.ci=null;VO.ciQty=false;VO.custAgain=true;VO.asked.delete(VO.mi+":cust");scheduleSave(S.cur);rr();return voSay(`Added at ${money(num(mm[0]))} each.`,()=>mlGo("cust"))}
   if(s.kind==="notes"){if(ndone){VO.hist.pop();return mlAdvance()}setP(j,P("notes"),(m.notes?m.notes.replace(/\s+$/,"")+"\n":"")+voCap(t));return ok("Note saved.")}
-  if(s.kind==="more"){if(voYes(t)){VO.asked.add(VO.mi+":more");if(j.mainline.length<2&&!j.mlLooped){scheduleSave(S.cur);return mlGo("looped")}return mlNext()}if(voNo(t)||ndone){VO.hist.pop();VO.asked.add(VO.mi+":more");VO.stage="";return voSay(`${j.mainline.length>1?(m.name||"Mainline"):"Mainline"} done.`,()=>voStop())}VO.hist.pop();return again("Say yes or no.")}
-  if(s.kind==="looped"){const y=voYes(t)?"yes":voNo(t)?"no":"";if(!y){VO.hist.pop();return again("Say yes or no.")}applySet(j,"mlLooped",y,true);scheduleSave(S.cur);return mlNext()}
+  if(s.kind==="more"){if(voYes(t)){VO.asked.add(VO.mi+":more");if(j.mainline.length<2&&!j.mlLooped){scheduleSave(S.cur);return mlGo("looped")}return mlNext()}if(voNo(t)||ndone){VO.hist.pop();VO.asked.add(VO.mi+":more");VO.stage="";return mlFinish()}return again("Say yes or no.")}
+  if(s.kind==="looped"){const y=voYes(t)?"yes":voNo(t)?"no":"";if(!y){return again("Say yes or no.")}applySet(j,"mlLooped",y,true);scheduleSave(S.cur);return mlNext()}
   VO.hist.pop();mlAdvance()}
 function mlNext(){const j=job();if(VO.mi+1>=j.mainline.length){j.mainline.push(newMainline(j.mainline.length+1))}VO.mi++;S.mlOpen=VO.mi;VO.addRep=false;VO.ci=null;VO.custAgain=false;scheduleSave(S.cur);rr();VO.stage="";mlGo("src")}
+/* ---- Controllers talk-through (Bradley, Dec 18 2026). Goes on from the Mainline, or starts from the 🎙 on the Controllers
+   tab. Every controller question in page order (location, brand, line, zones, power, version / type, modules, faceplate,
+   rain / freeze sensor, zone wire readings zone by zone, programs zone by zone, recommendations, notes, another
+   controller?), then on to the Zones. The 2-wire tree is left to tapping (Bradley: too complicated by voice). ---- */
+const ctSp=c=>ctlSpec(ctlBrand(c),c.line,c.variant);
+const ctKey=c=>ctlBrand(c)+"|"+realLine(c.line);
+const ctN=c=>num(c.zones)||0;
+const ctA=k=>VO.asked.has(VO.mi+":"+k);const ctMark=k=>VO.asked.add(VO.mi+":"+k);
+/* best label for what was said: most shared words / numbers (model names like "PCM 300" match "PCM-300") */
+function ctBest(t,labels){const tk=s=>String(s).toLowerCase().replace(/([a-z])(\d)/g,"$1 $2").replace(/(\d)([a-z])/g,"$1 $2").split(/[^a-z0-9]+/).filter(w=>w&&!["the","a","an","with","and","or","of","up","to","version","module","modules"].includes(w));
+  const said=new Set(tk(t)),n=voNorm(t);let best=null,bs=0;labels.forEach(l=>{const L=String(l);let s=tk(L).filter(w=>said.has(w)).length;const core=voNorm(L.split(" (")[0]);if(core.length>=3&&n.includes(core))s+=3;if(s>bs){bs=s;best=l}});return best}
+const ctYN=[["Yes","yes"],["No","no"]];
+function ctOhmNext(c){for(let z=1;z<=ctN(c);z++)if(!zoneBand(c,z)&&!ctA("ohm:"+z))return z;return 0}
+const ctProg=c=>(c.programs||[])[VO.pi||0];
+function ctRtNext(c){const p=ctProg(c);if(!p)return 0;for(let z=1;z<=ctN(c);z++)if(!num((p.runtimes||{})[z])&&!ctA("rt:"+p.id+":"+z))return z;return 0}
+function ctRecNext(c){return ctlRecs(c).find(r=>!ctA("rec:"+r.k))}
+const ctModIdx=c=>(c.modules||[]).findIndex((mo,i)=>!mo.model&&!num(mo.size));
+function ctTimes(t){const out=[];t.replace(/\b(\d{1,2})(?:[: ](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|in the morning|at night|in the evening)?/g,(m0,h,mi,ap)=>{h=+h;if(h<1||h>12&&!ap){if(h>23)return m0}let a=ap?(/^a|morning/.test(ap)?"a":"p"):(h>=12?"p":h>=7&&h<12?"a":"a");if(h>12){h-=12;a="p"}out.push(`${h}:${mi||"00"}${a}`);return m0});return out.join(", ")}
+function ctDays(t){if(has(t,"every day","everyday","daily","all days","seven days"))return DAYS.slice();if(has(t,"weekdays","week days"))return ["Mo","Tu","We","Th","Fr"];if(has(t,"weekends","weekend"))return ["Su","Sa"];
+  const W={su:["sunday","sundays","sun"],Mo:["monday","mondays","mon"],Tu:["tuesday","tuesdays","tue","tues"],We:["wednesday","wednesdays","wed"],Th:["thursday","thursdays","thu","thur","thurs"],Fr:["friday","fridays","fri"],Sa:["saturday","saturdays","sat"]};
+  return DAYS.filter(d=>(W[d]||W[d.toLowerCase()]||[]).some(w=>has(t,w)))}
+const CT_STAGES=[
+  {id:"cloc",q:c=>`${c.name||"Controller"}. Where is it?`,want:()=>true,once:1,kind:"fn",ch:()=>[["Skip","skip"]],
+    h:(t,c,j,P,ok)=>{setP(j,P("location"),voCap(t));return ok("Saved.")}},
+  {id:"cbrand",q:()=>"Controller brand?",want:c=>!ctlBrand(c),kind:"fn",ch:()=>CTL_BRANDS.filter(b=>b!=="Other").map(b=>[b]).concat([["Not sure","not sure"]]),keys:BRANDS.controller.map(b=>b.toLowerCase()),
+    h:(t,c,j,P,ok,again)=>{const r=voBrand(t,"controller");if(!r)return again("I don't know that brand. Say it again, or say not sure.");if(r[0]==="Not sure")return ok("Skipped.");
+      const v=CTL_BRANDS.includes(r[0])?r[0]:"Other";applySel(j,P("brandPick"),v);if(v==="Other")setP(j,P("brandOther"),r[1]||voCap(t));return ok((r[1]||r[0])+".")}},
+  {id:"cline",q:c=>`Which ${ctlBrand(c)} controller?`,want:c=>c.brandPick&&c.brandPick!=="Other"&&!c.line&&voLines("controller",c.brandPick).length,kind:"line",cat:"controller",brandP:"brandPick",p:"line"},
+  {id:"cmodel",q:()=>"Model? Or say skip.",want:c=>ctlBrand(c)&&!realLine(c.line)&&!c.model&&(c.line||!voLines("controller",c.brandPick).length),kind:"text",p:"model"},
+  {id:"czones",q:c=>`How many zones?${num(c.zones)?" It says "+num(c.zones)+".":""}`,want:()=>true,once:1,kind:"fn",ch:c=>num(c.zones)?[[String(num(c.zones))+" is right","yes"]]:[],
+    h:(t,c,j,P,ok,again)=>{if(voYes(t)&&num(c.zones)&&!voNum(t))return ok(num(c.zones)+" zones.");const n=voNum(t);if(!n||n>200)return again("Say the number of zones.");setP(j,P("zones"),String(n));syncZones(j,VO.mi);return ok(n+" zones.")}},
+  {id:"cpower",q:()=>"Power to the controller?",want:()=>true,once:1,kind:"choice",p:"power",o:ML_YN},
+  {id:"cpcause",q:()=>"Cause? Outlet, transformer, or the controller itself.",want:c=>c.power==="no"&&!c.powerIssue,kind:"choice",p:"powerIssue",o:[["outlet","Outlet",["outlet","plug","gfci","breaker"]],["transformer","Transformer",["transformer"]],["controller","Controller itself",["controller","itself","board","timer"]]]},
+  {id:"cver",q:c=>`Which version? ${ctSp(c).vars.map(v=>v[0].split(" (")[0]).join(", ")}.`,want:c=>ctSp(c)&&ctSp(c).vars&&!c.variant,kind:"fn",ch:c=>ctSp(c).vars.map(v=>[v[0].split(" (")[0],v[0].toLowerCase()]),
+    h:(t,c,j,P,ok,again)=>{const L=ctSp(c).vars.map(v=>v[0]);const b=ctBest(t,L);if(!b)return again("Which version? Tap one, or say skip.");applySet(j,P("variant"),b,true);return ok(b.split(" (")[0]+".")}},
+  {id:"ctype",q:()=>"Fixed, modular or 2-wire?",want:c=>ctlBrand(c)&&!ctSp(c)&&!c.ctype&&!(voLines("controller",c.brandPick).length&&!c.line),kind:"choice",p:"ctype",o:[["2wire","2-wire",["two wire","2 wire","2wire","decoder","to wire"]],["modular","Modular",["modular","modules","module"]],["fixed","Fixed",["fixed","standard"]]]},
+  {id:"cstations",q:c=>`Station count?${(ctSp(c)||{}).st?" "+ctSp(c).st.join(", ")+".":""}`,want:c=>c.ctype==="fixed"&&!c.stations,kind:"fn",ch:c=>stationOpts(ctSp(c)).slice(1).map(o=>[o[1],o[0]==="unsure"?"not sure":o[0]]),
+    h:(t,c,j,P,ok,again)=>{if(has(t,"not sure","don't know","unknown")){applySel(j,P("stations"),"unsure");return ok("Not sure.")}const n=voNum(t);const L=stationOpts(ctSp(c)).map(o=>o[0]);if(!n||!L.includes(String(n)))return again(`Say ${L.filter(x=>x&&x!=="unsure").join(", ")}, or not sure.`);applySel(j,P("stations"),String(n));return ok(n+" stations.")}},
+  {id:"ctw",q:()=>"Which 2-wire interface module?",want:c=>c.ctype==="2wire"&&!hasModList("2wire",ctSp(c))&&!c.twModule,kind:"fn",ch:c=>twOpts(ctlBrand(c)).slice(1).map(o=>[o[1].split(" (")[0],o[0].toLowerCase()]),
+    h:(t,c,j,P,ok)=>{const L=twOpts(ctlBrand(c)).slice(1).map(o=>o[0]);const b=ctBest(t,L)||"Other / not sure";applySel(j,P("twModule"),b);return ok(b.split(" (")[0]+".")}},
+  {id:"cbase",grp:"cbase",q:c=>{const R=baseRowsOf(ctSp(c));const i=R.findIndex((r,k)=>!ctA("base:"+k));const r=R[i];return `${r.l}${r.m?", "+r.m:""}. OK or failed?${r.opt?" Or not installed.":""}`},
+    want:c=>hasModList(c.ctype,ctSp(c))&&baseRowsOf(ctSp(c)).some((r,k)=>!ctA("base:"+k)),kind:"fn",ch:c=>[["OK","ok"],["Failed","failed"]].concat((baseRowsOf(ctSp(c)).find((r,k)=>!ctA("base:"+k))||{}).opt?[["Not installed","not installed"]]:[]),
+    skipItem:c=>{const i=baseRowsOf(ctSp(c)).findIndex((r,k)=>!ctA("base:"+k));ctMark("base:"+i)},
+    h:(t,c,j,P,ok,again)=>{const R=baseRowsOf(ctSp(c));const i=R.findIndex((r,k)=>!ctA("base:"+k));const v=has(t,"not installed","none","missing")&&R[i].opt?"Not installed":has(t,"failed","bad","dead","broken")?"Failed":has(t,"ok","okay","good","fine","working","yes")?"OK":"";
+      if(!v)return again("Say OK or failed.");setP(j,P(`baseMods.${i}.status`),v);ctMark("base:"+i);return ok(v+".")}},
+  {id:"cmodm",grp:"cmod",q:c=>`Module ${ctModIdx(c)<0?(c.modules||[]).length+1:ctModIdx(c)+1}. ${(CTL_MODULES[ctlBrand(c)]||[]).length?"Which model?":"How many stations?"}`,
+    want:c=>hasModList(c.ctype,ctSp(c))&&(VO.addMod||ctModIdx(c)>=0),kind:"fn",
+    ch:c=>{const sp=ctSp(c);const left=sp&&sp.slots?sp.slots-slotsUsed(sp,(c.modules||[]).filter(m=>m.model)):99;return modOpts(ctlBrand(c),"",sp&&sp.mods).slice(1).filter(o=>slotOf(sp,o[0])<=left).map(o=>[o[0],o[0].toLowerCase()])},
+    h:(t,c,j,P,ok,again)=>{const sp=ctSp(c);c.modules=c.modules||[];let i=ctModIdx(c);if(i<0){c.modules.push({size:"",status:"OK"});i=c.modules.length-1}VO.addMod=false;VO.mk=i;
+      if((CTL_MODULES[ctlBrand(c)]||[]).length){const L=modOpts(ctlBrand(c),"",sp&&sp.mods).slice(1).map(o=>o[0]);const b=ctBest(t,L);if(!b){if(!c.modules[i].model&&!num(c.modules[i].size))c.modules.splice(i,1);return again("Which module? Tap one, or say skip.")}
+        const left=sp&&sp.slots?sp.slots-slotsUsed(sp,c.modules.filter((m,k)=>k!==i&&m.model)):99;if(slotOf(sp,b)>left){c.modules.splice(i,1);return again(`No room for a ${b}. Say another module, or skip.`)}
+        applySel(j,P(`modules.${i}.model`),b);return ok(b+".")}
+      const n=voNum(t);if(!n){c.modules.splice(i,1);return again("Say the number of stations.")}setP(j,P(`modules.${i}.size`),String(n));return ok(n+" stations.")}},
+  {id:"cmods",grp:"cmod",q:()=>"OK or failed?",want:c=>VO.mk!=null&&(c.modules||[])[VO.mk]&&!ctA("mods:"+VO.mk),kind:"fn",ch:()=>[["OK","ok"],["Failed","failed"],["Missing","missing"],["Unknown","unknown"]],
+    h:(t,c,j,P,ok,again)=>{const v=has(t,"failed","bad","dead","broken")?"Failed":has(t,"missing","empty")?"Missing":has(t,"unknown","not sure")?"Unknown":has(t,"ok","okay","good","fine","working","yes")?"OK":"";if(!v)return again("Say OK or failed.");
+      setP(j,P(`modules.${VO.mk}.status`),v);ctMark("mods:"+VO.mk);VO.asked.delete(VO.mi+":cmore");return ok(v+".")}},
+  {id:"cmore",q:c=>(c.modules||[]).some(m=>m.model||num(m.size))?"Another module?":"Any modules in the slots?",want:c=>hasModList(c.ctype,ctSp(c))&&ctModIdx(c)<0&&modRoomLeft(ctSp(c),c.modules)&&(c.modules||[]).length<20,once:1,kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{if(voYes(t)){VO.addMod=true;scheduleSave(S.cur);return mlGo("cmodm")}if(voNo(t))return ok("");return again("Say yes or no.")}},
+  {id:"cfp",q:()=>"Faceplate working?",want:c=>(c.ctype==="modular"||c.ctype==="2wire")&&!c.fpWorks,kind:"choice",p:"fpWorks",o:ML_YN},
+  {id:"cfpact",q:c=>`Faceplate: no work, replace${(FP_UPGRADES[ctKey(c)]||[]).map(u=>", or upgrade to "+u[1]).join("")}?${c.fpAuto?" Replace is picked.":""}`,want:c=>(c.ctype==="modular"||c.ctype==="2wire")&&c.fpWorks&&!(ctSp(c)||{}).noFaceplate,once:1,kind:"choice",p:"fpAction",
+    o:c=>[["replace","Replace faceplate",["replace","new"]]].concat((FP_UPGRADES[ctKey(c)]||[]).map(u=>["up:"+u[1],"Upgrade to "+u[1],["upgrade",u[1].toLowerCase()]])).concat([["none","No work",["no work","none","nothing","no","good"]]])},
+  {id:"cfpm",q:c=>`Which faceplate? ${FACEPLATES[ctKey(c)].map(x=>x.split(" (")[0]).join(", or ")}.`,want:c=>fpAction(c)==="replace"&&FACEPLATES[ctKey(c)]&&!c.fpModel,kind:"fn",ch:c=>FACEPLATES[ctKey(c)].map(x=>[x.split(" (")[0],x.toLowerCase()]),
+    h:(t,c,j,P,ok,again)=>{const b=ctBest(t,FACEPLATES[ctKey(c)]);if(!b)return again("Which faceplate? Tap one, or say skip.");applySel(j,P("fpModel"),b);return ok(b.split(" (")[0]+".")}},
+  {id:"crain",q:()=>"Rain or freeze sensor present?",want:c=>!c.rain,kind:"choice",p:"rain",o:ML_YN},
+  {id:"cradd",q:()=>"Recommend adding a rain or freeze sensor?",want:c=>c.rain==="no",once:1,kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{const y=voYes(t)?true:voNo(t)?false:null;if(y==null)return again("Say yes or no.");c.act=Object.assign({},c.act||{},{rainAdd:y});return ok(y?"Recommended.":"Not recommended.")}},
+  {id:"crstat",q:()=>"Is it working, not working, or bypassed?",want:c=>c.rain==="yes"&&!c.rainStatus,kind:"choice",p:"rainStatus",o:[["bypassed","Bypassed",["bypassed","bypass","disconnected","unplugged"]],["notworking","Not working",["not working","broken","bad","dead","no","failed"]],["working","Working",["working","works","good","yes","fine"]]]},
+  {id:"crfix",q:()=>"Recommend replacing the sensor?",want:c=>rainBad(c),once:1,kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{const y=voYes(t)?true:voNo(t)?false:null;if(y==null)return again("Say yes or no.");c.act=Object.assign({},c.act||{},{rainFix:y});return ok(y?"Recommended.":"Not recommended.")}},
+  {id:"crkind",q:()=>"Wired or wireless?",want:c=>((c.rain==="no"&&rainIns(c))||(rainBad(c)&&rainFixOn(c)))&&!c.rainKind,kind:"choice",p:"rainKind",o:[["wireless","Wireless",["wireless","wire less","radio"]],["wired","Wired",["wired","wire","hardwired"]]]},
+  {id:"cohm",grp:"cohm",q:c=>`Zone ${ctOhmNext(c)} reading?`,want:c=>c.wiring==="conventional"&&ctOhmNext(c)>0,kind:"fn",keys:["short","normal","high","floating","open"],
+    ch:()=>[["Short","short"],["Normal","normal"],["High","high"],["Floating","floating"],["Open","open"]],skipItem:c=>ctMark("ohm:"+ctOhmNext(c)),
+    h:(t,c,j,P,ok,again)=>{const z=ctOhmNext(c);const w=has(t,"short","shorted","shorts")?"short":has(t,"normal","good","ok","okay","fine")?"ok":has(t,"high")?"high":has(t,"floating","float","flowing")?"float":has(t,"open","ol","o l","infinite","nothing")?"open":"";
+      const n=!w&&(t.replace(/,/g,"").match(/\d+(\.\d+)?/)||[])[0];if(!w&&!n)return again("Say short, normal, high, floating or open, or the ohms.");
+      if(n){c.ohms=Object.assign({},c.ohms||{},{[z]:n});if(c.ohmBand)delete c.ohmBand[z]}else c.ohmBand=Object.assign({},c.ohmBand||{},{[z]:w});
+      ctMark("ohm:"+z);VO.oz=z;const st=zoneBand(c,z);return ok(`Zone ${z}, ${{short:"short",ok:"normal",high:"high",float:"floating",open:"open"}[st]||"saved"}.`)}},
+  {id:"cmulti",grp:"cohm",q:c=>`Multiple valves tied to zone ${VO.oz}?`,want:c=>VO.oz&&zoneBand(c,VO.oz)==="short"&&!ctA("multi:"+VO.oz),kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{const y=voYes(t)?1:voNo(t)?0:null;if(y==null)return again("Say yes or no.");ctMark("multi:"+VO.oz);if(y&&!(c.multiV||{})[VO.oz])voTap({multiv:c.id+"|"+VO.oz});return ok(y?`Zone ${VO.oz} valve 2 added. Pick the wire fix on the zone.`:"")}},
+  {id:"cfix",grp:"cohm",q:c=>`Fix: ${OHM_FIX[zoneBand(c,VO.oz)].map(x=>x[1].split(" (")[0].toLowerCase()).join(", or ")}?`,want:c=>VO.oz&&(OHM_FIX[zoneBand(c,VO.oz)]||[]).length>1&&zoneFix(c,VO.oz)&&!ctA("fix:"+VO.oz),kind:"fn",
+    ch:c=>OHM_FIX[zoneBand(c,VO.oz)].map(x=>[x[1].split(" (")[0],x[1].toLowerCase()]),
+    h:(t,c,j,P,ok,again)=>{const F=OHM_FIX[zoneBand(c,VO.oz)];const k=has(t,"defer","solenoid","zone","valve")?"defer":has(t,"splitter","split")?"zone_splitter":has(t,"new wire","run")?"wire_run":has(t,"rewire","re wire","nut","common")?"wire_nut":has(t,"repair","wire","nicked","ground")?(F.some(x=>x[0]==="wire_trouble")?"wire_trouble":"wire_nut"):"";
+      if(!k||!F.some(x=>x[0]===k))return again("Say "+F.map(x=>x[1].split(" (")[0].toLowerCase()).join(", or ")+".");ctMark("fix:"+VO.oz);c.ohmFix=Object.assign({},c.ohmFix||{},{[VO.oz]:k});return ok(F.find(x=>x[0]===k)[1].split(" (")[0]+".")}},
+  {id:"cprog",q:()=>"Any programs to record?",want:c=>ctN(c)>0,once:1,kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{if(voNo(t)){VO.noProg=true;return ok("")}if(!voYes(t))return again("Say yes or no.");if(!(c.programs||[]).length)voTap({addprog:String(VO.mi)});VO.pi=0;VO.noProg=false;return ok("")}},
+  {id:"pstart",grp:"pstart",q:c=>`Program ${ctProg(c).name}. Start times?`,want:c=>!VO.noProg&&ctA("cprog")&&ctProg(c)&&!ctProg(c).starts&&!ctA("ps:"+ctProg(c).id),kind:"fn",ch:()=>[["Skip","skip"]],
+    skipItem:c=>ctMark("ps:"+ctProg(c).id),h:(t,c,j,P,ok)=>{const v=ctTimes(t)||t;setP(j,P(`programs.${VO.pi}.starts`),v);ctMark("ps:"+ctProg(c).id);return ok(v.replace(/(\d):(\d\d)a/g,"$1 $2 AM").replace(/(\d):(\d\d)p/g,"$1 $2 PM").replace(/ 00 /g," ")+".")}},
+  {id:"pdays",grp:"pstart",q:()=>"Water days?",want:c=>!VO.noProg&&ctA("cprog")&&ctProg(c)&&!(ctProg(c).days||[]).length&&!ctA("pd:"+ctProg(c).id),kind:"fn",ch:()=>[["Every day","every day"],["Mon Wed Fri","monday wednesday friday"],["Tue Thu Sat","tuesday thursday saturday"],["Skip","skip"]],
+    skipItem:c=>ctMark("pd:"+ctProg(c).id),h:(t,c,j,P,ok,again)=>{const d=ctDays(t);if(!d.length)return again("Say the days, like Monday Wednesday Friday, or every day.");setP(j,P(`programs.${VO.pi}.days`),d);ctMark("pd:"+ctProg(c).id);return ok(d.length===7?"Every day.":d.map(x=>({Su:"Sunday",Mo:"Monday",Tu:"Tuesday",We:"Wednesday",Th:"Thursday",Fr:"Friday",Sa:"Saturday"})[x]).join(", ")+".")}},
+  {id:"psa",grp:"pstart",q:()=>"Seasonal adjust percent?",want:c=>!VO.noProg&&ctA("cprog")&&ctProg(c)&&!ctA("pa:"+ctProg(c).id),kind:"fn",ch:()=>[["100%","100"],["Skip","skip"]],
+    skipItem:c=>ctMark("pa:"+ctProg(c).id),h:(t,c,j,P,ok,again)=>{const n=(t.match(/\d+/)||[])[0]||voNum(t);if(!n)return again("Say the percent, like one hundred.");setP(j,P(`programs.${VO.pi}.seasonal`),String(n));ctMark("pa:"+ctProg(c).id);return ok(n+" percent.")}},
+  {id:"prt",grp:"pstart",q:c=>`Zone ${ctRtNext(c)} minutes?`,want:c=>!VO.noProg&&ctA("cprog")&&ctProg(c)&&ctRtNext(c)>0,kind:"fn",ch:()=>[["Skip zone","skip"]],skipItem:c=>ctMark("rt:"+ctProg(c).id+":"+ctRtNext(c)),
+    h:(t,c,j,P,ok,again)=>{const z=ctRtNext(c);const p=ctProg(c);const n=+((t.match(/\d+/)||[])[0]||voNum(t)||0);if(!n)return again("Say the minutes, or skip.");
+      p.runtimes=Object.assign({},p.runtimes||{},{[z]:String(n)});p.rt100=Object.assign({},p.rt100||{},{[z]:n*100/saOf(p.seasonal)});ctMark("rt:"+p.id+":"+z);return ok(`${n}.`)}},
+  {id:"pmore",grp:"pstart",q:c=>`${progTotal(ctProg(c))}. Another program?`,want:c=>!VO.noProg&&ctA("cprog")&&ctProg(c)&&ctRtNext(c)===0&&!ctA("pm:"+ctProg(c).id),kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{if(voNo(t)){ctMark("pm:"+ctProg(c).id);VO.noProg=true;return ok("")}if(!voYes(t))return again("Say yes or no.");ctMark("pm:"+ctProg(c).id);
+      VO.pi=(VO.pi||0)+1;if(!c.programs[VO.pi])voTap({addprog:String(VO.mi)});scheduleSave(S.cur);return mlGo("pstart")}},
+  {id:"crec",grp:"crec",q:c=>{const r=ctRecNext(c);return `Recommendation: ${r.label}. ${r.why} Add it?${recOn(c,r)?" It's added now.":""}`},want:c=>!!ctRecNext(c),kind:"fn",ch:()=>ctYN,skipItem:c=>ctMark("rec:"+ctRecNext(c).k),
+    h:(t,c,j,P,ok,again)=>{const r=ctRecNext(c);const y=voYes(t)?true:voNo(t)?false:null;if(y==null)return again("Say yes or no.");c.act=Object.assign({},c.act||{},{[r.k]:y});ctMark("rec:"+r.k);if(y&&r.k==="replace")VO.repl=true;return ok(y?"Added.":"Left off.")}},
+  {id:"crb",grp:"crec",q:()=>"New controller brand?",want:c=>VO.repl&&!(c.repl||{}).brand,kind:"fn",ch:()=>CTL_BRANDS.filter(b=>b!=="Other").map(b=>[b]),keys:BRANDS.controller.map(b=>b.toLowerCase()),
+    h:(t,c,j,P,ok,again)=>{const r=voBrand(t,"controller");if(!r||!CTL_BRANDS.includes(r[0])||r[0]==="Other")return again("Say the brand, like Hunter or Rain Bird.");applySel(j,P("repl.brand"),r[0]);return ok(r[0]+".")}},
+  {id:"crl",grp:"crec",q:c=>`Which ${c.repl.brand} controller?`,want:c=>VO.repl&&(c.repl||{}).brand&&!c.repl.line&&voLines("controller",c.repl.brand).length,kind:"line",cat:"controller",brandP:"repl.brand",p:"repl.line"},
+  {id:"crv",grp:"crec",q:c=>`Which version? ${ctlVersions(c.repl.brand,c.repl.line).map(v=>v.label.split(" (")[0]).join(", ")}.`,want:c=>VO.repl&&(c.repl||{}).line&&(ctlVersions(c.repl.brand,c.repl.line)||[]).length>1&&!c.repl.variant,kind:"fn",
+    ch:c=>ctlVersions(c.repl.brand,c.repl.line).map(v=>[v.label.split(" (")[0],v.label.toLowerCase()]),h:(t,c,j,P,ok,again)=>{const b=ctBest(t,ctlVersions(c.repl.brand,c.repl.line).map(v=>v.label));if(!b)return again("Which version? Tap one.");applySel(j,P("repl.variant"),b);return ok(b.split(" (")[0]+".")}},
+  {id:"crs",grp:"crec",q:c=>`How many stations? ${ctlStations(c.repl.brand,c.repl.line,c.repl.variant).join(", ")}.`,want:c=>VO.repl&&(c.repl||{}).brand&&!c.repl.stations&&!(c.repl.line&&!ctlStations(c.repl.brand,c.repl.line,c.repl.variant).length),kind:"fn",
+    ch:c=>ctlStations(c.repl.brand,(c.repl||{}).line,c.repl.variant).map(n=>[String(n),String(n)]),h:(t,c,j,P,ok,again)=>{const L=c.repl.line?ctlStations(c.repl.brand,c.repl.line,c.repl.variant):CTL_ST_GEN;const n=voNum(t)||+((t.match(/\d+/)||[])[0]||0);if(!L.includes(n))return again("Say "+L.join(", ")+".");applySel(j,P("repl.stations"),String(n));VO.repl=false;return ok(n+" stations.")}},
+  {id:"ccust",q:()=>VO.custAgain?"Another recommendation? Say it, or no.":"Any other recommendations? Say it, or no.",want:()=>true,once:1,kind:"fn",ch:()=>[["No","no"]],
+    h:(t,c,j,P,ok)=>{if(/^(no|nope|none|nothing|no more|done|that's it|thats it)$/.test(t)||voNo(t)&&t.split(/\s+/).length<=2)return ok("");c.custom=c.custom||[];c.custom.push({desc:voCap(t),qty:1,price:""});VO.custAgain=true;scheduleSave(S.cur);rr();return voSay("Added. Price it on the Estimate tab. Another one? Say it, or no.",()=>{voListen()})}},
+  {id:"cnotes",q:c=>`Any notes for ${c.name||"this controller"}? Or say no.`,want:()=>true,once:1,kind:"notes"},
+  {id:"cmorec",q:()=>"Is there another controller?",want:()=>true,once:1,kind:"fn",ch:()=>ctYN,
+    h:(t,c,j,P,ok,again)=>{if(voNo(t)){ctMark("cmorec");VO.stage="";return mlFinish()}if(!voYes(t))return again("Say yes or no.");ctMark("cmorec");
+      if(VO.mi+1>=j.controllers.length){const n=newController(j.controllers.length+1);n.zones="";j.controllers.push(n)}VO.mi++;Object.assign(VO,{addMod:false,mk:null,oz:0,pi:0,noProg:false,repl:false,custAgain:false});scheduleSave(S.cur);rr();VO.stage="";return mlGo("cloc")}}];
+function voTap(attrs){const b=document.createElement("button");b.type="button";b.hidden=true;Object.entries(attrs).forEach(([k,v])=>b.setAttribute("data-"+k,v));app.appendChild(b);b.click();b.remove()}
+function ctStart(i){const j=job();if(!j)return;S.tab="controllers";if(!j.controllers.length){const c=newController(1);c.zones="";j.controllers.push(c);j.setupDone=true}render();
+  Object.assign(VO,{page:"controllers",on:true,miss:0,mi:i||0,asked:new Set(),hist:[],addMod:false,mk:null,oz:0,pi:0,noProg:false,repl:false,custAgain:false,stage:""});mlGo("cloc")}
+function zStart(){const j=job();S.tab="zones";render();window.scrollTo(0,0);if(!j.zones.length){voSay("Add the zones first.",()=>voStop());return}VO.page="zones";VO.on=true;VO.miss=0;VO.stage="";
+  const z=voZones(j).find(x=>!x.works)||voZones(j)[0];voGo(z,"works")}
+function mlFinish(){if(VO.page==="mainline"){voSay("Mainline done. Now the controllers.",()=>{window.scrollTo(0,0);ctStart(0)})}else voSay("Controllers done. Now the zones.",zStart)}
 /* One tap on a seg answer, with every automatic pick it sets off. Voice answers use it too (force: never toggles off). */
 function applySet(j,path,v,force){const cur=getP(j,path);setP(j,path,!force&&String(cur)===v&&!/status|propType|wiring|power$|action|^map|kind|works|ctype/.test(path)?"":v);
     if(/^controllers\.\d+\.ctype$/.test(path)){applyCtype(getP(j,path.replace(/\.ctype$/,"")))}
@@ -5481,7 +5603,7 @@ app.addEventListener("click",ev=>{
   if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
   if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
   if(d.vosay!=null){if(VO.on){try{if(voRec)voRec.abort()}catch(e){}voRec=null;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}VO.heard=d.vosay;voHandle([d.vosay])}return}
-  if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(VO.page==="mainline"){if(d.vo==="repeat")mlGo(VO.stage);else if(d.vo==="skip")mlAdvance();else if(d.vo==="undo")mlUndo()}else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
+  if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(VO.page!=="zones"){if(d.vo==="repeat")mlGo(VO.stage);else if(d.vo==="skip")mlAdvance();else if(d.vo==="undo")mlUndo()}else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
   if(d.herenow){hereNow(true);toast("Checking your location…");return}
   if(d.clockin){const jj=S.jobs[d.clockin];if(!jj)return;const spot=jobSpot(jj);const h=S.here;const dist=spot&&h?Math.round(distM(h,spot)):null;
     if(openClock(jj)){toast("Already clocked in");return}

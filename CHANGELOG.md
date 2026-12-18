@@ -33,6 +33,14 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 18, 2026
 
+### Talk-through goes on to Controllers, then Zones
+- **What**: After the Mainline ("Is there another water source?" No) the talk-through goes straight on to the Controllers, then the Zones. Controllers asks every question in page order: location, brand, product line, zones, power, version, base parts and modules (OK / failed, another module?), faceplate, rain / freeze sensor, wire readings zone by zone, programs (start times, water days, seasonal %, minutes zone by zone), each recommendation "Add it?", notes, another controller? The 2-wire tree stays tap-only. The 🎙 also shows on the Controllers tab to start there.
+- **Where**: Mainline or Controllers tab → 🎙
+- **Check**: Finish the Mainline by voice; it says "Now the controllers" and keeps going
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Controllers talk-through
+
 ### Talk-through on the Mainline page
 - **What**: The 🎙 now shows on the Mainline page too. It asks every Mainline question in page order, with the same logic as the page: water source, water on, meter number, reading, flow with the system off, where, cause, leak and repairs, then backflow, PRV, isolation valve, master valve, custom items, notes, and "Is there another water source?" (yes asks if the mainline is looped, then starts the next one). Well skips the meter questions. Answers set off the same automatic picks as tapping (RPZ, master valve failed, insulation, repair pins). Say stop, repeat, skip or undo anytime; every question has tap answers.
 - **Where**: Mainline tab → 🎙 (needs Enable voice control in the account menu)
