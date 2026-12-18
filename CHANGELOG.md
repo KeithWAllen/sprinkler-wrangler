@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Finish the Mainline by voice; it says "Now the controllers" and keeps going
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Controllers talk-through
+- **Code**: 72208a5
 
 ### Talk-through on the Mainline page
 - **What**: The 🎙 now shows on the Mainline page too. It asks every Mainline question in page order, with the same logic as the page: water source, water on, meter number, reading, flow with the system off, where, cause, leak and repairs, then backflow, PRV, isolation valve, master valve, custom items, notes, and "Is there another water source?" (yes asks if the mainline is looped, then starts the next one). Well skips the meter questions. Answers set off the same automatic picks as tapping (RPZ, master valve failed, insulation, repair pins). Say stop, repeat, skip or undo anytime; every question has tap answers.
