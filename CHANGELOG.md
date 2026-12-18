@@ -31,6 +31,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 18, 2026
+
+### Job header shows only the customer's name
+- **What**: The line above the customer's name at the top of a job (job number, Residential / Commercial, status) is gone. Just the name shows. Same on the arrival page.
+- **Where**: Top of any open job
+- **Check**: Open a job: the brown header shows only the customer's name
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Job header: customer name only
+
 ## Dec 15, 2026
 
 ### Controller programming has its own section on the report
