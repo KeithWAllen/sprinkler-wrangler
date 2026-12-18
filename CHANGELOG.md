@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Open a job: the brown header shows only the customer's name
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Job header: customer name only
+- **Code**: eb1128e
 
 ## Dec 15, 2026
 
