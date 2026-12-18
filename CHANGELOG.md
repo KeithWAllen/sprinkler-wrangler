@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Controllers → Power to controller? No: Cause shows, no Add photo button
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: No per-item Add photo
+- **Code**: dc9e89d
 
 ### Job header shows only the customer's name
 - **What**: The line above the customer's name at the top of a job (job number, Residential / Commercial, status) is gone. Just the name shows. Same on the arrival page.
