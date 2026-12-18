@@ -4298,9 +4298,9 @@ function camPosStyle(){if(!CAMPOS)return "";const x=Math.max(4,Math.min(innerWid
 const VO={on:false,stage:"",zid:"",q:"",heard:"",last:null,miss:0};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NUMW={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,twenty:20};
-function micFab(j){if(!j||S.custView||S.tab!=="zones"||!voPref().on)return "";
-  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
-  <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":"Talk through the zones"}">🎙</button>`}
+function micFab(j){if(!j||S.custView||!["zones","mainline"].includes(S.tab)||!voPref().on)return "";
+  return `${VO.on?`<div class="vobar"><div class="vq">🎙 ${esc(VO.q||"…")}</div><div class="vh" id="vo-heard">${VO.heard?`Heard: “${esc(VO.heard)}”`:VO.listening?"Listening…":"Speaking…"}</div>${(()=>{const z=voZ();const c=VO.page==="mainline"?mlChoices():z?voChoices(z):[];return c.length?`<div class="chips" style="margin-top:6px">${c.map(x=>`<button class="chip" data-vosay="${esc(x[1]||x[0])}">${esc(x[0])}</button>`).join("")}</div>`:""})()}<div class="row" style="gap:6px;margin-top:6px"><button class="btn quiet sm" data-vo="repeat">Repeat</button><button class="btn quiet sm" data-vo="skip">Skip</button><button class="btn quiet sm" data-vo="undo">Undo</button><button class="btn sm" data-vo="stop">Stop</button></div></div>`:""}
+  <button type="button" class="micfab ${VO.on?"on":""}" data-vo="${VO.on?"stop":"start"}" aria-label="${VO.on?"Stop voice":S.tab==="mainline"?"Talk through the mainline":"Talk through the zones"}">🎙</button>`}
 let voRec=null;
 function voSay(text,cb){VO.q=text;VO.heard="";VO.listening=false;rr();try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/(\d+)"/g,"$1 inch").replace(/\(|\)/g,", "));u.lang="en-US";u.rate=1.05;u.onend=()=>{if(VO.on&&cb)cb()};u.onerror=()=>{if(VO.on&&cb)cb()};speechSynthesis.speak(u)}catch(e){if(cb)cb()}}
 /* Listening (Bradley, Dec 4 2026: "it has a hard time understanding me"): waits a moment after the app stops talking so it
@@ -4334,7 +4334,7 @@ const voUser=()=>String((S.me&&(S.me.id||S.me.email))||"local");
 function voPref(){const d={on:!S.me,map:[]};try{return JSON.parse(localStorage.getItem("sw.voice."+voUser()))||d}catch(e){return d}}
 function voSavePref(v){try{localStorage.setItem("sw.voice."+voUser(),JSON.stringify(v))}catch(e){}}
 const voEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==VO.stage)return;t=t.replace(new RegExp("\\b"+voEsc(m.h)+"\\b","g"),m.w)});return t}
+function voMine(t){(voPref().map||[]).forEach(m=>{if(m.st&&m.st!==(VO.page==="mainline"?VO.fixKey:VO.stage))return;t=t.replace(new RegExp("\\b"+voEsc(m.h)+"\\b","g"),m.w)});return t}
 /* [shown, what the app wants to read, question it applies to (blank = all)] */
 const VT_WORDS=[["Yes","yes"],["No","no"],["Done","done"],["Skip","skip"],["Repeat","repeat"],["Next zone","next zone"],
   ["Spray","spray"],["Rotor","rotor"],["MP rotator","mp rotator"],["Shrub riser","shrub riser"],["Drip","drip"],["Bubbler","bubbler"],
@@ -4343,7 +4343,8 @@ const VT_WORDS=[["Yes","yes"],["No","no"],["Done","done"],["Skip","skip"],["Repe
   ["Solenoid","solenoid"],["Rebuild","rebuild"],["Good","good","vcond"],["Fair","fair","vcond"],["Poor","poor","vcond"],["Failed","failed","vcond"],["Unknown","unknown","vcond"],
   ["Three quarter inch","three quarter inch"],["One inch","one inch"],["Inch and a half","inch and a half"],["Two inch","two inch"],["Feet","feet"],["Zone splitter","zone splitter"],
   ["Hunter","hunter"],["Rain Bird","rain bird"],["Toro","toro"],["K-Rain","k-rain"],["Weathermatic","weathermatic"],["Orbit","orbit"],["Irritrol","irritrol"],
-  ["PGV","pgv"],["Pro-Spray","pro spray"],["PGP Ultra","pgp ultra"],["1800 spray","1800 spray"]];
+  ["PGV","pgv"],["Pro-Spray","pro spray"],["PGP Ultra","pgp ultra"],["1800 spray","1800 spray"],
+  ["Backflow","backflow"],["RPZ","rpz"],["PVB","pvb"],["Double check","double check"],["Master valve","master valve"],["Upstream","upstream"],["Downstream","downstream"],["Irrigation side","irrigation side"],["Plumbing side","plumbing side"],["Reclaimed","reclaimed"],["Febco","febco"],["Watts","watts"],["Zurn Wilkins","zurn wilkins"]];
 const VT={i:0,res:{},busy:false,msg:""};
 const vtClean=x=>String(x||"").toLowerCase().replace(/[“”".,!?]/g,"").replace(/-/g," ").replace(/\s+/g," ").trim();
 function vtOpen(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}VT.i=0;VT.res={};VT.msg="";VT.busy=false;vtDraw()}
@@ -4390,13 +4391,13 @@ const VO_STAGE_FIX={soil:[[/\b(loan|lone|lome|loom|lawn)\b/g,"loam"],[/\b(play|c
   sun:[[/\b(parcel|partially|parshal|part)\b/g,"partial"],[/\b(fool|fall|pull)\b/g,"full"],[/\b(have|half sun)\b/g,"half"]],
   types:[[/\btrip\b/g,"drip"],[/\b(shrug|shrubs)\b/g,"shrub"]],vcond:[[/\b(fare|fear)\b/g,"fair"],[/\b(pour|pore|poor)\b/g,"poor"],[/\b(fail|fails)\b/g,"failed"]],
   vsize:[[/\b(three-quarter|3 quarter|3\/4 inch|three quarters)\b/g,"three quarter"],[/\b(one and a half|one and one half|1 and a half|1 and 1\/2|inch and half)\b/g,"inch and a half"]]};
-function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
+function voFix(t){t=String(t||"").toLowerCase().replace(/[“”"]/g,"").replace(/[.!?]+$/,"").trim();t=voMine(t);VO_FIX.concat(VO_STAGE_FIX[VO.page==="mainline"?VO.fixKey:VO.stage]||[]).forEach(([re,v])=>{t=t.replace(re,v)});return t.replace(/\s+/g," ").trim()}
 /* the guess that best fits the question wins */
 const VO_KEYS={works:/\b(yes|no|working|works|broken|not)\b/,soil:/\b(clay|loam|sandy|rocky|mixed)\b/,sun:/\b(partial|half|full|mixed|shade)\b/,types:/\b(spray|rotor|mp|rotator|shrub|riser|drip|bubbler|cap)\b/,sizes:/\b(4|6|12|four|six|twelve)\b/,
   repairs:/\b(nozzle|raise|lower|move|relocate|replace|head|rotor|spray|mp|riser|bubbler|drip|done|cap|extend|flush)\b/,vsize:/\b(three quarter|inch|one|two|1|2|half)\b/,vcond:/\b(good|fair|poor|failed|unknown)\b/,
   vact:/\b(solenoid|rebuild|replace|none)\b/,passing:/\b(yes|no)\b/,locate:/\b(yes|no)\b/,laterals:/\b(feet|foot|inch|quarter|no)\b/,adds:/\b(spray|rotor|mp|feet|no)\b/,tie:/\b(wire|splitter)\b/,
   hbrand:new RegExp("\\b("+BRANDS.heads.map(b=>b.toLowerCase().replace("-","[- ]?")).join("|")+")\\b"),vbrand:new RegExp("\\b("+BRANDS.valve.map(b=>b.toLowerCase()).join("|")+")\\b")};
-function voPick(alts){const fixed=alts.map(voFix);const re=VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
+function voPick(alts){const fixed=alts.map(voFix);const re=VO.page==="mainline"?mlKeyRe():VO_KEYS[VO.stage];if(!re)return fixed[0];const sc=t=>(t.match(new RegExp(re.source,"g"))||[]).length;
   let best=fixed[0],bs=sc(best);fixed.forEach(t=>{const v=sc(t);if(v>bs){best=t;bs=v}});return best}
 /* tap answers for each question (label, what it counts as saying) */
 function voChoices(z){const v=z.valve||{};const YNo=[["Yes","yes"],["No","no"]];
@@ -4410,6 +4411,7 @@ function voChoices(z){const v=z.valve||{};const YNo=[["Yes","yes"],["No","no"]];
     vnew:[["Same as old","yes"]],locate:YNo,notes:[["No notes","no"]]}[VO.stage])||[]}
 function voStop(){VO.on=false;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}try{if(voRec)voRec.abort()}catch(e){}rr()}
 function voStart(){if(!SR||!window.speechSynthesis){toast("Voice isn't available in this browser. Use Chrome on Android or Safari on iPhone.");return}
+  if(S.tab==="mainline")return mlStart();VO.page="zones";
   const j=job();if(!j||!j.zones.length){toast("Add the zones first (Controllers tab, number of zones)");return}
   const z=j.zones.find(x=>x.id===S.zoneOpen)||voZones(j).find(x=>!x.works)||voZones(j)[0];VO.on=true;VO.miss=0;voGo(z,"works")}
 const voZones=j=>j.zones.slice().sort((a,b)=>ctlName(j,a.ctl).localeCompare(ctlName(j,b.ctl))||num(a.num)-num(b.num)||num(a.vno)-num(b.vno));
@@ -4480,7 +4482,7 @@ function voCmd(t){t=t.replace(/[.,!?]/g,"").trim();
   if(/^(stop|stop voice|stop listening|quit|cancel|exit)$/.test(t))return "stop";if(/^(repeat|say again|say that again|what)$/.test(t))return "repeat";
   if(/^(undo|take that back|go back)$/.test(t))return "undo";if(/^(next zone|skip zone)$/.test(t))return "nextzone";if(/^(skip|next|pass|skip it|next question)$/.test(t))return "skip";
   const m=t.match(/^(go to )?zone (\d+|\w+)$/);if(m){const n=/^\d+$/.test(m[2])?+m[2]:NUMW[m[2]];if(n)return "zone:"+n}return ""}
-function voHandle(alts){const t=voFix(alts[0]);const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
+function voHandle(alts){if(VO.page==="mainline")return mlHandle(alts);const t=voFix(alts[0]);const j=job();const z=voZ();VO.miss=0;if(!j||!z){voStop();return}
   const c=voCmd(t);
   if(c==="stop")return voStop();if(c==="repeat")return voGo(z,VO.stage);if(c==="undo")return voUndo();if(c==="nextzone")return voNextZone();if(c==="skip")return voAdvance();
   if(c.startsWith("zone:")){const zz=voZones(j).find(x=>+x.num===+c.slice(5)&&!x.vno);if(zz)return voGo(zz,"works")}
@@ -4561,6 +4563,195 @@ function voUndo(){const j=job();const z=voZ();if(VO.lastMany&&VO.lastMany.length
   if(VO.last){setP(j,VO.last.path,VO.last.old);const back=VO_ORDER.find(s=>VO.last.path.endsWith({works:".works",symptoms:".symptoms",loc:".loc",soil:".soil",sun:".sun",hbrand:".headBrand",hline:".headLine",types:".types",sizes:".sizes",vsize:".valve.size",vbrand:".valve.brand",vline:".valve.line",vcond:".valve.condition",passing:".valve.passing",vact:".valve.action",notes:".notes"}[s]||"@"));
     VO.last=null;scheduleSave(S.cur);return voSay("Undone.",()=>voGo(z,back||VO.stage))}
   return voSay("Nothing to undo.",()=>voGo(z,VO.stage))}
+/* ---- Mainline talk-through (Bradley, Dec 18 2026). The 🎙 on the Mainline page asks every question on the page, in page
+   order, with the same logic as the page (well = no meter questions, flow → where → cause → repairs, backflow, PRV,
+   isolation, master valve, custom items, notes, another water source). Answers go through the same code as a tap, so the
+   automatic picks (RPZ, master valve failed, insulation, repair pins) happen the same way. A question already answered
+   on screen is skipped. Commands: stop, repeat, skip, undo. ---- */
+const ML_YN=[["yes","Yes",["yes"]],["no","No",["no"]]];
+const mlM=()=>{const j=job();return j&&j.mainline[VO.mi]};
+const mlW=m=>(m.meters||[])[0]||{};
+const mlBlank=(m,p)=>{const v=getP(m,p);return v==null||v===""};
+const mlRepIdx=m=>((m.leak||{}).list||[]).findIndex(r=>!r.size||!num(r.ft)||!r.pos);
+const mlPipeOn=m=>hasLeak(m)&&leakCause(m).includes("pipe");
+const mlCaps=t=>t.replace(/\b\w/g,c=>c.toUpperCase());
+const mlUp=c=>c.present==="yes"&&c.pos==="upstream";
+/* each question: id, q (what it says), want (ask it?), kind, p (path inside the mainline), o (choices: [value, label, words]) */
+function mlComp(k){const N={prv:"PRV",iso:"isolation valve",mv:"master valve"}[k],Np={prv:"PRV",iso:"Isolation valve",mv:"Master valve"}[k];const c=m=>m[k]||{};const mv=k==="mv",iso=k==="iso",prv=k==="prv";
+  const posO=prv?[["upstream","Plumbing side",["plumbing","house","upstream","before"]],["downstream","Irrigation side",["irrigation","sprinkler","downstream","after"]]]
+    :[["upstream","Upstream",["upstream","before"]],["downstream","Downstream",["downstream","after"]]];
+  const typeO=[["Ball valve","Ball",["ball"]],["Gate valve","Gate",["gate"]],["Other","Other",["other"]]];
+  const matO=[["PVC","PVC",["pvc","plastic","#pvc"]],["Brass","Brass",["brass","bronze"]],["Stainless steel","Stainless",["stainless","steel"]]];
+  const condO=[["Unknown","Unknown",["unknown","not sure","don't know","dont know","can't find","cant find","not found","buried"]],["Failed","Failed",["failed","dead","bad","broken"]],["Poor","Poor",["poor"]],["Fair","Fair",["fair","ok","okay","average"]],["Good","Good",["good","great","fine"]]].filter(x=>mv||x[0]!=="Unknown");
+  const actO=m=>prv&&mlUp(c(m))?[["plumber","Refer to a plumber",["plumber","refer"]],["none","No work",["no work","none","nothing","no"]]]
+    :[["replace","Replace",["replace","new"]]].concat(prv||iso?[]:[["repair","Repair",["repair","fix","rebuild"]]]).concat([["none","No work",["no work","none","nothing","no","good"]]]);
+  const yes=m=>c(m).present==="yes",no=m=>c(m).present==="no",inst=m=>no(m)&&c(m).noneAction&&compInstall(k,c(m)),rep=m=>yes(m)&&c(m).action==="replace"&&!(prv&&mlUp(c(m)));
+  const L=[
+    {id:k+"p",q:()=>`${Np} present?`,want:m=>mlBlank(m,k+".present"),kind:"choice",p:k+".present",o:ML_YN},
+    {id:k+"none",q:()=>"Install one, or not needed?",want:m=>no(m)&&!c(m).noneAction,kind:"choice",p:k+".noneAction",o:[["install","Install one",["install","add","recommend","yes"]],["none","Not needed",["not needed","no","none"]]]},
+    {id:k+"isize",q:()=>`Size of the ${N} to install?`,want:m=>inst(m)&&!c(m).newSize,kind:"size",p:k+".newSize",min34:mv}];
+  if(mv)L.push({id:"mvibrand",q:()=>"Brand to install?",want:m=>inst(m)&&!c(m).newBrand,kind:"brand",cat:"valve",p:"mv.newBrand"},
+    {id:"mviline",q:m=>`Which ${brandName(c(m).newBrand,c(m).newBrandOther)} valve?`,want:m=>inst(m)&&!c(m).newLine&&voLines("valve",c(m).newBrand).length,kind:"line",cat:"valve",brandP:"mv.newBrand",p:"mv.newLine"});
+  if(iso)L.push({id:"isoitype",q:()=>"Type to install? Ball, gate or other.",want:m=>inst(m)&&!(c(m).newAsm||{}).type,kind:"choice",sel:1,p:"iso.newAsm.type",o:typeO},
+    {id:"isoimat",q:()=>"Material? PVC, brass or stainless.",want:m=>inst(m)&&(c(m).newAsm||{}).type==="Ball valve"&&!(c(m).newAsm||{}).material,kind:"choice",sel:1,p:"iso.newAsm.material",o:matO});
+  L.push({id:k+"pos",q:()=>prv?"Plumbing side or irrigation side?":"Upstream or downstream of the backflow?",want:m=>yes(m)&&!c(m).pos,kind:"choice",p:k+".pos",o:posO},
+    {id:k+"size",q:()=>`${Np} size?`,want:m=>yes(m)&&!c(m).size,kind:"size",p:k+".size",min34:mv});
+  if(iso)L.push({id:"isotype",q:()=>"Type? Ball, gate or other.",want:m=>yes(m)&&!c(m).type,kind:"choice",sel:1,p:"iso.type",o:typeO},
+    {id:"isomat",q:()=>"Material? PVC, brass or stainless.",want:m=>yes(m)&&c(m).type==="Ball valve"&&!c(m).material,kind:"choice",sel:1,p:"iso.material",o:matO});
+  else{L.push({id:k+"brand",q:()=>`${Np} brand?`,want:m=>yes(m)&&!c(m).brand,kind:"brand",cat:prv?"prv":"valve",p:k+".brand"});
+    if(mv)L.push({id:"mvline",q:m=>`Which ${brandName(c(m).brand,c(m).brandOther)} valve?`,want:m=>yes(m)&&!c(m).line&&voLines("valve",c(m).brand).length,kind:"line",cat:"valve",brandP:"mv.brand",p:"mv.line"});
+    else L.push({id:"prvmodel",q:()=>"PRV model? Or say skip.",want:m=>yes(m)&&!c(m).model,kind:"text",p:"prv.model"});
+    L.push({id:k+"cond",q:()=>`Condition? Good, fair, poor, failed${mv?", or unknown":""}.`,want:m=>yes(m)&&!c(m).condition,kind:"choice",sel:1,fix:"vcond",p:k+".condition",o:condO})}
+  if(mv)L.push({id:"mvloc",q:m=>c(m).condition==="Unknown"?"The valve wasn't found. Add locate valve?":"Is the valve buried? Add locate valve?",want:m=>yes(m)&&c(m).locate!=="yes",once:1,kind:"yn",p:"mv.locate",yesV:"yes"});
+  L.push({id:k+"act",q:m=>`Recommend for the ${N}? ${prv&&mlUp(c(m))?"No work, or refer to a plumber":mv?"No work, repair or replace":"No work or replace"}.${mv&&c(m).actionAuto&&c(m).action==="replace"?" Replace is picked because the master valve isn't closing.":""}${prv&&mlUp(c(m))?" Plumbing side work needs a licensed plumber.":""}`,want:yes,once:1,kind:"choice",p:k+".action",o:m=>actO(m)},
+    {id:k+"nsize",q:()=>`New ${N} size?`,want:m=>rep(m)&&!(c(m).newAsm||{}).size,kind:"size",p:k+".newAsm.size",min34:mv});
+  if(iso)L.push({id:"isontype",q:()=>"New valve type? Ball, gate or other.",want:m=>rep(m)&&!(c(m).newAsm||{}).type,kind:"choice",sel:1,p:"iso.newAsm.type",o:typeO},
+    {id:"isonmat",q:()=>"Material? PVC, brass or stainless.",want:m=>rep(m)&&(c(m).newAsm||{}).type==="Ball valve"&&!(c(m).newAsm||{}).material,kind:"choice",sel:1,p:"iso.newAsm.material",o:matO});
+  else{L.push({id:k+"nbrand",q:()=>`New ${N} brand?`,want:m=>rep(m)&&!(c(m).newAsm||{}).brand,kind:"brand",cat:prv?"prv":"valve",p:k+".newAsm.brand"});
+    if(mv)L.push({id:"mvnline",q:m=>`Which ${brandName((c(m).newAsm||{}).brand,(c(m).newAsm||{}).brandOther)} valve?`,want:m=>rep(m)&&!(c(m).newAsm||{}).line&&voLines("valve",(c(m).newAsm||{}).brand).length,kind:"line",cat:"valve",brandP:"mv.newAsm.brand",p:"mv.newAsm.line"});
+    else L.push({id:"prvnmodel",q:()=>"New PRV model? Or say skip.",want:m=>rep(m)&&!(c(m).newAsm||{}).model,kind:"text",p:"prv.newAsm.model"})}
+  return L}
+const BF_TYPE_O=[["RPZ","RPZ",["#rpz","#rp","reduced pressure","rpg"]],["DCVA","DCVA",["#dcva","#dc","double check"]],["SVB","SVB",["#svb","spill"]],["PVB","PVB",["#pvb","#pvp","#pbb","pressure vacuum"]],["Atmospheric","Atmospheric",["atmospheric","#avb","anti siphon","antisiphon"]]];
+const ML_STAGES=[
+  {id:"src",q:()=>"What is the water source?",want:()=>true,once:1,kind:"choice",sel:1,p:"meters.0.src",o:[["well","Well",["well","pump"]],["reclaimed","Reclaimed",["reclaimed","purple","reuse","recycled"]],["city","City",["city","meter","municipal","town","county"]]]},
+  {id:"waterOn",q:()=>"Is the water on?",want:m=>mlBlank(m,"waterOn"),kind:"choice",p:"waterOn",o:ML_YN},
+  {id:"mnum",q:()=>"Meter number?",want:m=>mlW(m).src!=="well"&&!mlW(m).num,kind:"text",digits:1,p:"meters.0.num"},
+  {id:"mread",q:()=>"Meter reading?",want:m=>mlW(m).src!=="well"&&!mlW(m).reading,kind:"text",digits:1,p:"meters.0.reading"},
+  {id:"flow",q:()=>"Is flow visible with the system off?",want:m=>mlW(m).src!=="well"&&!mlW(m).flow,kind:"choice",p:"meters.0.flow",o:ML_YN},
+  {id:"side",q:()=>"Where is the flow? Plumbing side or irrigation side?",want:m=>mlW(m).src!=="well"&&mlW(m).flow==="yes"&&!mlW(m).side,kind:"choice",p:"meters.0.side",o:[["plumbing","Plumbing side",["plumbing","house"]],["irrigation","Irrigation side",["irrigation","sprinkler"]]]},
+  {id:"cause",q:()=>"What's causing it? Mainline break, master valve not closing, or both?",want:m=>hasLeak(m)&&!Array.isArray((m.leak||{}).cause),kind:"cause"},
+  {id:"lvis",q:()=>"Is the leak visible?",want:m=>mlPipeOn(m)&&!(m.leak||{}).visible,kind:"choice",p:"leak.visible",o:ML_YN},
+  {id:"lloc",q:()=>"Where is the leak?",want:m=>mlPipeOn(m)&&m.leak.visible==="yes"&&!m.leak.location,kind:"text",p:"leak.location"},
+  {id:"rsize",q:m=>`Mainline repair ${VO.addRep||!(m.leak.list||[]).length?(m.leak.list||[]).length+1:mlRepIdx(m)+1}. Pipe size?`,want:m=>mlPipeOn(m)&&(VO.addRep||!(m.leak.list||[]).length||(mlRepIdx(m)>=0&&!m.leak.list[mlRepIdx(m)].size)),kind:"rsize"},
+  {id:"rft",q:()=>"How many feet?",want:m=>mlPipeOn(m)&&mlRepIdx(m)>=0&&!!m.leak.list[mlRepIdx(m)].size&&!num(m.leak.list[mlRepIdx(m)].ft),kind:"rft"},
+  {id:"rpos",q:()=>"Upstream or downstream of the backflow?",want:m=>mlPipeOn(m)&&mlRepIdx(m)>=0&&!m.leak.list[mlRepIdx(m)].pos,kind:"rpos"},
+  {id:"rmore",q:()=>"Another mainline repair?",want:m=>mlPipeOn(m)&&(m.leak.list||[]).length&&mlRepIdx(m)<0,once:1,kind:"rmore"},
+  {id:"bfp",q:()=>"Backflow preventer present?",want:m=>!m.bf.present,kind:"choice",p:"bf.present",o:[["no","Not present",["not present","no","none","missing"]],["yes","Yes",["yes","present","there"]]]},
+  {id:"bfnone",q:()=>"No backflow. Install one, or note only?",want:m=>m.bf.present==="no"&&!m.bf.noneAction,kind:"choice",p:"bf.noneAction",o:[["note","Note only",["note","elsewhere","no"]],["install","Install one",["install","add","yes"]]]},
+  {id:"bfsize",q:()=>"Backflow size?",want:m=>m.bf.present==="yes"&&!m.bf.size,kind:"size",p:"bf.size"},
+  {id:"bftype",q:()=>"Backflow type? PVB, RPZ, double check, SVB or atmospheric.",want:m=>m.bf.present==="yes"&&!m.bf.type,kind:"choice",sel:1,p:"bf.type",o:BF_TYPE_O},
+  {id:"bfbrand",q:()=>"Backflow brand?",want:m=>m.bf.present==="yes"&&!m.bf.brand,kind:"brand",cat:"backflow",p:"bf.brand"},
+  {id:"bfline",q:m=>`Which ${brandName(m.bf.brand,m.bf.brandOther)} model?`,want:m=>m.bf.present==="yes"&&!m.bf.line&&voLines("backflow",m.bf.brand).length,kind:"line",cat:"backflow",brandP:"bf.brand",p:"bf.line",modelP:"bf.model"},
+  {id:"bfserial",q:()=>"Serial number? Or say skip.",want:m=>m.bf.present==="yes"&&!m.bf.serial,kind:"text",digits:1,p:"bf.serial"},
+  {id:"bfcond",q:()=>"Condition? Good, fair, poor or failed.",want:m=>m.bf.present==="yes"&&!m.bf.condition,kind:"choice",sel:1,fix:"vcond",p:"bf.condition",o:[["Failed","Failed",["failed","dead","bad","broken"]],["Poor","Poor",["poor"]],["Fair","Fair",["fair","ok","okay","average"]],["Good","Good",["good","great","fine"]]]},
+  {id:"bftest",q:()=>"Test record? Tag found, or unknown.",want:m=>m.bf.present==="yes"&&!m.bf.testRec,kind:"choice",p:"bf.testRec",o:[["unknown","Unknown",["unknown","no tag","none","not","no"]],["tag","Tag found",["tag","found","record","yes"]]]},
+  {id:"bfdate",q:()=>"Last test date? Month and year is fine.",want:m=>m.bf.present==="yes"&&m.bf.testRec==="tag"&&!m.bf.lastTest,kind:"date",p:"bf.lastTest"},
+  {id:"bfins",q:()=>"Is the backflow insulated?",want:m=>m.bf.present==="yes"&&!m.bf.insulated,kind:"choice",p:"bf.insulated",o:ML_YN},
+  {id:"bfact",q:m=>`Recommend for the backflow? No work, repair or replace.${m.bf.actionAuto&&m.bf.action==="replace"?" Replace with an RPZ is picked because of "+rpzWhy(job(),m)+".":""}`,want:m=>m.bf.present==="yes",once:1,kind:"choice",p:"bf.action",o:[["replace","Replace",["replace","new"]],["repair","Repair",["repair","fix","rebuild"]],["none","No work",["no work","none","nothing","no","good"]]]},
+  {id:"bfnsize",q:()=>"New backflow size?",want:m=>m.bf.present==="yes"&&m.bf.action==="replace"&&!(m.bf.newAsm||{}).size,kind:"size",p:"bf.newAsm.size"},
+  {id:"bfntype",q:()=>"New backflow type?",want:m=>m.bf.present==="yes"&&m.bf.action==="replace"&&!(m.bf.newAsm||{}).type,kind:"choice",sel:1,p:"bf.newAsm.type",o:BF_TYPE_O},
+  {id:"bfnbrand",q:()=>"New backflow brand?",want:m=>m.bf.present==="yes"&&m.bf.action==="replace"&&!(m.bf.newAsm||{}).brand,kind:"brand",cat:"backflow",p:"bf.newAsm.brand"},
+  {id:"bfnline",q:m=>`Which ${brandName((m.bf.newAsm||{}).brand,(m.bf.newAsm||{}).brandOther)} model?`,want:m=>m.bf.present==="yes"&&m.bf.action==="replace"&&!(m.bf.newAsm||{}).line&&voLines("backflow",(m.bf.newAsm||{}).brand).length,kind:"line",cat:"backflow",brandP:"bf.newAsm.brand",p:"bf.newAsm.line",modelP:"bf.newAsm.model"},
+  {id:"bfbag",q:()=>"Recommend bag insulation?",want:m=>m.bf.present==="yes"&&m.bf.insulated==="no",once:1,kind:"choice",p:"bf.insulate",o:ML_YN},
+  {id:"bfpipe",q:()=>"Recommend pipe insulation?",want:m=>m.bf.present==="yes"&&m.bf.insulated==="no",once:1,kind:"choice",p:"bf.insPipe",o:ML_YN}]
+  .concat(mlComp("prv"),mlComp("iso"),mlComp("mv"),[
+  {id:"cust",q:()=>VO.custAgain?"Another custom item? Say the description, or no.":"Any custom items? Say the description, or no.",want:()=>true,once:1,kind:"cust"},
+  {id:"custqty",q:()=>"Quantity?",want:m=>VO.ci!=null&&(m.custom||[])[VO.ci]&&!VO.ciQty,kind:"custqty"},
+  {id:"custprice",q:()=>"Price each?",want:m=>VO.ci!=null&&(m.custom||[])[VO.ci]&&!(m.custom[VO.ci].price),kind:"custprice"},
+  {id:"notes",q:m=>`Any notes for ${m.name||"this mainline"}? Or say no.`,want:()=>true,once:1,kind:"notes"},
+  {id:"more",q:()=>"Is there another water source?",want:()=>true,once:1,kind:"more"},
+  {id:"looped",q:()=>"Is the mainline looped?",want:()=>VO.stage==="looped",kind:"looped"}]);
+const mlSt=id=>ML_STAGES.find(s=>s.id===id);
+const mlOpts=(s,m)=>typeof s.o==="function"?s.o(m):s.o||[];
+function mlMatch(t,o){if(o===ML_YN)return voNo(t)?o[1]:voYes(t)?o[0]:null;const n=voNorm(t);for(const x of o)for(const w of x[2])if(w[0]==="#"?n.includes(w.slice(1)):has(t,w))return x;return null}
+function mlStart(){const j=job();if(!j||!j.mainline.length)return;VO.page="mainline";VO.on=true;VO.miss=0;VO.mi=Math.min(Math.max(0,S.mlOpen|0),j.mainline.length-1);VO.asked=new Set();VO.hist=[];VO.addRep=false;VO.ci=null;VO.custAgain=false;mlGo("src")}
+function mlGo(id){const j=job();const m=mlM();if(!m)return voStop();const s=mlSt(id);if(!s)return mlAdvance();if(VO.stage!==id)VO.tries=0;VO.stage=id;VO.fixKey=s.fix||(s.kind==="size"||s.kind==="rsize"?"vsize":"");S.mlOpen=VO.mi;
+  if(!s.want(m,j)||(s.once&&VO.asked.has(VO.mi+":"+id)))return mlAdvance();
+  const pre=id==="src"&&j.mainline.length>1?`${m.name||"Mainline "+(VO.mi+1)}. `:"";voSay(pre+s.q(m),voListen)}
+function mlAdvance(){const m=mlM();if(!m)return voStop();if(VO.stage)VO.asked.add(VO.mi+":"+VO.stage);let i=ML_STAGES.findIndex(s=>s.id===VO.stage)+1;
+  while(i<ML_STAGES.length){const s=ML_STAGES[i];if(s.want(m,job())&&!(s.once&&VO.asked.has(VO.mi+":"+s.id)))break;i++}
+  if(i>=ML_STAGES.length){VO.stage="";voSay(`${job().mainline.length>1?(m.name||"Mainline"):"Mainline"} done.`,()=>voStop());return}mlGo(ML_STAGES[i].id)}
+function mlChoices(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return [];
+  if(s.kind==="choice")return mlOpts(s,m).map(x=>[x[1],x[2][0].replace(/^#/,"")]);
+  if(s.kind==="size"||s.kind==="rsize")return (s.min34?["075","1","15","2"]:["075","1","15","2","3"]).filter(c=>sizeLabel(c)).map(c=>[sizeLabel(c),{"075":"three quarter inch","1":"one inch","15":"inch and a half","2":"two inch","3":"three inch"}[c]]);
+  if(s.kind==="brand")return BRANDS[s.cat].map(b=>[b]).concat([["Not sure","not sure"]]);
+  if(s.kind==="line")return voLines(s.cat,getP(m,s.brandP)).map(x=>[x.split(" (")[0],x.toLowerCase()]).concat([["Not sure","not sure"]]);
+  if(s.kind==="cause")return [["Mainline break","mainline break"],["Master valve","master valve"],["Both","both"]];
+  if(s.kind==="rpos")return [["Upstream","upstream"],["Downstream","downstream"]];
+  if(["rmore","more","looped"].includes(s.kind))return [["Yes","yes"],["No","no"]];
+  if(s.kind==="text"||s.kind==="date")return [["Skip","skip"]];
+  if(s.kind==="cust"||s.kind==="notes")return [["No","no"]];return []}
+function mlKeyRe(){const m=mlM();const s=mlSt(VO.stage);if(!m||!s)return null;const w=s.kind==="choice"?mlOpts(s,m).flatMap(x=>x[2]).filter(x=>x[0]!=="#"):s.kind==="brand"?BRANDS[s.cat].map(b=>b.toLowerCase()):s.kind==="cause"?["break","pipe","master","valve","both"]:s.kind==="rpos"?["upstream","downstream","before","after"]:null;
+  return w&&w.length?new RegExp("\\b("+w.map(voEsc).join("|")+")\\b"):null}
+function voDate(t){t=t.replace(/(\d+)(st|nd|rd|th)\b/g,"$1");const MO=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];const now=new Date();
+  let y,mo,d;const n=t.match(/\b(\d{1,2})[ \/-](\d{1,2})[ \/-](\d{2,4})\b/);
+  if(n){mo=+n[1];d=+n[2];y=+n[3]}else{const k=MO.findIndex(x=>new RegExp("\\b"+x).test(t));if(k<0)return "";mo=k+1;const yy=t.match(/\b(19|20)\d\d\b/);const dd=t.replace(yy?yy[0]:"@@","").match(/\b(\d{1,2})\b/);d=dd?+dd[1]:1;
+    y=yy?+yy[0]:(mo>now.getMonth()+1?now.getFullYear()-1:now.getFullYear())}
+  if(y<100)y+=2000;if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return "";return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
+function mlSnap(){const j=job();VO.hist=VO.hist||[];VO.hist.push({stage:VO.stage,mi:VO.mi,ml:JSON.stringify(j.mainline),looped:j.mlLooped,pins:new Set((j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id))),asked:[...VO.asked],addRep:VO.addRep,ci:VO.ci,ciQty:VO.ciQty,custAgain:VO.custAgain,open:S.mlOpen});if(VO.hist.length>30)VO.hist.shift()}
+function mlUndo(){const j=job();const h=(VO.hist||[]).pop();if(!h)return voSay("Nothing to undo.",()=>mlGo(VO.stage));
+  j.mainline=JSON.parse(h.ml);j.mlLooped=h.looped;(j.map.items||[]).map(i=>i.id).concat((j.map.pendingFix||[]).map(p=>p.id)).forEach(id=>{if(!h.pins.has(id))unpin(j,id)});
+  Object.assign(VO,{mi:h.mi,asked:new Set(h.asked),addRep:h.addRep,ci:h.ci,ciQty:h.ciQty,custAgain:h.custAgain});S.mlOpen=h.open;VO.asked.delete(h.mi+":"+h.stage);scheduleSave(S.cur);voSay("Undone.",()=>mlGo(h.stage))}
+function mlHandle(alts){const t=voFix(alts[0]);const j=job();const m=mlM();VO.miss=0;if(!j||!m)return voStop();
+  const c=voCmd(t);if(c==="stop")return voStop();if(c==="repeat")return mlGo(VO.stage);if(c==="undo")return mlUndo();if(c==="skip"||c==="nextzone")return mlAdvance();
+  const s=mlSt(VO.stage);if(!s)return mlAdvance();const B=`mainline.${VO.mi}`,P=p=>`${B}.${p}`;const ok=msg=>{scheduleSave(S.cur);rr();voSay(msg,mlAdvance)};const again=msg=>voSay(msg,voListen);
+  const ndone=/^(no|nope|none|nothing|no more|done|that's it|thats it|that's all|finished|no notes)$/.test(t);
+  mlSnap();
+  if(s.kind==="choice"){const x=mlMatch(t,mlOpts(s,m));if(!x){VO.hist.pop();return again("Say "+mlOpts(s,m).map(o=>o[1]).join(", or ")+".")}
+    if(s.sel)applySel(j,P(s.p),x[0]);else applySet(j,P(s.p),x[0],true);return ok(x[1]+".")}
+  if(s.kind==="yn"){if(voYes(t)){applySet(j,P(s.p),s.yesV,true);return ok("Added.")}if(voNo(t)){VO.hist.pop();return mlAdvance()}VO.hist.pop();return again("Say yes or no.")}
+  if(s.kind==="size"||s.kind==="rsize"){let sc=voPipe(t);if(s.min34&&sc==="125")sc="15";if(/\b(3|three) inch\b/.test(t))sc="3";const okC=s.min34?["075","1","15","2"]:["05","075","1","125","15","2","3"];
+    if(!sc||!okC.includes(sc)||!sizeLabel(sc)){VO.hist.pop();return again("Say the size, like three quarter, one inch, or inch and a half.")}
+    if(s.kind==="size"){applySel(j,P(s.p),sizeLabel(sc));return ok(sizeLabel(sc)+".")}
+    const L=m.leak.list=m.leak.list||[];let i=mlRepIdx(m);if(VO.addRep||!L.length||i<0){const o=TPL.mainrep();o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · Leak`,`${m.name||"Mainline"}: mainline repair`);L.push(o);i=L.length-1;VO.addRep=false}
+    L[i].size=sizeLabel(sc);const [ft]=voFt(t);if(ft)L[i].ft=String(ft);return ok(sizeLabel(sc)+(ft?", "+ft+" feet.":"."))}
+  if(s.kind==="rft"){const n=voFt(t)[0]||voNum(t);if(!n){VO.hist.pop();return again("Say the number of feet.")}m.leak.list[mlRepIdx(m)].ft=String(n);return ok(n+" feet.")}
+  if(s.kind==="rpos"){const up=has(t,"upstream","before","plumbing","house"),dn=has(t,"downstream","after","irrigation");if(!up&&!dn){VO.hist.pop();return again("Say upstream or downstream.")}
+    m.leak.list[mlRepIdx(m)].pos=up?"upstream":"downstream";return ok(up?"Upstream. A backflow test is added after the repair.":"Downstream.")}
+  if(s.kind==="rmore"){if(voYes(t)){VO.addRep=true;VO.asked.add(VO.mi+":rmore");scheduleSave(S.cur);return mlGo("rsize")}if(voNo(t)||ndone){VO.hist.pop();return mlAdvance()}VO.hist.pop();return again("Say yes or no.")}
+  if(s.kind==="cause"){const pipe=has(t,"both","break","broken","pipe","mainline","leak"),mv=has(t,"both","master");
+    if(!pipe&&!mv){if(has(t,"zone")){m.leak.cause=[];return ok("Mark the passing zone valve on the Zones page.")}VO.hist.pop();return again("Say mainline break, master valve, or both.")}
+    m.leak.cause=[pipe&&"pipe",mv&&"mv"].filter(Boolean);m.leak.atZoneValve="";mvAutoFail(m);return ok(pipe&&mv?"Mainline break and master valve.":pipe?"Mainline break.":"Master valve not closing.")}
+  if(s.kind==="brand"){const r=voBrand(t,s.cat);if(!r){VO.hist.pop();return again("I don't know that brand. Say it again, or say not sure.")}applySel(j,P(s.p),r[0]);if(r[1])setP(j,P(s.p)+"Other",r[1]);return ok((r[1]||r[0])+".")}
+  if(s.kind==="line"){const l=voLine(t,s.cat,getP(m,s.brandP));applySel(j,P(s.p),l);if(l==="Other / not listed"&&s.modelP){setP(j,P(s.modelP),mlCaps(t));return ok("Not on my list, saved as the model.")}return ok(l+".")}
+  if(s.kind==="text"){if(ndone){VO.hist.pop();return mlAdvance()}let v=s.digits?t.replace(/(\w)\s+(?=\d)|(\d)\s+(?=\w)/g,"$1$2").replace(/\s+/g,"").toUpperCase():voCap(t);setP(j,P(s.p),v);
+    return ok(s.digits?v.split("").join(" ")+".":"Saved.")}
+  if(s.kind==="date"){const d=voDate(t);if(!d){VO.hist.pop();return again("Say the month and year, like March twenty twenty five. Or say skip.")}setP(j,P(s.p),d);return ok("Last test "+fmtD(d)+(bfTestDue(m)?". That's over a year, so a test is added.":"."))}
+  if(s.kind==="cust"){if(ndone||voNo(t)&&t.split(/\s+/).length<=2){VO.hist.pop();return mlAdvance()}const arr=m.custom=m.custom||[];arr.push(Object.assign(TPL.custom(),{desc:voCap(t)}));VO.ci=arr.length-1;VO.ciQty=false;scheduleSave(S.cur);rr();return voSay("Quantity?",()=>{VO.stage="custqty";voListen()})}
+  if(s.kind==="custqty"){const n=voNum(t);if(!n){VO.hist.pop();return again("Say the quantity.")}m.custom[VO.ci].qty=n;VO.ciQty=true;scheduleSave(S.cur);rr();return voSay("Price each?",()=>{VO.stage="custprice";voListen()})}
+  if(s.kind==="custprice"){const mm=t.replace(/,/g,"").match(/\d+(\.\d+)?/);if(!mm){VO.hist.pop();return again("Say the price, like two hundred fifty.")}m.custom[VO.ci].price=mm[0];VO.ci=null;VO.ciQty=false;VO.custAgain=true;VO.asked.delete(VO.mi+":cust");scheduleSave(S.cur);rr();return voSay(`Added at ${money(num(mm[0]))} each.`,()=>mlGo("cust"))}
+  if(s.kind==="notes"){if(ndone){VO.hist.pop();return mlAdvance()}setP(j,P("notes"),(m.notes?m.notes.replace(/\s+$/,"")+"\n":"")+voCap(t));return ok("Note saved.")}
+  if(s.kind==="more"){if(voYes(t)){VO.asked.add(VO.mi+":more");if(j.mainline.length<2&&!j.mlLooped){scheduleSave(S.cur);return mlGo("looped")}return mlNext()}if(voNo(t)||ndone){VO.hist.pop();VO.asked.add(VO.mi+":more");VO.stage="";return voSay(`${j.mainline.length>1?(m.name||"Mainline"):"Mainline"} done.`,()=>voStop())}VO.hist.pop();return again("Say yes or no.")}
+  if(s.kind==="looped"){const y=voYes(t)?"yes":voNo(t)?"no":"";if(!y){VO.hist.pop();return again("Say yes or no.")}applySet(j,"mlLooped",y,true);scheduleSave(S.cur);return mlNext()}
+  VO.hist.pop();mlAdvance()}
+function mlNext(){const j=job();if(VO.mi+1>=j.mainline.length){j.mainline.push(newMainline(j.mainline.length+1))}VO.mi++;S.mlOpen=VO.mi;VO.addRep=false;VO.ci=null;VO.custAgain=false;scheduleSave(S.cur);rr();VO.stage="";mlGo("src")}
+/* One tap on a seg answer, with every automatic pick it sets off. Voice answers use it too (force: never toggles off). */
+function applySet(j,path,v,force){const cur=getP(j,path);setP(j,path,!force&&String(cur)===v&&!/status|propType|wiring|power$|action|^map|kind|works|ctype/.test(path)?"":v);
+    if(/^controllers\.\d+\.ctype$/.test(path)){applyCtype(getP(j,path.replace(/\.ctype$/,"")))}
+    if(/^controllers\.\d+\.fpWorks$/.test(path)){const c=getP(j,path.replace(/\.fpWorks$/,""));if(c.fpWorks==="no"&&!c.fpAction){c.fpAction="replace";c.fpAuto=true}else if(c.fpWorks!=="no"&&c.fpAuto){c.fpAction="";c.fpAuto=false}}
+    if(/^controllers\.\d+\.fpAction$/.test(path)){const c=getP(j,path.replace(/\.fpAction$/,""));c.fpAuto=false}
+    if(/^controllers\.\d+\.variant$/.test(path)){const c=getP(j,path.replace(/\.variant$/,""));applyCtlSpec(c,ctlBrand(c));applyCtype(c)}
+    /* Backflow not insulated → recommend an insulation cover automatically (Bradley). The tech can still tap No. */
+    {const mm=/^mainline\.(\d+)\.bf\.insulated$/.exec(path);if(mm){const bf=j.mainline[+mm[1]].bf;
+      if(bf.insulated==="no"){if(bf.insulate!=="yes"&&bf.insulate!=="no"){bf.insulate="yes";bf.insulateAuto=true}if(bf.insPipe!=="yes"&&bf.insPipe!=="no"){bf.insPipe="yes";bf.insPipeAuto=true}}
+      else{if(bf.insulateAuto){bf.insulate="";bf.insulateAuto=false}if(bf.insPipeAuto){bf.insPipe="";bf.insPipeAuto=false}}}}
+    {const mm=/^mainline\.(\d+)\.(meters\.\d+\.(flow|side)|mv\.present)$/.exec(path);if(mm)mvAutoFail(j.mainline[+mm[1]])}
+    /* Zone valve passing water → Rebuild picked automatically (a manual choice wins); master valve default follows */
+    {const mz=/^zones\.(\d+)\.valve\.(passing|action)$/.exec(path);if(mz){const v=j.zones[+mz[1]].valve;
+      if(mz[2]==="action"){v.actionAuto=false}
+      else if(v.passing==="yes"){if(!v.action||v.action==="none"){v.action="rebuild";v.actionAuto=true}}else if(v.actionAuto){v.action="none";v.actionAuto=false}
+      (j.mainline||[]).forEach(mvAutoFail)}}
+    if(/^mainline\.\d+\.bf\.action$/.test(path)){const bf=getP(j,path.replace(/\.action$/,""));if(bf){bf.actionAuto=false;bf.actionManual=true;delete bf.prevAction}}
+    if(/^mlLooped$|^mainline\.\d+\.bf\.(present|action|noneAction)$/.test(path))rpzAuto(j);
+    if(/^completion\.items\.\d+\.status$/.test(path))syncPortalLock(j);
+    /* repair pins for valve and mainline equipment work */
+    {const mz=/^zones\.(\d+)\.valve\.action$/.exec(path),mm=/^mainline\.(\d+)\.(bf|prv|iso|mv)\.action$/.exec(path);
+      const o=mz?j.zones[+mz[1]].valve:mm?j.mainline[+mm[1]][mm[2]]:null;
+      if(o){const on=o.action&&o.action!=="none"&&o.action!=="plumber";
+        if(on&&!o.pin){if(mz){const z=j.zones[+mz[1]];o.pin=pinRepair(`${zTag(z)} · Valve`,`Zone ${z.num}: valve ${({sol:"solenoid",rebuild:"rebuild",replace:"replacement"})[o.action]||"repair"}`)}
+          else{const m=j.mainline[+mm[1]];const nm={bf:"Backflow",prv:"PRV",iso:"Isolation valve",mv:"Master valve"}[mm[2]];o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · ${nm}`,`${m.name||"Mainline"}: ${nm.toLowerCase()} ${o.action}`)}}
+        else if(!on&&o.pin){unpin(j,o.pin);delete o.pin}}}
+    if(/^mainline\.\d+\.mv\.action$/.test(path)){const mv=getP(j,path.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
+    if(/^mainline\.\d+\.bf\.insulate$/.test(path)){const bf=getP(j,path.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
+    if(/^mainline\.\d+\.bf\.insPipe$/.test(path)){const bf=getP(j,path.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
+    if(path==="inv.kind"&&v==="invoice"&&j.inv.no&&!j.inv.issued){j.inv.issued=today();j.inv.terms=j.inv.terms||defTerms();j.inv.payments=j.inv.payments||[];invLog(j,`Invoice ${j.inv.no} created (${money(invLive(j))})`)}}
+/* A dropdown answer, with its automatic picks (voice uses it too). */
+function applySel(j,p,v){setP(j,p,v);
+    {const mm=/^(controllers\.\d+)\.(line|brandPick)$/.exec(p);if(mm){const c=getP(j,mm[1]);c.variant="";applyCtlSpec(c,ctlBrand(c));applyCtype(c)}}
+    /* Pump / well has no meter (Bradley): clear the meter number, reading and flow. */
+    if(/^mainline\.\d+\.(meters\.\d+\.src|bf\.type|bf\.newAsm\.type)$/.test(p)){if(/newAsm\.type$/.test(p))getP(j,p.replace(/\.type$/,"")).typeAuto=false;setTimeout(()=>{rpzAuto(j);scheduleSave(S.cur);rr()},0)}
+    {const mm=/^mainline\.\d+\.meters\.\d+\.src$/.exec(p);if(mm&&v==="well"){const w=getP(j,p.replace(/\.src$/,""));Object.assign(w,{num:"",reading:"",flow:"",side:""})}}
+    {const mm=/^(controllers\.\d+)\.modules\.(\d+)\.model$/.exec(p);if(mm){const c=getP(j,mm[1]);const x=(CTL_MODULES[ctlBrand(c)]||[]).find(y=>y[0]===v);if(x)c.modules[+mm[2]].size=String(x[1])}}}
 function camFab(j){if(!j||S.custView||!CAM_ON.includes(S.tab))return "";return `<label class="camfab" ${camPosStyle()} aria-label="Take a photo (drag to move)">📷<input type="file" accept="image/*" capture="environment" data-camfab="1" hidden></label>`}
 function camStrip(b){const ids=getP(job(),b+".cam_ph")||[];if(!ids.length)return "";
   return `<div class="phstrip" style="margin:0 0 6px">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Photo"></button><button type="button" class="phx" data-phdel="${b}.cam|${id}" aria-label="Remove photo">✕</button></div>`).join("")}</div>`}
@@ -5156,12 +5347,7 @@ app.addEventListener("change",ev=>{
   if(t.dataset.camfab&&t.files&&t.files[0]){const tg=camTarget();addPhoto(tg.path,t.files[0],tg.lbl);t.value="";return}
   if(t.dataset.photofor&&t.files&&t.files[0]){addPhoto(t.dataset.photofor,t.files[0]);t.value="";return}
   const p=t.dataset.f;if(!p||!job())return;
-  if(t.tagName==="SELECT"){setP(job(),p,t.value);
-    {const mm=/^(controllers\.\d+)\.(line|brandPick)$/.exec(p);if(mm){const c=getP(job(),mm[1]);c.variant="";applyCtlSpec(c,ctlBrand(c));applyCtype(c)}}
-    /* Pump / well has no meter (Bradley): clear the meter number, reading and flow. */
-    if(/^mainline\.\d+\.(meters\.\d+\.src|bf\.type|bf\.newAsm\.type)$/.test(p)){if(/newAsm\.type$/.test(p))getP(job(),p.replace(/\.type$/,"")).typeAuto=false;setTimeout(()=>{rpzAuto(job());scheduleSave(S.cur);rr()},0)}
-    {const mm=/^mainline\.\d+\.meters\.\d+\.src$/.exec(p);if(mm&&t.value==="well"){const w=getP(job(),p.replace(/\.src$/,""));Object.assign(w,{num:"",reading:"",flow:"",side:""})}}
-    {const mm=/^(controllers\.\d+)\.modules\.(\d+)\.model$/.exec(p);if(mm){const c=getP(job(),mm[1]);const x=(CTL_MODULES[ctlBrand(c)]||[]).find(y=>y[0]===t.value);if(x)c.modules[+mm[2]].size=String(x[1])}}
+  if(t.tagName==="SELECT"){applySel(job(),p,t.value);
     scheduleSave(S.cur);rr();return}
   if(/^controllers\.\d+\.zones$/.test(p)){syncZones(job(),+p.split(".")[1]);scheduleSave(S.cur)}
   if(t.dataset.rr||t.dataset.num)rr();
@@ -5295,7 +5481,7 @@ app.addEventListener("click",ev=>{
   if(d.bdur&&S.bSel){const jj=S.jobs[S.bSel];const t=jj&&jobTime(jj);if(t){setJobTime(jj,t.s,Math.max(30,Math.min(600,t.d+ +d.bdur)));scheduleSave(jj.id);rr()}return}
   if(d.bunsched&&S.bSel){const jj=S.jobs[S.bSel];if(jj){jj.info.date="";jj.info.start="";jj.info.window="";scheduleSave(jj.id);S.bSel=null;rr()}return}
   if(d.vosay!=null){if(VO.on){try{if(voRec)voRec.abort()}catch(e){}voRec=null;VO.listening=false;try{speechSynthesis.cancel()}catch(e){}VO.heard=d.vosay;voHandle([d.vosay])}return}
-  if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
+  if(d.vo){if(d.vo==="start")voStart();else if(d.vo==="stop")voStop();else if(VO.page==="mainline"){if(d.vo==="repeat")mlGo(VO.stage);else if(d.vo==="skip")mlAdvance();else if(d.vo==="undo")mlUndo()}else if(d.vo==="repeat"){const z=voZ();if(z)voGo(z,VO.stage)}else if(d.vo==="skip")voAdvance();else if(d.vo==="undo")voUndo();return}
   if(d.herenow){hereNow(true);toast("Checking your location…");return}
   if(d.clockin){const jj=S.jobs[d.clockin];if(!jj)return;const spot=jobSpot(jj);const h=S.here;const dist=spot&&h?Math.round(distM(h,spot)):null;
     if(openClock(jj)){toast("Already clocked in");return}
@@ -5310,36 +5496,7 @@ app.addEventListener("click",ev=>{
   if(d.set!=null&&/^mainline\.\d+\.bf\.present$/.test(d.set)&&d.v==="no"&&getP(j,d.set)!=="no"){S.bfConfirm=d.set;render();return}
   /* Tapping Yes again on "Backflow preventer present?" resets the backflow section (Keith). */
   {const mm=d.set!=null&&/^mainline\.(\d+)\.bf\.present$/.exec(d.set);if(mm&&d.v==="yes"&&getP(j,d.set)==="yes"){j.mainline[+mm[1]].bf={present:"",size:"",type:"",insulated:"",condition:"",action:"none",newAsm:{}};scheduleSave(S.cur);rr();toast("Backflow details cleared");return}}
-  if(d.set!=null){const cur=getP(j,d.set);setP(j,d.set,String(cur)===d.v&&!/status|propType|wiring|power$|action|^map|kind|works|ctype/.test(d.set)?"":d.v);
-    if(/^controllers\.\d+\.ctype$/.test(d.set)){applyCtype(getP(j,d.set.replace(/\.ctype$/,"")))}
-    if(/^controllers\.\d+\.fpWorks$/.test(d.set)){const c=getP(j,d.set.replace(/\.fpWorks$/,""));if(c.fpWorks==="no"&&!c.fpAction){c.fpAction="replace";c.fpAuto=true}else if(c.fpWorks!=="no"&&c.fpAuto){c.fpAction="";c.fpAuto=false}}
-    if(/^controllers\.\d+\.fpAction$/.test(d.set)){const c=getP(j,d.set.replace(/\.fpAction$/,""));c.fpAuto=false}
-    if(/^controllers\.\d+\.variant$/.test(d.set)){const c=getP(j,d.set.replace(/\.variant$/,""));applyCtlSpec(c,ctlBrand(c));applyCtype(c)}
-    /* Backflow not insulated → recommend an insulation cover automatically (Bradley). The tech can still tap No. */
-    {const mm=/^mainline\.(\d+)\.bf\.insulated$/.exec(d.set);if(mm){const bf=j.mainline[+mm[1]].bf;
-      if(bf.insulated==="no"){if(bf.insulate!=="yes"&&bf.insulate!=="no"){bf.insulate="yes";bf.insulateAuto=true}if(bf.insPipe!=="yes"&&bf.insPipe!=="no"){bf.insPipe="yes";bf.insPipeAuto=true}}
-      else{if(bf.insulateAuto){bf.insulate="";bf.insulateAuto=false}if(bf.insPipeAuto){bf.insPipe="";bf.insPipeAuto=false}}}}
-    {const mm=/^mainline\.(\d+)\.(meters\.\d+\.(flow|side)|mv\.present)$/.exec(d.set);if(mm)mvAutoFail(j.mainline[+mm[1]])}
-    /* Zone valve passing water → Rebuild picked automatically (a manual choice wins); master valve default follows */
-    {const mz=/^zones\.(\d+)\.valve\.(passing|action)$/.exec(d.set);if(mz){const v=j.zones[+mz[1]].valve;
-      if(mz[2]==="action"){v.actionAuto=false}
-      else if(v.passing==="yes"){if(!v.action||v.action==="none"){v.action="rebuild";v.actionAuto=true}}else if(v.actionAuto){v.action="none";v.actionAuto=false}
-      (j.mainline||[]).forEach(mvAutoFail)}}
-    if(/^mainline\.\d+\.bf\.action$/.test(d.set)){const bf=getP(j,d.set.replace(/\.action$/,""));if(bf){bf.actionAuto=false;bf.actionManual=true;delete bf.prevAction}}
-    if(/^mlLooped$|^mainline\.\d+\.bf\.(present|action|noneAction)$/.test(d.set))rpzAuto(j);
-    if(/^completion\.items\.\d+\.status$/.test(d.set))syncPortalLock(j);
-    /* repair pins for valve and mainline equipment work */
-    {const mz=/^zones\.(\d+)\.valve\.action$/.exec(d.set),mm=/^mainline\.(\d+)\.(bf|prv|iso|mv)\.action$/.exec(d.set);
-      const o=mz?j.zones[+mz[1]].valve:mm?j.mainline[+mm[1]][mm[2]]:null;
-      if(o){const on=o.action&&o.action!=="none"&&o.action!=="plumber";
-        if(on&&!o.pin){if(mz){const z=j.zones[+mz[1]];o.pin=pinRepair(`${zTag(z)} · Valve`,`Zone ${z.num}: valve ${({sol:"solenoid",rebuild:"rebuild",replace:"replacement"})[o.action]||"repair"}`)}
-          else{const m=j.mainline[+mm[1]];const nm={bf:"Backflow",prv:"PRV",iso:"Isolation valve",mv:"Master valve"}[mm[2]];o.pin=pinRepair(`${(m.name||"Mainline").replace("Mainline ","ML")} · ${nm}`,`${m.name||"Mainline"}: ${nm.toLowerCase()} ${o.action}`)}}
-        else if(!on&&o.pin){unpin(j,o.pin);delete o.pin}}}
-    if(/^mainline\.\d+\.mv\.action$/.test(d.set)){const mv=getP(j,d.set.replace(/\.action$/,""));if(mv){mv.actionAuto=false;mv.actionManual=true;delete mv.prevAction}}
-    if(/^mainline\.\d+\.bf\.insulate$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insulate$/,""));if(bf)bf.insulateAuto=false}
-    if(/^mainline\.\d+\.bf\.insPipe$/.test(d.set)){const bf=getP(j,d.set.replace(/\.insPipe$/,""));if(bf)bf.insPipeAuto=false}
-    if(d.set==="inv.kind"&&d.v==="invoice"&&j.inv.no&&!j.inv.issued){j.inv.issued=today();j.inv.terms=j.inv.terms||defTerms();j.inv.payments=j.inv.payments||[];invLog(j,`Invoice ${j.inv.no} created (${money(invLive(j))})`)}
-    scheduleSave(S.cur);rr();return}
+  if(d.set!=null){applySet(j,d.set,d.v);scheduleSave(S.cur);rr();return}
   if(d.lcause!=null){const m=j.mainline[+d.lcause];const arr=leakCause(m).slice();const i=arr.indexOf(d.v);i<0?arr.push(d.v):arr.splice(i,1);m.leak.cause=arr;m.leak.atZoneValve="";mvAutoFail(m);scheduleSave(S.cur);rr();return}
   if(d.tog){const arr=getP(j,d.tog)||[];const i=arr.indexOf(d.v);i<0?arr.push(d.v):arr.splice(i,1);setP(j,d.tog,arr);scheduleSave(S.cur);rr();return}
   if(d.step){const old=num(getP(j,d.step));const v=Math.max(0,old+num(d.d));setP(j,d.step,v);

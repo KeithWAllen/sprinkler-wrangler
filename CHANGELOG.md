@@ -33,6 +33,14 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 18, 2026
 
+### Talk-through on the Mainline page
+- **What**: The 🎙 now shows on the Mainline page too. It asks every Mainline question in page order, with the same logic as the page: water source, water on, meter number, reading, flow with the system off, where, cause, leak and repairs, then backflow, PRV, isolation valve, master valve, custom items, notes, and "Is there another water source?" (yes asks if the mainline is looped, then starts the next one). Well skips the meter questions. Answers set off the same automatic picks as tapping (RPZ, master valve failed, insulation, repair pins). Say stop, repeat, skip or undo anytime; every question has tap answers.
+- **Where**: Mainline tab → 🎙 (needs Enable voice control in the account menu)
+- **Check**: Open Mainline, tap 🎙, answer by voice; the page fills in as you go
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Mainline talk-through
+
 ### No "Add photo" buttons on problem items
 - **What**: Removed the "Add photo" button under problem answers (like No power) on the Mainline, Controllers and Zones pages. Use the floating 📷 button instead. Photos already saved on an item still show.
 - **Where**: Mainline, Controllers, Zones pages
