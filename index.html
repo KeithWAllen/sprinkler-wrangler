@@ -4270,10 +4270,11 @@ function troubleList(j){
   });
   return L;
 }
-function phWrap(path,html){return S._tp&&S._tp.has(path)?html+photoStrip(path):html}
-function photoStrip(path){const ids=getP(job(),path+"_ph")||[];
+/* No per-item Add photo on problem items (Bradley, Dec 18 2026): the floating camera takes photos; photos already saved on an item still show. */
+function phWrap(path,html){return S._tp&&S._tp.has(path)&&(getP(job(),path+"_ph")||[]).length?html+photoStrip(path,1):html}
+function photoStrip(path,noAdd){const ids=getP(job(),path+"_ph")||[];
   return `<div class="phstrip">${ids.map(id=>`<div class="phthumb"><button type="button" class="phimg" data-phview="${id}" aria-label="View photo"><img data-ph="${id}" alt="Issue photo"></button><button type="button" class="phx" data-phdel="${path}|${id}" aria-label="Remove photo">✕</button></div>`).join("")}
-  <label class="phadd">📷 Add photo<input type="file" accept="image/*" capture="environment" data-photofor="${path}" hidden></label></div>`}
+  ${noAdd?"":`<label class="phadd">📷 Add photo<input type="file" accept="image/*" capture="environment" data-photofor="${path}" hidden></label>`}</div>`}
 /* Floating camera (Bradley, Nov 30 2026): no photo prompts. The button opens the camera and ties the photo to the page the tech is on:
    the open mainline or zone, the controller on screen, or the tab itself. Photos are saved under <target>.cam_ph and appear on the report with that section. */
 const CAM_TABS={mainline:"Mainline",controllers:"Controllers",zones:"Zones",map:"Map",estimate:"Estimate",report:"Report",completion:"Status",invoice:"Invoice",upsells:"Upgrades",score:"Score"};

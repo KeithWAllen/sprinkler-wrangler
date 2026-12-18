@@ -33,6 +33,14 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 18, 2026
 
+### No "Add photo" buttons on problem items
+- **What**: Removed the "Add photo" button under problem answers (like No power) on the Mainline, Controllers and Zones pages. Use the floating 📷 button instead. Photos already saved on an item still show.
+- **Where**: Mainline, Controllers, Zones pages
+- **Check**: Controllers → Power to controller? No: Cause shows, no Add photo button
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: No per-item Add photo
+
 ### Job header shows only the customer's name
 - **What**: The line above the customer's name at the top of a job (job number, Residential / Commercial, status) is gone. Just the name shows. Same on the arrival page.
 - **Where**: Top of any open job
