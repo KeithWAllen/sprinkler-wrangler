@@ -39,7 +39,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Open Mainline, tap 🎙, answer by voice; the page fills in as you go
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Mainline talk-through
+- **Code**: f00a15c
 
 ### No "Add photo" buttons on problem items
 - **What**: Removed the "Add photo" button under problem answers (like No power) on the Mainline, Controllers and Zones pages. Use the floating 📷 button instead. Photos already saved on an item still show.
