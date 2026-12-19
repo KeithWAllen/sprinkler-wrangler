@@ -26,6 +26,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 19, 2026
+
+### Pay by bank hidden for now
+- **What**: The customer invoice link shows only **Pay by card** (full amount). The Pay by bank button is hidden until ACH is turned on in Stripe. A note tells the customer they can save the discount by paying with check, cash or Zelle. Bring it back by asking Claude once ACH Direct Debit is on.
+- **Where**: Customer invoice link (unpaid invoice)
+- **Check**: Open a sent invoice's link: one button, Pay by card
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Hide Pay by bank
+
 ## Dec 18, 2026
 
 ### Online payments now turn invoices Paid
