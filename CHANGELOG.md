@@ -34,7 +34,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Dellen signs in: she lands on Dispatch, her name menu says Office, and she isn't a column on the board
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: 443ac91
+- **Code**: 443ac91, 4e575a9
 
 ### Pay by bank hidden for now
 - **What**: The customer invoice link shows only **Pay by card** (full amount). The Pay by bank button is hidden until ACH is turned on in Stripe. A note tells the customer they can save the discount by paying with check, cash or Zelle. Bring it back by asking Claude once ACH Direct Debit is on.
