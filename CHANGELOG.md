@@ -22,16 +22,22 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Open issues
 
-- **Stripe test payment never turned Paid** (Nov 30). The sandbox checkout opened and the $95 payment went through,
-  but the invoice stayed Unpaid: Stripe's "paid" notice isn't reaching the app. Fixed by the Stripe Connect setup
-  (below, Waiting on setup). Status: **Broken ✗** until that setup is done.
-  Retested Dec 2 (Bradley, sandbox, card 4242): checkout succeeded, invoice INV-120226-0170 still Awaiting payment.
-  Quickest fix: the Stripe webhook (STRIPE-SETUP.md step 4) in Bradley's Stripe sandbox, plus the
-  `STRIPE_WEBHOOK_SECRET` secret in Supabase (Keith).
+- None right now. (Stripe test payment never turning Paid: **fixed Dec 18** — see below.)
 
 ---
 
 ## Dec 18, 2026
+
+### Online payments now turn invoices Paid
+- **What**: Stripe's "paid" notice was being turned away by Supabase (the stripe-webhook function had "Verify JWT" on), so
+  invoices stayed Unpaid after a customer paid. Fixed: stripe-webhook and create-checkout redeployed from GitHub with
+  Verify JWT off; new webhook in Bradley's Stripe sandbox (3 checkout events) and its signing secret saved as
+  `STRIPE_WEBHOOK_SECRET`; `STRIPE_ALLOW_DIRECT=true` so payments go straight to Bradley's own Stripe account (Connect with
+  Stripe isn't used). Pay by bank needs ACH Direct Debit turned on in Stripe (not done yet).
+- **Where**: Customer invoice link → Pay now
+- **Check**: Test card 4242 4242 4242 4242: invoice turns Paid within a minute
+- **Status**: **Works ✓** (Bradley and Keith, Dec 18 — INV-121826-1096-0171, $95 card, Paid)
+- **Who**: Keith and Bradley · **Code**: Supabase setup (no app code change)
 
 ### Talk-through goes on to Controllers, then Zones
 - **What**: After the Mainline ("Is there another water source?" No) the talk-through goes straight on to the Controllers, then the Zones. Controllers asks every question in page order: location, brand, product line, zones, power, version, base parts and modules (OK / failed, another module?), faceplate, rain / freeze sensor, wire readings zone by zone, programs (start times, water days, seasonal %, minutes zone by zone), each recommendation "Add it?", notes, another controller? The 2-wire tree stays tap-only. The 🎙 also shows on the Controllers tab to start there.
