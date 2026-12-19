@@ -679,8 +679,8 @@ If something breaks, the Code numbers show exactly which change to look at or un
   costs) and shown for checking before it's added to stock.
 - **Where**: Inventory → 📷 Scan receipt / file
 - **Check**: Scan a real receipt: "Check the receipt" lists its lines.
-- **Status**: **Waiting on setup**: needs the `read-receipt` function and a Claude API key in Supabase
-  (supabase/functions/RECEIPT-SETUP.md)
+- **Status**: Set up Dec 18 (Keith: read-receipt deployed, ANTHROPIC_API_KEY saved, uses the Max plan's monthly API
+  credits). First scan read successfully Dec 18. Bradley to confirm the lines and matches look right.
 - **Who**: Bradley · **Code**: c6b2056
 
 ### Inventory
