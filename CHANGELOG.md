@@ -28,6 +28,14 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ## Dec 19, 2026
 
+### Office role (Dellen Allen)
+- **What**: New team role **Office** for office staff who dispatch. Full access to everything in the app (same as assistant chief, including deleting jobs and customers), but not a technician: she doesn't show up when assigning jobs or crew, or as a column on the Dispatch board. She lands on Dispatch when she signs in. Dellen Allen is set to Office.
+- **Where**: Team page (role picker: Technician / Admin / Assistant chief / Office); Dellen's account
+- **Check**: Dellen signs in: she lands on Dispatch, her name menu says Office, and she isn't a column on the board
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Office role
+
 ### Pay by bank hidden for now
 - **What**: The customer invoice link shows only **Pay by card** (full amount). The Pay by bank button is hidden until ACH is turned on in Stripe. A note tells the customer they can save the discount by paying with check, cash or Zelle. Bring it back by asking Claude once ACH Direct Debit is on.
 - **Where**: Customer invoice link (unpaid invoice)

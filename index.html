@@ -804,7 +804,8 @@ function canDeleteJob(j){if(S.training||!sb)return true;if(canDelete())return tr
 const onCrew=(j,id)=>!!id&&((j.assign&&j.assign.id===id)||(j.crew||[]).some(c=>c.id===id));
 const crewNames=j=>[(j.assign||{}).name].concat((j.crew||[]).map(c=>c.name)).filter(Boolean);
 function myJob(j){if(!sb||isOffice())return true;return !j.assign||onCrew(j,S.me.id)||j.createdBy===S.me.id}
-function techList(){return (S.team&&S.team.people||[]).filter(p=>p.role==="tech")}
+/* Office staff (is_office, e.g. Dellen: dispatch) are not technicians: left off the assign / crew pickers and the Dispatch board columns. */
+function techList(){return (S.team&&S.team.people||[]).filter(p=>p.role==="tech"&&!p.is_office)}
 function assignTo(j,p){j.assign={id:p.id,name:p.name||String(p.email).split("@")[0],email:p.email};j.info.tech=j.assign.name;if(j.crew)j.crew=j.crew.filter(c=>c.id!==p.id)}
 let pTimer=null;
 function savePricing(){if(!isAdmin()||S.training)return;clearTimeout(pTimer);pTimer=setTimeout(async()=>{
@@ -5083,9 +5084,9 @@ async function afterSignIn(session){
   if(error||!p){S.mode="auth";S.auth.err="Your account isn't set up yet. Please try again in a moment, or contact your technician.";render();return}
   const metaName=((u.user_metadata||{}).name||"").trim();
   if(!p.name&&metaName){await sb.from("profiles").update({name:metaName}).eq("id",u.id);p.name=metaName}
-  S.me={id:u.id,email:u.email,name:p.name||"",role:p.role,admin:!!p.is_admin,chief:!!(p.is_admin&&p.is_chief),canDel:!!(p.is_admin&&p.can_delete),account:(u.user_metadata||{}).account||"",approved:!!p.approved,custId:p.cust_id||""};
+  S.me={id:u.id,email:u.email,name:p.name||"",role:p.role,admin:!!p.is_admin,chief:!!(p.is_admin&&p.is_chief),canDel:!!(p.is_admin&&p.can_delete),office:!!p.is_office,account:(u.user_metadata||{}).account||"",approved:!!p.approved,custId:p.cust_id||""};
   try{const r=await sb.rpc("is_platform");S.me.platform=!r.error&&r.data===true}catch(e){S.me.platform=false}
-  if(p.role==="tech"){S.home=S.restoredHome||(S.me.admin?"customers":"jobs");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport();let tr=false;try{tr=sessionStorage.getItem("sw.training")==="1"}catch(e){}if(tr)enterTraining(true)}
+  if(p.role==="tech"){S.home=S.restoredHome||(S.me.office?"docket":S.me.admin?"customers":"jobs");S.restoredHome=null;startDb(makeSupaDb());checkLocalImport();let tr=false;try{tr=sessionStorage.getItem("sw.training")==="1"}catch(e){}if(tr)enterTraining(true)}
   else if(p.approved||SHOW_PORTAL){S.mode="portal";S.portal={list:null,view:null};render();loadPortal()}
   else{S.mode="auth";S.auth=Object.assign(S.auth,{step:"waiting",busy:false,err:"",msg:""});render()}
 }
@@ -5240,7 +5241,7 @@ function bellChip(){if(!sb||!S.me||S.mode!=="db")return "";const L=notifList();
   ${S.bellOpen?`<div class="acctmenu notifs" role="menu"><b>Notifications</b>${L.length?L.map(x=>`<div class="notif"><div style="flex:1;min-width:0"><div>${esc(x.t)}</div><div class="small muted">${esc(x.s)}</div></div>${x.b}</div>`).join(""):'<p class="small muted" style="margin:0">You\'re all caught up.</p>'}</div>`:""}</div>`}
 function acctChip(){if(!sb||!S.me)return "";const n=S.me.name||S.me.email;const ini=(n.match(/\b\w/g)||["?"]).slice(0,2).join("").toUpperCase();
   return `${bellChip()}<div class="acct"><button class="acctbtn" data-acct="1" aria-expanded="${!!S.acctOpen}" aria-label="Account: ${esc(n)}"><span class="avatar">${esc(ini)}</span><span class="acctname">${esc(n.split(/[ @]/)[0])}</span></button>
-  ${S.acctOpen?`<div class="acctmenu" role="menu"><div><b>${esc(n)}</b><div class="small muted">${esc(S.me.email)}</div><span class="pill ${S.me.admin?"ok":"neutral"}">${S.me.chief?"Chief admin":S.me.canDel&&S.me.admin?"Assistant chief":S.me.admin?"Admin":"Technician"}</span></div>
+  ${S.acctOpen?`<div class="acctmenu" role="menu"><div><b>${esc(n)}</b><div class="small muted">${esc(S.me.email)}</div><span class="pill ${S.me.admin?"ok":"neutral"}">${S.me.chief?"Chief admin":S.me.office&&S.me.admin?"Office":S.me.canDel&&S.me.admin?"Assistant chief":S.me.admin?"Admin":"Technician"}</span></div>
     ${S.mode==="db"&&!S.training?`<button class="btn quiet sm" data-accnotifs="1">Notifications${(n=>n?` (${n})`:"")(notifList().length)}</button>`:""}<button class="btn quiet sm" data-accteam="1">${S.me.admin?"Team & account":"Your account"}</button>${canSettings()?`<button class="btn quiet sm" data-accsettings="1">Admin settings</button>`:""}${S.me.platform&&!S.training?`<button class="btn quiet sm" data-accclients="1">Clients (all companies)</button>`:""}<label class="row small" style="gap:8px;align-items:center;margin:0"><input type="checkbox" data-accvoice="1" ${voPref().on?"checked":""}> 🎙 Enable voice control</label>${voPref().on?`<button class="btn quiet sm" data-accvtrain="1">Voice training${voPref().trained?" ✓":""}</button>`:""}${S.training?`<button class="btn sm" data-exittrain="1">Exit training</button>`:`<button class="btn ghost sm" data-entertrain="1">Training mode</button>`}<button class="btn danger sm" data-signout="1">Sign out</button></div>`:""}</div>`}
 
 /* ---------- Training mode: practice jobs on this phone only ---------- */
@@ -5322,11 +5323,11 @@ function teamView(){
   const me=S.me;const techs=S.team.people.filter(p=>p.role==="tech");const owners=S.team.people.filter(p=>p.role==="owner");
   const pending=S.team.staff.filter(e=>!S.team.people.some(p=>p.email===e));
   const adm=isAdmin();
-  return `<div class="card"><div class="cardhead"><h2>Your account</h2><span class="pill ok">${me.chief?"Chief admin":me.canDel&&me.admin?"Assistant chief":me.admin?"Admin":"Technician"}</span></div>
+  return `<div class="card"><div class="cardhead"><h2>Your account</h2><span class="pill ok">${me.chief?"Chief admin":me.office&&me.admin?"Office":me.canDel&&me.admin?"Assistant chief":me.admin?"Admin":"Technician"}</span></div>
     <div class="grid2"><label class="f"><span>Your name (shown on reports you issue)</span><input id="me-name" type="text" data-mename="1" value="${esc(me.name)}"></label><label class="f"><span>Your email</span><input type="email" value="${esc(me.email)}" disabled></label></div>
     <div><button class="btn quiet" data-signout="1">Sign out</button></div></div>
-  <div class="card"><h2>Team</h2><p class="small muted" style="margin:0">Technicians do the jobs assigned to them. <b>Admins</b> (owner and dispatch) also add customers, create and assign jobs, change prices and add technicians. <b>Assistant chiefs</b> are admins who can also delete jobs and customers. Only the <b>chief admin</b> changes roles.</p>
-    <div class="acts">${techs.map(p=>`<div class="act"><div class="al">${esc(p.name||p.email)} ${p.is_chief&&p.is_admin?'<span class="pill ok">Chief admin</span>':p.is_admin&&p.can_delete?'<span class="pill ok">Assistant chief</span>':p.is_admin?'<span class="pill ok">Admin</span>':'<span class="pill neutral">Technician</span>'}<div class="ap">${esc(p.email)}${p.id===me.id?" · you":""}</div></div>${adm&&!p.is_chief&&p.id!==me.id&&(isChief()||!p.is_admin)?`<div class="row" style="gap:6px;justify-content:flex-end">${isChief()?`<label class="f" style="min-width:170px"><span>Change role</span><select data-setrole="${esc(p.email)}" aria-label="Change role for ${esc(p.name||p.email)}">${[["tech","Technician"],["admin","Admin"],["asst","Assistant chief"]].map(([v,l])=>`<option value="${v}" ${(p.is_admin?(p.can_delete?"asst":"admin"):"tech")===v?"selected":""}>${l}</option>`).join("")}</select></label>`:""}${delBtn("staff:"+p.email,"Remove")}</div>`:""}</div>`).join("")}
+  <div class="card"><h2>Team</h2><p class="small muted" style="margin:0">Technicians do the jobs assigned to them. <b>Admins</b> (owner and dispatch) also add customers, create and assign jobs, change prices and add technicians. <b>Assistant chiefs</b> are admins who can also delete jobs and customers. <b>Office</b> staff (dispatch) have the same full access but aren't technicians, so they don't show up when assigning jobs or on the Dispatch board. Only the <b>chief admin</b> changes roles.</p>
+    <div class="acts">${techs.map(p=>`<div class="act"><div class="al">${esc(p.name||p.email)} ${p.is_chief&&p.is_admin?'<span class="pill ok">Chief admin</span>':p.is_office&&p.is_admin?'<span class="pill ok">Office</span>':p.is_admin&&p.can_delete?'<span class="pill ok">Assistant chief</span>':p.is_admin?'<span class="pill ok">Admin</span>':'<span class="pill neutral">Technician</span>'}<div class="ap">${esc(p.email)}${p.id===me.id?" · you":""}</div></div>${adm&&!p.is_chief&&p.id!==me.id&&(isChief()||!p.is_admin)?`<div class="row" style="gap:6px;justify-content:flex-end">${isChief()?`<label class="f" style="min-width:170px"><span>Change role</span><select data-setrole="${esc(p.email)}" aria-label="Change role for ${esc(p.name||p.email)}">${[["tech","Technician"],["admin","Admin"],["asst","Assistant chief"],["office","Office (dispatch, full access)"]].map(([v,l])=>`<option value="${v}" ${(p.is_office&&p.is_admin?"office":p.is_admin?(p.can_delete?"asst":"admin"):"tech")===v?"selected":""}>${l}</option>`).join("")}</select></label>`:""}${delBtn("staff:"+p.email,"Remove")}</div>`:""}</div>`).join("")}
     ${pending.map(e=>`<div class="act"><div class="al">${esc(e)}<div class="ap">Invited · hasn't signed up yet</div></div>${adm?delBtn("staff:"+e,"Remove"):""}</div>`).join("")}</div>
     ${adm?"":"<!--"}<form data-addstaff="1" class="row"><input id="staff-email" type="email" inputmode="email" placeholder="Technician's email" required style="flex:1;min-width:180px"><button class="btn sm">Add technician</button></form>
     <p class="small muted" style="margin:0">For technicians only. The technician then creates their own account on the sign-in screen with this email. If that email already has an account, it becomes a technician right away. <b>Customers aren't added here</b>: add them on the Customers tab, and they sign up as a property owner with the email on their profile.</p>${adm?"":"-->"}</div>
@@ -5335,13 +5336,16 @@ function teamView(){
 }
 /* One role picker (chief only): Technician / Admin / Assistant chief. */
 async function setRole(email,role){const p=((S.team||{}).people||[]).find(x=>x.email===email)||{};
-  const err=e=>{toast(/set_assistant_chief|schema cache|function/i.test(e.message||"")?"Run database update 16-assistant-chief.sql in Supabase first":String(e.message||e).replace(/^.*?:\s*/,""));loadTeam()};
+  const err=e=>{toast(/set_office/i.test(e.message||"")?"Run database update 20-office-role.sql in Supabase first":/set_assistant_chief|schema cache|function/i.test(e.message||"")?"Run database update 16-assistant-chief.sql in Supabase first":String(e.message||e).replace(/^.*?:\s*/,""));loadTeam()};
   try{
-    if(role!=="asst"&&p.can_delete){const {error}=await sb.rpc("set_assistant_chief",{p_email:email,p_on:false});if(error)return err(error)}
+    const full=role==="asst"||role==="office";
+    if(role!=="office"&&p.is_office){const {error}=await sb.rpc("set_office",{p_email:email,p_on:false});if(error)return err(error)}
+    if(!full&&p.can_delete){const {error}=await sb.rpc("set_assistant_chief",{p_email:email,p_on:false});if(error)return err(error)}
     if(role==="tech"&&p.is_admin){const {error}=await sb.rpc("set_admin",{p_email:email,p_admin:false});if(error)return err(error)}
     if(role!=="tech"&&!p.is_admin){const {error}=await sb.rpc("set_admin",{p_email:email,p_admin:true});if(error)return err(error)}
-    if(role==="asst"&&!p.can_delete){const {error}=await sb.rpc("set_assistant_chief",{p_email:email,p_on:true});if(error)return err(error)}
-    toast(`${p.name||email} is now ${{tech:"a technician",admin:"an admin",asst:"an assistant chief (can delete jobs and customers)"}[role]}`);loadTeam()
+    if(full&&!p.can_delete){const {error}=await sb.rpc("set_assistant_chief",{p_email:email,p_on:true});if(error)return err(error)}
+    if(role==="office"&&!p.is_office){const {error}=await sb.rpc("set_office",{p_email:email,p_on:true});if(error)return err(error)}
+    toast(`${p.name||email} is now ${{tech:"a technician",admin:"an admin",asst:"an assistant chief (can delete jobs and customers)",office:"office staff (full access, not a technician)"}[role]}`);loadTeam()
   }catch(e){err(e)}}
 async function setAsstChief(email,on){const {error}=await sb.rpc("set_assistant_chief",{p_email:email,p_on:on});
   if(error){toast(/set_assistant_chief|schema cache|function/i.test(error.message||"")?"Run database update 16-assistant-chief.sql in Supabase first":error.message.replace(/^.*?:\s*/,""));return}
