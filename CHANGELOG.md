@@ -34,7 +34,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 - **Check**: Open a sent invoice's link: one button, Pay by card
 - **Status**: Not checked yet
 - **Who**: Bradley
-- **Code**: Hide Pay by bank
+- **Code**: d3fdc26
 
 ## Dec 18, 2026
 
