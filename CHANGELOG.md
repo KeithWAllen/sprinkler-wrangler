@@ -29,7 +29,7 @@ If something breaks, the Code numbers show exactly which change to look at or un
 ## Dec 19, 2026
 
 ### Office role (Dellen Allen)
-- **What**: New team role **Office** for office staff who dispatch. Full access to everything in the app (same as assistant chief, including deleting jobs and customers), but not a technician: she doesn't show up when assigning jobs or crew, or as a column on the Dispatch board. She lands on Dispatch when she signs in. Dellen Allen is set to Office.
+- **What**: New team role **Office** for office staff who dispatch. Its own role (not assistant chief): full access to everything in the app, including deleting jobs and customers, except **removing team members**. Not a technician: she doesn't show up when assigning jobs or crew, or as a column on the Dispatch board. She lands on Dispatch when she signs in. Dellen Allen is set to Office.
 - **Where**: Team page (role picker: Technician / Admin / Assistant chief / Office); Dellen's account
 - **Check**: Dellen signs in: she lands on Dispatch, her name menu says Office, and she isn't a column on the board
 - **Status**: Not checked yet
