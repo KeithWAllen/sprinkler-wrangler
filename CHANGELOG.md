@@ -26,6 +26,16 @@ If something breaks, the Code numbers show exactly which change to look at or un
 
 ---
 
+## Dec 23, 2026
+
+### Audit trial link
+- **What**: A test version to send to someone: https://sprinkler-wrangler.vercel.app/?audit opens the app with the audit only. Home shows just the Jobs list (a sample job, and + New job to start their own). A job shows only Details, Mainline, Controllers, 2-Wire, Zones, Map, Estimate and Report. No Dispatch, Customers, Invoices, Inventory, Status, Score or settings. Everything stays on their device and never touches your real data; Start over resets it.
+- **Where**: The link above
+- **Check**: Open the link in a private window: only Jobs at the top; open the sample job: audit tabs only
+- **Status**: Not checked yet
+- **Who**: Bradley
+- **Code**: Audit trial link
+
 ## Dec 19, 2026
 
 ### Office role (Dellen Allen)
